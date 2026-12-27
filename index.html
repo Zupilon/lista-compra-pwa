@@ -1125,25 +1125,33 @@ function onSearch(){
   const box=$("searchAction");
   if(!q){box.innerHTML="";return}
   const exact=products.find(p=>p.name.toLowerCase()===q.toLowerCase());
-  if(!exact){box.innerHTML=`<button class="btn primary" onclick="addFromBar()">＋ Añadir</button>`;return}
+  if(!exact){
+    const unit=$("addUnit").value||"ud";
+    const miniNew=(label,d)=>`<span class="ministep">${label}
+      <button class="stepbtn" disabled>−</button>0 ${esc(unit)}
+      <button class="stepbtn" title="Añadir «${esc(q)}» a ${label}" onclick="addFromBar('${d}')">+</button></span>`;
+    box.innerHTML=miniNew("Comprar","buy")+miniNew("En casa","home");return}
   const lp=hasStepPicker(exact.unit)?` data-lp="1" data-id="${exact.id}" data-name="${esc(exact.name)}" data-unit="${esc(exact.unit)}"`:"";
   const mini=(label,field,val)=>`<span class="ministep">${label}
     <button class="stepbtn" data-dir="-1" data-field="${field}" data-label="${label}"${lp} onclick="adjust(${exact.id},'${field}',-1,event)">−</button>${fmt(val)} ${esc(exact.unit)}
     <button class="stepbtn" data-dir="1" data-field="${field}" data-label="${label}"${lp} onclick="adjust(${exact.id},'${field}',1,event)">+</button></span>`;
   box.innerHTML=mini("Comprar","toBuy",exact.toBuyQty)+mini("En casa","stock",exact.stock);
 }
-async function addFromBar(){
+async function addFromBar(destArg){
   const name=$("search").value.trim();if(!name)return;
-  const qty=Math.max(0,numOr($("addQty").value,1));
+  const destUse=destArg||dest;
+  const qty=destArg?stepFor($("addUnit").value||"ud"):Math.max(0,numOr($("addQty").value,1));
   const r=readPrice("add");
   if(r.priceValue!=null&&r.price==null){toast("Pon el nº de bolsas para calcular el total");return}
   const body={name,icon:iconFor(name),unit:$("addUnit").value,category:$("addCat").value,
     minStock:Math.max(0,numOr($("addMin").value,1)),purchasePlace:$("addStore").value.trim(),
     lastPrice:r.price,priceMode:r.priceMode,priceValue:r.priceValue,priceBags:r.priceBags,
-    stock:dest==="home"?qty:0,toBuyQty:dest==="buy"?qty:0};
+    stock:destUse==="home"?qty:0,toBuyQty:destUse==="buy"?qty:0};
   try{await api("/api/products",{method:"POST",body});
-    $("search").value="";$("addPanel").classList.add("hidden");
-    toast(name+" añadido");await refresh()}catch(e){toast(e.message)}
+    if(!destArg)$("search").value="";
+    $("addPanel").classList.add("hidden");
+    toast(name+(destUse==="home"?" añadido en casa":" añadido para comprar"));
+    await refresh();if(destArg)onSearch()}catch(e){toast(e.message)}
 }
 // ---------- Ticket ----------
 let ticketLines=[];
@@ -1802,7 +1810,7 @@ for(const sel of["addUnit","editUnit"]){
 }
 for(const prefix of["add","buy","edit"])fillPriceModes($(prefix+"PriceMode"),"total");
 $("addQty").addEventListener("input",()=>updatePriceHint("add"));
-$("addUnit").addEventListener("change",()=>updatePriceHint("add"));
+$("addUnit").addEventListener("change",()=>{updatePriceHint("add");onSearch()});
 $("editUnit").addEventListener("change",()=>updatePriceHint("edit"));
 let waitingWorker=null,swReg=null;
 function applyUpdate(){if(waitingWorker)waitingWorker.postMessage({type:"SKIP_WAITING"})}
