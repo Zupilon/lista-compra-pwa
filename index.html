@@ -71,6 +71,38 @@ h1{font-size:28px;font-weight:700;letter-spacing:-.02em;margin:0;flex:1;min-widt
   font-size:14px;font-weight:500;cursor:pointer;color:var(--ink)}
 .tabs button.on{background:var(--seg-on);font-weight:600;
   box-shadow:0 2px 6px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.04)}
+/* Pestañas de listas: nombre + círculos de participantes debajo, «+» al final */
+.listrow{display:flex;align-items:stretch;gap:8px}
+.listtabs{flex:1;min-width:0;display:flex;gap:8px;overflow-x:auto;padding:2px;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.listtabs::-webkit-scrollbar{display:none}
+.listchip{flex:none;border:none;background:var(--fill);color:var(--ink);
+  border-radius:16px;padding:7px 14px 8px;cursor:pointer;text-align:left;
+  -webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.listchip .lname{display:block;font-size:14px;font-weight:600;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis}
+.listchip.on{background:var(--blue);color:#fff;box-shadow:0 2px 8px rgba(0,122,255,.35)}
+.parts{display:flex;gap:3px;margin-top:4px;align-items:center}
+.pcirc{width:19px;height:19px;border-radius:50%;color:#fff;font-size:9.5px;font-weight:700;
+  display:inline-flex;align-items:center;justify-content:center;flex:none;
+  box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.65)}
+.pcirc.more{background:var(--fill2);color:var(--ink);font-size:9px}
+.listchip.on .pcirc.more{background:rgba(255,255,255,.35);color:#fff}
+.pluschip{flex:none;border:1.5px dashed var(--fill2);background:transparent;color:var(--blue);
+  border-radius:16px;padding:0 16px;font-size:24px;font-weight:600;cursor:pointer}
+.sharebtn{flex:none;border:none;background:var(--fill);color:var(--blue);border-radius:16px;
+  padding:0 14px;font-size:14px;font-weight:700;cursor:pointer}
+.account-avatar{width:38px;height:38px;font-size:14px;background:#8e8e93}
+.account-avatar svg{width:22px;height:22px;display:block}
+.pcirc svg{width:12px;height:12px;display:block}
+.histbtn{margin-left:auto;border:none;background:var(--fill);color:var(--blue);
+  border-radius:999px;padding:7px 14px;font-size:14px;font-weight:600;cursor:pointer}
+.histhead{display:flex;align-items:center;gap:10px;margin:2px 0 6px}
+.histhead h2{margin:0;font-size:21px;font-weight:700;flex:1;min-width:0;overflow-wrap:anywhere}
+.inviterow{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:16px;
+  padding:12px 14px;margin:8px 0;box-shadow:var(--shadow)}
+.inviterow .grow{flex:1;min-width:0}
+details{margin-top:16px}
+summary{color:var(--blue);font-weight:600;cursor:pointer;font-size:15px;padding:6px 0}
 .filters{display:flex;gap:8px;flex-wrap:wrap}
 .filters button{border:none;background:var(--fill);color:var(--ink);border-radius:999px;
   padding:7px 14px;font-size:14px;font-weight:500;cursor:pointer}
@@ -302,7 +334,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   .stepper .unitlab{font-size:12px}
 }
 @media (min-width:700px){
-  main,header .hrow,header .summaryrow,header .tabs,header .filters{max-width:720px;margin-left:auto;margin-right:auto}
+  main,header .hrow,header .summaryrow,header .listrow,header .filters{max-width:720px;margin-left:auto;margin-right:auto}
   .bottombar{padding-left:max(16px,calc(50vw - 360px));padding-right:max(16px,calc(50vw - 360px))}
 }
 </style>
@@ -317,24 +349,30 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
     <button class="iconbtn" title="Subir receta" onclick="openRecipe()">🍳</button>
     <button class="iconbtn" title="Crear recetas con lo que tengo en casa" aria-label="Crear recetas con lo que tengo en casa" onclick="openCook()">👨‍🍳</button>
     <button class="iconbtn" title="Información" onclick="openInfo()">ⓘ</button>
+    <button class="avatar account-avatar" id="accountAvatar" title="Cuenta: iniciar sesión o registrarse" aria-label="Cuenta: iniciar sesión o registrarse" onclick="openAccount()"></button>
   </div>
   <div class="summaryrow"><div class="summary" id="summary"></div><button class="updatebtn" id="manualUpdateBtn" title="Buscar y aplicar la última versión sin cerrar la app" onclick="checkForUpdate()">↻ Actualizar</button></div>
-  <div class="syncbar hidden" id="syncBar" title="Lista compartida" onclick="openInfo()"></div>
-  <div class="tabs">
-    <button id="tabProducts" class="on" onclick="setTab('products')">Productos</button>
-    <button id="tabHistory" onclick="setTab('history')">Historial</button>
+  <div class="syncbar hidden" id="syncBar" title="Lista compartida" onclick="openAccount()"></div>
+  <div class="listrow">
+    <div class="listtabs" id="listTabs"></div>
+    <button class="sharebtn" id="shareBtn" title="Compartir la lista activa" onclick="openShare()">↗ Compartir</button>
   </div>
   <div class="filters" id="filters" style="margin-top:6px">
     <button data-f="all" class="on" onclick="setFilter('all')">Todo</button>
     <button data-f="buy" onclick="setFilter('buy')">Por comprar</button>
     <button data-f="low" onclick="setFilter('low')">Queda poco</button>
     <button data-f="out" onclick="setFilter('out')">Agotados</button>
+    <button class="histbtn" title="Historial de la lista activa" onclick="setTab('history')">🕘 Historial</button>
   </div>
 </header>
 <main>
   <div id="grid" class="grid"></div>
   <div id="expandSpacer" aria-hidden="true"></div>
   <div id="historyView" class="hidden">
+    <div class="histhead">
+      <button class="btn" onclick="setTab('products')">‹ Productos</button>
+      <h2 id="historyTitle">🕘 Historial</h2>
+    </div>
     <div class="rowbtns" style="margin:4px 0 12px">
       <button class="btn" onclick="downloadExport('/api/export/history.xlsx','historial.xlsx')">⬇ Excel</button>
       <button class="btn" onclick="downloadExport('/api/export/history.csv','historial.csv')">⬇ CSV</button>
@@ -510,8 +548,11 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   • Con 📷 añades un ticket a mano o, si guardas tu clave gratuita de Gemini aquí abajo, la IA lee la foto del ticket o de la receta y tú revisas el resultado antes de guardar.<br>
   • Añade esta página a la <b>pantalla de inicio</b> desde Safari (Compartir → Añadir a pantalla de inicio) y se abrirá como una app.<br>
   • Con <b>↻ Actualizar</b>, junto al resumen, buscas y aplicas la última versión sin cerrar la app.<br>
-  • En modo local tus datos se guardan <b>solo en este iPhone</b> y la app funciona sin conexión tras la primera carga. Si activas la <b>lista compartida</b> de abajo, esa lista se sincroniza en la nube entre sus miembros. En Historial puedes descargar una <b>copia de datos</b> por si cambias de móvil.</p>
-  <div id="sharedSection"></div>
+  • Arriba, donde antes ponía «Productos», están tus <b>listas</b> (Casa, Trabajo…): toca una para cambiar, el <b>+</b> crea otra y tocando la activa (o dejándola pulsada) la renombras o la borras. Debajo del nombre ves los <b>círculos de quienes participan</b>. Cada lista tiene sus productos y su historial.<br>
+  • El <b>historial</b> de la lista activa está en el botón <b>🕘 Historial</b>, junto a los filtros: ahí descargas Excel/CSV y la <b>copia de datos</b> de todas tus listas.<br>
+  • El <b>círculo de arriba a la derecha</b> es tu cuenta: sin sesión muestra una persona y al tocarlo puedes iniciar sesión o registrarte; con sesión muestra tus iniciales. Con <b>↗ Compartir</b> invitas a tu lista por nombre de usuario, por correo o con un enlace para WhatsApp y otras apps.<br>
+  • En modo local tus datos se guardan <b>solo en este iPhone</b> y la app funciona sin conexión tras la primera carga. Si compartes una lista, esa lista se sincroniza en la nube entre sus miembros.</p>
+  <div class="rowbtns"><button class="btn primary" onclick="closeModal('infoModal');openAccount()">👨‍👩‍👧 Cuenta y lista compartida</button></div>
   <h3>🤖 Lectura de fotos con IA (opcional)</h3>
   <p class="muted">Sin clave, la app funciona como siempre y ninguna foto sale del iPhone. Si guardas tu propia clave gratuita de Gemini, al pulsar «Analizar con IA» la foto del ticket o de la receta se enviará a Google Gemini para leerla; siempre revisarás el resultado antes de guardar nada. La clave se guarda solo en este teléfono: no va en la copia de datos ni sale de aquí salvo para hablar con Google.</p>
   <p class="muted"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Crear mi clave gratuita de Gemini</a> (con tu cuenta de Google, sin tarjeta).</p>
@@ -526,6 +567,32 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   <div class="rowbtns"><button class="btn primary" onclick="closeModal('infoModal')">Entendido</button></div>
 </div></div>
 
+
+<div class="modal" id="accountModal"><div class="sheet">
+  <h2>Cuenta</h2>
+  <div id="accountSection"></div>
+  <div class="rowbtns"><button class="btn" onclick="closeModal('accountModal')">Cerrar</button></div>
+</div></div>
+
+<div class="modal" id="listModal"><div class="sheet">
+  <h2 id="listModalTitle">Nueva lista</h2>
+  <label>Nombre de la lista</label>
+  <input id="listNameInput" type="text" placeholder="Ej.: Casa, Trabajo, Pueblo…" autocomplete="off"
+    onkeydown="if(event.key==='Enter'){event.preventDefault();confirmListModal()}">
+  <p class="muted" id="listModalNote"></p>
+  <div class="rowbtns">
+    <button class="btn primary" id="listModalPrimary" onclick="confirmListModal()">Crear lista</button>
+    <button class="btn" id="listShareBtn" onclick="shareManagedList()">↗ Compartir</button>
+    <button class="btn danger" id="listDeleteBtn" onclick="deleteManagedList()">🗑 Borrar lista</button>
+    <button class="btn" onclick="closeModal('listModal')">Cancelar</button>
+  </div>
+</div></div>
+
+<div class="modal" id="shareModal"><div class="sheet">
+  <h2>↗ Compartir lista</h2>
+  <div id="shareSection"></div>
+  <div class="rowbtns"><button class="btn" onclick="closeModal('shareModal')">Cerrar</button></div>
+</div></div>
 
 <div class="steppick" id="stepPicker"><div class="card">
   <h3 id="stepPickerTitle"></h3>
@@ -607,14 +674,50 @@ function hasStepPicker(unit){return isCountable(unit)||unit==="kg"}
 function iconFor(name,fallback){const n=(name||"").toLowerCase();for(const[k,v]of ICONS)if(n.includes(k))return v;return fallback||"🧺"}
 function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",3200)}
 // ---------- Datos locales (solo en este iPhone) ----------
+// Varias listas locales, cada una con sus productos e historial. La primera
+// vez se migran los datos de la clave antigua (una sola lista) a la lista
+// «Casa» sin perder nada; la clave antigua se conserva como espejo de la
+// primera lista por si hubiera que volver atrás.
 const DB_KEY="listaCompraPwaV1";
+const LISTS_KEY="listaCompraListasV2";
 function emptyDb(){return{products:[],movements:[],nextProductId:1,nextMovementId:1}}
-function loadDb(){
-  try{const d=JSON.parse(localStorage.getItem(DB_KEY)||"null");
-    if(d&&Array.isArray(d.products)&&Array.isArray(d.movements))return d;}catch(e){}
-  return emptyDb();
+function normalizeDb(d){
+  if(!d||!Array.isArray(d.products)||!Array.isArray(d.movements))return emptyDb();
+  return{products:d.products,movements:d.movements,
+    nextProductId:d.nextProductId||(Math.max(0,...d.products.map(p=>p.id||0))+1),
+    nextMovementId:d.nextMovementId||(Math.max(0,...d.movements.map(m=>m.id||0))+1)};
 }
-function saveDb(db){localStorage.setItem(DB_KEY,JSON.stringify(db))}
+function newListId(){return "l"+Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+function loadListsStore(){
+  try{const st=JSON.parse(localStorage.getItem(LISTS_KEY)||"null");
+    if(st&&Array.isArray(st.lists)){
+      st.lists=st.lists.filter(l=>l&&l.id&&l.name)
+        .map(l=>({id:String(l.id),name:String(l.name),db:normalizeDb(l.db)}));
+      if(st.lists.length){
+        if(!st.lists.some(l=>l.id===st.activeListId))st.activeListId=st.lists[0].id;
+        return st;
+      }
+    }}catch(e){}
+  let old=null;
+  try{old=JSON.parse(localStorage.getItem(DB_KEY)||"null")}catch(e){}
+  const first={id:newListId(),name:"Casa",db:normalizeDb(old)};
+  const store={version:2,lists:[first],activeListId:first.id};
+  try{localStorage.setItem(LISTS_KEY,JSON.stringify(store))}catch(e){}
+  return store;
+}
+function saveListsStore(store){localStorage.setItem(LISTS_KEY,JSON.stringify(store))}
+function activeLocalList(store){
+  store=store||loadListsStore();
+  return store.lists.find(l=>l.id===store.activeListId)||store.lists[0];
+}
+function activeLocalListName(){return activeLocalList().name}
+function loadDb(){return activeLocalList().db}
+function saveDb(db){
+  const store=loadListsStore();
+  activeLocalList(store).db=normalizeDb(db);
+  saveListsStore(store);
+  try{localStorage.setItem(DB_KEY,JSON.stringify(store.lists[0].db))}catch(e){}
+}
 function nowIso(){return new Date().toISOString()}
 function priceSpec(data,quantity,unit){
   let mode=data.priceMode||data.lastPriceMode||"total";
@@ -1063,9 +1166,11 @@ document.addEventListener("click",e=>{
   const panel=$("addPanel");
   if(!panel.classList.contains("hidden")&&!e.target.closest("#bottomBar"))panel.classList.add("hidden");
 });
-function setTab(t){tab=t;$("tabProducts").classList.toggle("on",t==="products");$("tabHistory").classList.toggle("on",t==="history");
+function setTab(t){tab=t;
   $("grid").classList.toggle("hidden",t!=="products");$("historyView").classList.toggle("hidden",t!=="history");
-  $("filters").classList.toggle("hidden",t!=="products");render();if(t==="history")loadHistory()}
+  $("filters").classList.toggle("hidden",t!=="products");
+  $("bottomBar").classList.toggle("hidden",t!=="products");
+  render();if(t==="history")loadHistory()}
 function setFilter(f){filter=f;document.querySelectorAll("#filters button").forEach(b=>b.classList.toggle("on",b.dataset.f===f));render()}
 function byId(id){return products.find(p=>p.id===id)}
 
@@ -1224,6 +1329,9 @@ function drawChart(cv,pts,colorOf){
   pts.forEach((p,i)=>{ctx.fillStyle=colorOf(p.store);ctx.beginPath();ctx.arc(X(i),Y(p.pricePerUnit),8,0,7);ctx.fill()});
 }
 async function loadHistory(){
+  const title=$("historyTitle");
+  if(title)title.textContent="🕘 Historial · "
+    +(isSharedMode()?sbState().list.name+" 👨‍👩‍👧":activeLocalListName());
   try{
     const d=await api("/api/movements");
     $("histList").innerHTML=d.movements.map(m=>`<li>
@@ -1298,22 +1406,52 @@ async function downloadExport(path,name){
   }catch(e){toast("No se pudo descargar: "+e.message)}
 }
 function exportBackup(){
-  const db=loadActiveDb();
-  saveBlob(new Blob([JSON.stringify({app:"lista-compra-pwa",version:1,exportedAt:nowIso(),...db},null,2)],
-    {type:"application/json"}),"copia-lista-compra.json");
-  toast("Copia de datos descargada");
+  // Todas las listas locales (+ la compartida si la hay, como copia).
+  // La clave de Gemini nunca va en la copia. En la raíz va también la lista
+  // activa en el formato antiguo, por si se restaura en una versión vieja.
+  const store=loadListsStore(),active=activeLocalList(store);
+  const payload={app:"lista-compra-pwa",version:2,exportedAt:nowIso(),
+    activeListId:store.activeListId,activeListName:active.name,
+    lists:store.lists.map(l=>({id:l.id,name:l.name,...l.db})),
+    products:active.db.products,movements:active.db.movements,
+    nextProductId:active.db.nextProductId,nextMovementId:active.db.nextMovementId};
+  if(sbState().list&&sbUser())
+    payload.sharedList={name:sbState().list.name,...loadSharedDb()};
+  saveBlob(new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),
+    "copia-lista-compra.json");
+  toast("Copia descargada con "+store.lists.length
+    +(store.lists.length===1?" lista":" listas"));
 }
 async function importBackup(input){
   const file=input.files[0];input.value="";if(!file)return;
   try{
     const d=JSON.parse(await file.text());
-    if(!Array.isArray(d.products)||!Array.isArray(d.movements))throw new Error("Ese archivo no es una copia válida");
-    if(!confirm("Restaurar la copia sustituirá tu lista local de este iPhone y pasarás a modo local. La lista compartida de la nube no se toca. ¿Seguir?"))return;
-    saveDb({products:d.products,movements:d.movements,
-      nextProductId:d.nextProductId||(Math.max(0,...d.products.map(p=>p.id))+1),
-      nextMovementId:d.nextMovementId||(Math.max(0,...d.movements.map(m=>m.id))+1)});
+    if(Array.isArray(d.lists)&&d.lists.length
+        &&d.lists.every(l=>l&&Array.isArray(l.products)&&Array.isArray(l.movements))){
+      const extra=d.sharedList&&Array.isArray(d.sharedList.products)
+        &&Array.isArray(d.sharedList.movements)?d.sharedList:null;
+      if(!confirm("Restaurar la copia sustituirá tus "+d.lists.length
+        +" lista(s) locales de este iPhone y pasarás a modo local. "
+        +"La lista compartida de la nube no se toca. ¿Seguir?"))return;
+      const lists=d.lists.map(l=>({id:String(l.id||newListId()),
+        name:String(l.name||"Casa"),db:normalizeDb(l)}));
+      if(extra)lists.push({id:newListId(),
+        name:String(extra.name||"Compartida")+" (copia compartida)",
+        db:normalizeDb(extra)});
+      const active=lists.find(l=>l.id===d.activeListId)
+        ||lists.find(l=>l.name===d.activeListName)||lists[0];
+      saveListsStore({version:2,lists,activeListId:active.id});
+      try{localStorage.setItem(DB_KEY,JSON.stringify(lists[0].db))}catch(e){}
+    }else if(Array.isArray(d.products)&&Array.isArray(d.movements)){
+      // Copia antigua de una sola lista: sustituye la lista local activa.
+      if(!confirm("Es una copia antigua de una sola lista: sustituirá tu lista local activa «"
+        +activeLocalListName()+"» y pasarás a modo local. "
+        +"Tus demás listas y la compartida de la nube no se tocan. ¿Seguir?"))return;
+      saveDb(normalizeDb(d));
+    }else throw new Error("Ese archivo no es una copia válida");
     const st=sbState();st.mode="local";saveSbState(st);
-    expandedId=null;updateSyncBar();await refresh();toast("Copia restaurada en tu lista local");
+    expandedId=null;updateSyncBar();await refresh();
+    toast("Copia restaurada en tus listas locales");
   }catch(e){toast(e.message)}
 }
 
@@ -1376,8 +1514,9 @@ function draftAdjust(field,dir,ev,amount){
   onSearch();
 }
 function showProduct(id){
-  tab="products";$("tabProducts").classList.add("on");$("tabHistory").classList.remove("on");
-  $("grid").classList.remove("hidden");$("historyView").classList.add("hidden");$("filters").classList.remove("hidden");
+  tab="products";
+  $("grid").classList.remove("hidden");$("historyView").classList.add("hidden");
+  $("filters").classList.remove("hidden");$("bottomBar").classList.remove("hidden");
   filter="all";
   document.querySelectorAll("#filters button").forEach(b=>b.classList.toggle("on",b.dataset.f==="all"));
   expandedId=id;render();
@@ -1441,7 +1580,7 @@ function refreshGeminiUi(){
     ?"Pega el texto de la receta o sube una foto y pulsa «Analizar con IA»: la foto se enviará a Google Gemini con tu clave. Siempre revisas antes de añadir nada: lo que ya hay en casa, los básicos de despensa y lo opcional vienen desmarcados."
     :"Pega el texto de la receta y la app lee los ingredientes en tu iPhone, sin enviar nada a internet. La foto no se analiza sin clave de Gemini (puedes guardarla en ⓘ Información): si subes una, pasarás a escribir los ingredientes a mano y la foto no saldrá del iPhone. Siempre revisas antes de añadir nada: lo que ya hay en casa, los básicos de despensa y lo opcional vienen desmarcados.";
 }
-function openInfo(){refreshGeminiUi();renderSharedSection();openModal("infoModal")}
+function openInfo(){refreshGeminiUi();openModal("infoModal")}
 function openScan(){refreshGeminiUi();openModal("scanModal")}
 function saveGeminiKey(){
   const v=$("geminiKeyInput").value.trim();
@@ -2364,11 +2503,23 @@ function sbFriendlyError(err){
   if(/código de invitación|iniciar sesión|ya no existe/.test(low))return raw;
   if(/failed to fetch|networkerror|load failed/.test(low))
     return "No se pudo conectar. Revisa la URL del proyecto y tu conexión a internet.";
+  if(/username.*(taken|exists|unique|duplicate)|duplicate key.*username|ya está en uso/.test(low))
+    return "Ese nombre de usuario ya está en uso. Elige otro.";
+  if(/username.*(invalid|format|length)|nombre de usuario/.test(low))
+    return "Nombre de usuario no válido: usa de 3 a 20 letras, números, guiones o puntos, sin espacios.";
+  if(/caduc|expired|expir/.test(low))
+    return "Ese código o enlace ha caducado (duran 7 días). Pide que te manden uno nuevo o que regeneren el código.";
+  if(/invitation.*(not found|no existe)|invitación.*no existe/.test(low))
+    return "Esa invitación ya no existe o ha caducado.";
+  if(/user not found|no existe.*usuario|usuario.*no existe|username not found/.test(low))
+    return "No existe ningún usuario con ese nombre. Revisa cómo se escribe o invítale por correo o con el enlace.";
+  if(/already.*member|ya eres miembro|ya estás en la lista/.test(low))
+    return "Ya eres miembro de esa lista.";
   return raw||"Algo ha fallado. Inténtalo otra vez.";
 }
 async function sbFetch(path,opts={},retry=true){
   const cfg=sbConfig();
-  if(!cfg)throw new Error("Falta guardar la URL y la clave pública de Supabase en ⓘ Información.");
+  if(!cfg)throw new Error("Falta guardar la URL y la clave pública de Supabase en tu cuenta (círculo de arriba a la derecha).");
   const session=sbSession();
   const headers={"apikey":cfg.anonKey,"Content-Type":"application/json",
     "Authorization":"Bearer "+((session&&session.access_token)||cfg.anonKey),
@@ -2441,9 +2592,12 @@ async function sbAfterLogin(){
     sbRemove(SB_DB_KEY);expandedId=null;
   }
   await sbUpsertProfile();
+  await sbApplyPendingUsername();
   renderSharedSection();updateSyncBar();
   await refresh().catch(()=>{});
   if(isSharedMode())syncShared(false);
+  sbLoadAccountExtras();
+  sbMaybePromptInvite();
 }
 // --- Configuración (URL + clave pública) ---
 function sbValidateConfig(url,key){
@@ -2475,8 +2629,8 @@ function sbSaveConfig(){
     saveSbState({mode:"local",list:null,members:[],pendingDeletes:[],userId:null});
     sbRemove(SB_DB_KEY);expandedId=null;refresh().catch(()=>{});
   }
-  sbMsg("Configuración guardada en este teléfono.",false);
   renderSharedSection();updateSyncBar();
+  sbMsg("Configuración guardada en este teléfono. Ya puedes iniciar sesión o registrarte.",false);
   return true;
 }
 async function sbTestConfig(){
@@ -2497,6 +2651,7 @@ async function sbTestConfig(){
 function sbDeleteConfig(){
   if(!confirm("¿Borrar la configuración de la nube de este teléfono? Se cerrará la sesión y volverás a tu lista local. Tu lista local y la compartida en la nube no se borran."))return;
   sbGen++;sbRemove(SB_CONFIG_KEY);sbRemove(SB_SESSION_KEY);sbRemove(SB_DB_KEY);
+  sbProfileCache=null;sbMyInvitations=null;sbListInvitations=null;
   saveSbState({mode:"local",list:null,members:[],pendingDeletes:[],userId:null});
   expandedId=null;renderSharedSection();updateSyncBar();
   refresh().catch(()=>{});
@@ -2508,6 +2663,8 @@ async function sbSignUp(){
   const email=$("sbEmailInput").value.trim();
   const password=$("sbPasswordInput").value;
   const name=$("sbNameInput").value.trim();
+  const username=$("sbUsernameInput")?$("sbUsernameInput").value.trim():"";
+  if(username){try{localStorage.setItem(PENDING_USERNAME_KEY,username)}catch(e){}}
   if(!email||!password){sbMsg("Escribe tu correo y una contraseña.",true);return}
   sbMsg("Creando tu cuenta…",false);
   try{
@@ -2547,6 +2704,7 @@ function sbGoogle(){
 async function sbSignOut(){
   try{await sbFetch("/auth/v1/logout",{method:"POST",body:{}})}catch(e){}
   sbGen++;sbRemove(SB_SESSION_KEY);
+  sbProfileCache=null;sbMyInvitations=null;sbListInvitations=null;
   const s=sbState();s.mode="local";saveSbState(s);
   expandedId=null;renderSharedSection();updateSyncBar();
   await refresh().catch(()=>{});
@@ -2577,9 +2735,11 @@ async function sbHandleAuthReturn(){
 async function sbRpc(name,body){
   return sbFetch("/rest/v1/rpc/"+name,{method:"POST",body});
 }
-async function sbCreateList(){
-  if(!sbUser()){sbMsg("Inicia sesión primero.",true);return}
-  const name=($("sbListNameInput").value||"").trim()||"Casa";
+async function sbCreateList(nameOverride){
+  if(!sbUser()){sbMsg("Inicia sesión primero.",true);return false}
+  const name=String(nameOverride
+    ||($("sbListNameInput")?$("sbListNameInput").value:"")||"").trim()
+    ||activeLocalListName();
   sbMsg("Creando la lista compartida y subiendo tus productos…",false);
   try{
     const list=await sbRpc("create_shared_list",{list_name:name});
@@ -2605,12 +2765,13 @@ async function sbCreateList(){
     await syncShared(false);
     sbMsg("✓ Lista compartida creada. Código de invitación: "+list.invite_code,false);
     toast("Lista compartida creada · código "+list.invite_code);
-  }catch(e){sbMsg(sbFriendlyError(e),true)}
+    return true;
+  }catch(e){sbMsg(sbFriendlyError(e),true);return false}
 }
-async function sbJoinList(){
-  if(!sbUser()){sbMsg("Inicia sesión primero.",true);return}
-  const code=($("sbJoinCodeInput").value||"").trim().toUpperCase();
-  if(!code){sbMsg("Escribe el código de invitación.",true);return}
+async function sbJoinWithCode(code){
+  if(!sbUser()){sbMsg("Inicia sesión primero.",true);return false}
+  code=String(code||"").trim().toUpperCase();
+  if(!code){sbMsg("Escribe el código de invitación.",true);return false}
   sbMsg("Uniéndote a la lista…",false);
   try{
     const list=await sbRpc("join_shared_list",{code});
@@ -2618,11 +2779,17 @@ async function sbJoinList(){
     sbWrite(SB_DB_KEY,emptyDb());
     saveSbState({mode:"shared",list,members:[],pendingDeletes:[],
       userId:sbUser().id});
+    try{localStorage.removeItem(PENDING_INVITE_KEY)}catch(e){}
     expandedId=null;renderSharedSection();updateSyncBar();
     await syncShared(false);
     await refresh().catch(()=>{});
-    sbMsg("✓ Ya estás en la lista «"+list.name+"». Tu lista local sigue guardada aparte.",false);
-  }catch(e){sbMsg(sbFriendlyError(e),true)}
+    sbMsg("✓ Ya estás en la lista «"+list.name+"». Tus listas locales siguen guardadas aparte.",false);
+    toast("Ya estás en la lista «"+list.name+"» 👨‍👩‍👧");
+    return true;
+  }catch(e){sbMsg(sbFriendlyError(e),true);return false}
+}
+async function sbJoinList(){
+  return sbJoinWithCode($("sbJoinCodeInput")?$("sbJoinCodeInput").value:"");
 }
 async function sbLeaveList(){
   const s=sbState();if(!s.list)return;
@@ -2850,6 +3017,7 @@ function sbStatusText(){
   return "✓ Sincronizado";
 }
 function updateSyncBar(){
+  renderListTabs();updateAccountAvatar();
   const bar=$("syncBar");if(!bar)return;
   const s=sbState();
   if(s.mode!=="shared"||!s.list){bar.classList.add("hidden");bar.textContent="";return}
@@ -2860,68 +3028,99 @@ function sbUpdateStatusLine(){
   const el=$("sharedStatusLine");
   if(el&&isSharedMode())el.textContent=sbStatusText();
 }
-// --- Sección «👨‍👩‍👧 Lista compartida» en ⓘ Información ---
+// --- Hoja de cuenta (círculo de arriba a la derecha) ---
+function sbDisplayName(u){
+  if(!u)return "";
+  const meta=u.user_metadata||{};
+  return meta.display_name||meta.full_name||meta.name
+    ||String(u.email||"").split("@")[0]||"";
+}
+function pendingInviteCode(){
+  try{return (localStorage.getItem(PENDING_INVITE_KEY)||"").trim()}catch(e){return ""}
+}
 function renderSharedSection(){
-  const box=$("sharedSection");if(!box)return;
+  const box=$("accountSection");if(!box)return;
   const cfg=sbConfig(),u=sbUser(),s=sbState();
   const membersHtml=s.members.length
     ?'<div class="memberchips">'+s.members.map(m=>{
         const name=m.display_name||"Sin nombre";
-        return `<span class="memberchip"><span class="avatar avsmall" style="background:${sbColor(m.user_id)}">${esc(sbInitial(name))}</span>${esc(name)}${m.role==="owner"?" · dueño":""}</span>`;
+        return `<span class="memberchip"><span class="avatar avsmall" style="background:${sbColor(m.user_id)}">${esc(initialsOf(name))}</span>${esc(name)}${m.role==="owner"?" · dueño":""}</span>`;
       }).join("")+"</div>"
     :'<p class="muted">Todavía no se han cargado los miembros.</p>';
-  let html='<h3>👨‍👩‍👧 Lista compartida</h3>';
+  let html='<h3>👨‍👩‍👧 Cuenta y lista compartida</h3>';
+  const inviteCode=pendingInviteCode();
+  if(inviteCode){
+    html+=u
+      ?`<p>✉️ Tienes una invitación pendiente (código <b>${esc(inviteCode)}</b>).</p>
+        <div class="rowbtns"><button class="btn primary" onclick="sbJoinPendingInvite()">Unirme a la lista</button></div>`
+      :`<p>✉️ Te han invitado a una lista (código <b>${esc(inviteCode)}</b>). Inicia sesión o regístrate aquí abajo y te unirás a ella.</p>`;
+  }
+  if(pendingShareListId){
+    const pending=loadListsStore().lists.find(l=>l.id===pendingShareListId);
+    if(pending&&u)
+      html+=`<div class="rowbtns"><button class="btn primary" onclick="continuePendingShare()">↗ Compartir mi lista «${esc(pending.name)}»</button></div>`;
+    else if(pending)
+      html+=`<p class="muted">Tras iniciar sesión podrás compartir tu lista «${esc(pending.name)}» sin perder sus productos.</p>`;
+  }
   if(s.mode==="shared"&&s.list){
     html+=`<p>Estás en la lista compartida <b>«${esc(s.list.name)}»</b>. `
       +"Los cambios se sincronizan entre todos en unos segundos. "
-      +"Tu lista local sigue guardada aparte en este teléfono.</p>"
+      +"Tus listas locales siguen guardadas aparte en este teléfono y puedes cambiar a ellas desde las pestañas de arriba.</p>"
       +`<p class="muted" id="sharedStatusLine">${esc(sbStatusText())}</p>`
       +membersHtml
-      +`<label>Código de invitación (pásalo a quien quieras invitar)</label>
+      +`<label>Código de invitación (caduca a los 7 días)</label>
         <div class="invitecode">${esc(s.list.invite_code)}</div>
         <div class="rowbtns">
-          <button class="btn primary" onclick="sbCopyCode()">Compartir código</button>
+          <button class="btn primary" onclick="closeModal('accountModal');openShare()">↗ Compartir lista</button>
           <button class="btn" onclick="syncShared(true)">↻ Sincronizar ahora</button>
         </div>
         <div class="rowbtns">
-          <button class="btn" onclick="sbSetMode('local')">Volver a mi lista local</button>
+          <button class="btn" onclick="sbRegenerateCode()">Regenerar código</button>
           <button class="btn danger" onclick="sbLeaveList()">Salir de la lista</button>
         </div>`;
-  }else if(s.list){
+  }else if(s.list&&u){
     html+=`<p>Estás en <b>tu lista local</b> (solo en este teléfono). `
-      +`Tu lista compartida es <b>«${esc(s.list.name)}»</b>.</p>`
+      +`Tu lista compartida es <b>«${esc(s.list.name)}»</b>: la tienes en las pestañas de arriba.</p>`
       +membersHtml
-      +`<label>Código de invitación</label>
+      +`<label>Código de invitación (caduca a los 7 días)</label>
         <div class="invitecode">${esc(s.list.invite_code)}</div>
         <div class="rowbtns">
           <button class="btn primary" onclick="sbSetMode('shared')">Ir a la lista compartida</button>
-          <button class="btn" onclick="sbCopyCode()">Compartir código</button>
+          <button class="btn" onclick="closeModal('accountModal');openShare()">↗ Compartir</button>
           <button class="btn danger" onclick="sbLeaveList()">Salir de la lista</button>
         </div>`;
   }else{
-    html+='<p class="muted">Opcional: comparte la lista con tu familia mediante '
+    html+='<p class="muted">Opcional: comparte una lista con tu familia mediante '
       +"un servidor gratuito en la nube (Supabase). Sin configurar nada, la app "
       +"sigue en modo local como siempre y ningún dato sale del teléfono.</p>";
     if(cfg&&u){
-      html+=`<label>Nombre de la lista nueva</label>
-        <input id="sbListNameInput" type="text" placeholder="Ej.: Casa" autocomplete="off">
-        <div class="rowbtns"><button class="btn primary" onclick="sbCreateList()">Crear lista compartida</button></div>
-        <p class="muted">Al crearla se suben tus productos actuales; tu lista local se conserva aparte.</p>
+      html+=`<label>Nombre de la lista compartida nueva</label>
+        <input id="sbListNameInput" type="text" placeholder="Ej.: Casa" autocomplete="off" value="${esc(activeLocalListName())}">
+        <div class="rowbtns"><button class="btn primary" onclick="sbCreateList()">Crear compartiendo «${esc(activeLocalListName())}»</button></div>
+        <p class="muted">Al crearla se suben los productos de tu lista local activa «${esc(activeLocalListName())}»; tus listas locales se conservan aparte.</p>
         <label>¿Te han invitado? Escribe el código</label>
         <input id="sbJoinCodeInput" type="text" placeholder="Ej.: K7QX4MNP" autocomplete="off" autocapitalize="characters" spellcheck="false">
         <div class="rowbtns"><button class="btn primary" onclick="sbJoinList()">Unirse con código</button></div>
-        <p class="muted">Al unirte, la vista pasa a la lista compartida; tus datos locales se conservan aparte y puedes volver a ellos cuando quieras.</p>`;
+        <p class="muted">Al unirte, la lista compartida aparece en las pestañas de arriba; tus datos locales se conservan aparte.</p>`;
     }
   }
   if(cfg&&u){
-    const meta=u.user_metadata||{};
-    const name=meta.display_name||meta.full_name||meta.name||u.email||"";
+    const name=sbDisplayName(u);
+    const username=(sbProfileCache&&sbProfileCache.username)||"";
     html+=`<p class="muted">Sesión iniciada como <b>${esc(name)}</b>`
       +(u.email&&name!==u.email?" ("+esc(u.email)+")":"")+".</p>"
+      +`<label>Tu nombre de usuario único (para que te inviten por él)</label>
+        <input id="accountUsernameInput" type="text" placeholder="Ej.: alvaro" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(username)}">
+        <div class="rowbtns"><button class="btn" onclick="sbSetUsername()">Guardar nombre de usuario</button></div>`
+      +myInvitationsHtml()
       +'<div class="rowbtns"><button class="btn" onclick="sbSignOut()">Cerrar sesión</button></div>';
   }else if(cfg){
-    html+=`<label>Tu nombre (para que te reconozcan en la lista)</label>
+    html+=`<p><b>Inicia sesión o regístrate</b> para compartir listas. Sin sesión, la app sigue en modo local como siempre.</p>
+      <div class="rowbtns"><button class="btn primary" onclick="sbGoogle()">Continuar con Google</button></div>
+      <label>Tu nombre (para que te reconozcan en la lista)</label>
       <input id="sbNameInput" type="text" placeholder="Ej.: Alvaro" autocomplete="name">
+      <label>Nombre de usuario único (opcional, para que te inviten por él)</label>
+      <input id="sbUsernameInput" type="text" placeholder="Ej.: alvaro" autocomplete="username" autocapitalize="none" spellcheck="false">
       <label>Correo</label>
       <input id="sbEmailInput" type="email" placeholder="tu@correo.es" autocomplete="email" autocapitalize="none" spellcheck="false">
       <label>Contraseña</label>
@@ -2930,10 +3129,14 @@ function renderSharedSection(){
         <button class="btn primary" onclick="sbSignIn()">Iniciar sesión</button>
         <button class="btn" onclick="sbSignUp()">Crear cuenta</button>
       </div>
-      <div class="rowbtns"><button class="btn primary" onclick="sbGoogle()">Continuar con Google</button></div>
       <p class="muted">«Continuar con Apple» llegará cuando haya cuenta de Apple Developer de pago; mientras, en iPhone se entra con Google o con correo.</p>`;
+  }else{
+    html+=`<p><b>El servidor aún no está configurado</b>, así que todavía no se puede iniciar sesión ni compartir. `
+      +"Para activarlo hace falta un proyecto gratuito de Supabase: pega aquí su URL y su clave pública "
+      +"(una sola vez en este teléfono) y luego podrás registrarte con Google o con correo. "
+      +"Mientras tanto, tus listas locales funcionan como siempre, sin registro.</p>";
   }
-  html+=`<label>URL del proyecto Supabase</label>
+  const configFields=`<label>URL del proyecto Supabase</label>
     <input id="sbUrlInput" type="text" placeholder="https://tu-proyecto.supabase.co" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(cfg?cfg.url:"")}">
     <label>Clave pública (anon / publishable)</label>
     <input id="sbKeyInput" type="password" placeholder="Pega aquí la clave pública" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(cfg?cfg.anonKey:"")}">
@@ -2944,9 +3147,13 @@ function renderSharedSection(){
       <button class="btn primary" onclick="sbSaveConfig()">Guardar configuración</button>
       <button class="btn" onclick="sbTestConfig()">Probar conexión</button>`
     +(cfg?'<button class="btn danger" onclick="sbDeleteConfig()">Borrar configuración</button>':"")
-    +`</div>
-    <p class="muted" id="sharedMsg"></p>`;
+    +`</div>`;
+  html+=cfg
+    ?`<details><summary>Configuración del servidor</summary>${configFields}</details>`
+    :configFields;
+  html+=`<p class="muted" id="sharedMsg"></p>`;
   box.innerHTML=html;
+  updateAccountAvatar();renderListTabs();
 }
 setInterval(()=>{
   if(document.visibilityState==="visible")syncShared(false);
@@ -2958,6 +3165,517 @@ window.addEventListener("online",()=>syncShared(false));
 document.addEventListener("focusout",()=>{
   if(sbUiDirty){sbUiDirty=false;refresh().catch(()=>{})}
 });
+
+// ---------- Pestañas de listas, participantes, cuenta y compartir ----------
+// Arriba: nombres de las listas como pestañas desplazables, con círculos de
+// participantes bajo cada nombre y «+» al final. La compartida (con sesión)
+// aparece como una pestaña más con 👨‍👩‍👧. El círculo de arriba a la derecha
+// es la cuenta: persona sin sesión, iniciales con sesión.
+const PENDING_INVITE_KEY="listaCompraInvitacionPendienteV1";
+const PENDING_USERNAME_KEY="listaCompraUsernamePendienteV1";
+let sbProfileCache=null,sbMyInvitations=null,sbListInvitations=null;
+let pendingShareListId=null,listModalMode="create",manageListId=null;
+let lpListTimer=null,lpListStart=null,lpListFiredAt=0,lastActiveChipKey="";
+let sbInvitePromptedFor="";
+function initialsOf(nameOrEmail){
+  const base=String(nameOrEmail||"").split("@")[0];
+  const parts=base.split(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9]+/).filter(Boolean);
+  if(!parts.length)return "?";
+  if(parts.length===1)return parts[0].slice(0,2).toUpperCase();
+  return (parts[0].charAt(0)+parts[1].charAt(0)).toUpperCase();
+}
+function personSvg(){
+  return '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">'
+    +'<circle cx="12" cy="8" r="4" fill="#fff"/>'
+    +'<path d="M4 20c1.2-3.6 4.2-5.4 8-5.4s6.8 1.8 8 5.4" fill="#fff"/></svg>';
+}
+function updateAccountAvatar(){
+  const btn=$("accountAvatar");if(!btn)return;
+  const u=sbUser();
+  if(u){
+    const name=sbDisplayName(u)||u.email||"";
+    btn.textContent=initialsOf(name);
+    btn.style.background=sbColor(u.id||u.email||name);
+    btn.title="Cuenta · "+name;
+    btn.setAttribute("aria-label","Cuenta de "+name);
+  }else{
+    btn.innerHTML=personSvg();
+    btn.style.background="#8e8e93";
+    btn.title="Cuenta: iniciar sesión o registrarse";
+    btn.setAttribute("aria-label","Cuenta: iniciar sesión o registrarse");
+  }
+}
+function ownParticipantHtml(){
+  const u=sbUser();
+  if(u){
+    const name=sbDisplayName(u)||u.email||"";
+    return `<span class="pcirc" title="${esc(name)}" style="background:${sbColor(u.id||u.email||name)}">${esc(initialsOf(name))}</span>`;
+  }
+  return `<span class="pcirc" title="Solo tú (sin sesión)" style="background:#8e8e93">${personSvg()}</span>`;
+}
+function sharedParticipantsHtml(){
+  const members=sbState().members||[];
+  if(!members.length)return ownParticipantHtml();
+  let html=members.slice(0,5).map(m=>{
+    const name=m.display_name||"Sin nombre";
+    return `<span class="pcirc" title="${esc(name)}" style="background:${sbColor(m.user_id)}">${esc(initialsOf(name))}</span>`;
+  }).join("");
+  if(members.length>5)
+    html+=`<span class="pcirc more" title="${members.length} participantes">+${members.length-5}</span>`;
+  return html;
+}
+function renderListTabs(){
+  const box=$("listTabs");if(!box)return;
+  const store=loadListsStore(),s=sbState(),u=sbUser();
+  let html=store.lists.map(l=>{
+    const on=s.mode!=="shared"&&l.id===store.activeListId;
+    return `<button class="listchip${on?" on":""}" data-list-id="${esc(l.id)}"
+      title="Lista ${esc(l.name)}${on?" (activa: toca para renombrar o borrar)":""}"
+      onclick="onListChip('${esc(l.id)}')">
+      <span class="lname">${esc(l.name)}</span>
+      <span class="parts">${ownParticipantHtml()}</span></button>`;
+  }).join("");
+  if(u&&s.list){
+    const on=s.mode==="shared";
+    html+=`<button class="listchip${on?" on":""}" data-shared="1"
+      title="Lista compartida ${esc(s.list.name)}"
+      onclick="selectSharedList()">
+      <span class="lname">${esc(s.list.name)} 👨‍👩‍👧</span>
+      <span class="parts">${sharedParticipantsHtml()}</span></button>`;
+  }
+  html+=`<button class="pluschip" title="Crear una lista nueva" aria-label="Crear una lista nueva" onclick="openCreateList()">+</button>`;
+  box.innerHTML=html;
+  const key=s.mode==="shared"?"shared":store.activeListId;
+  if(key!==lastActiveChipKey){
+    lastActiveChipKey=key;
+    const active=box.querySelector(".listchip.on");
+    if(active)active.scrollIntoView({inline:"center",block:"nearest"});
+  }
+}
+function clearSearchBox(){
+  $("search").value="";$("searchAction").innerHTML="";
+  searchDraft={name:"",unit:"ud",buy:0,home:0};
+}
+async function selectLocalList(id){
+  const store=loadListsStore();
+  if(!store.lists.some(l=>l.id===id))return;
+  store.activeListId=id;saveListsStore(store);
+  const s=sbState();s.mode="local";saveSbState(s);
+  expandedId=null;clearSearchBox();updateSyncBar();
+  await refresh().catch(()=>{});
+}
+async function selectSharedList(){
+  expandedId=null;clearSearchBox();
+  await sbSetMode("shared");
+}
+function onListChip(id){
+  if(Date.now()-lpListFiredAt<700)return;
+  const store=loadListsStore();
+  if(sbState().mode!=="shared"&&store.activeListId===id)openManageList(id);
+  else selectLocalList(id);
+}
+// Pulsación larga en una pestaña local: renombrar / borrar / compartir.
+document.addEventListener("pointerdown",e=>{
+  const chip=e.target.closest&&e.target.closest(".listchip[data-list-id]");
+  if(!chip)return;
+  lpListStart={x:e.clientX,y:e.clientY};
+  clearTimeout(lpListTimer);
+  lpListTimer=setTimeout(()=>{
+    lpListTimer=null;lpListFiredAt=Date.now();
+    if(navigator.vibrate)navigator.vibrate(10);
+    openManageList(chip.dataset.listId);
+  },550);
+});
+document.addEventListener("pointermove",e=>{
+  if(lpListStart&&Math.hypot(e.clientX-lpListStart.x,e.clientY-lpListStart.y)>10){
+    clearTimeout(lpListTimer);lpListTimer=null;lpListStart=null;
+  }
+});
+["pointerup","pointercancel"].forEach(t=>document.addEventListener(t,()=>{
+  clearTimeout(lpListTimer);lpListTimer=null;lpListStart=null;
+}));
+document.addEventListener("contextmenu",e=>{
+  if(e.target.closest&&e.target.closest(".listchip"))e.preventDefault();
+});
+function openCreateList(){
+  listModalMode="create";manageListId=null;
+  $("listModalTitle").textContent="Nueva lista";
+  $("listNameInput").value="";
+  $("listModalNote").textContent="Cada lista tiene sus productos y su historial, separados de las demás.";
+  $("listModalPrimary").textContent="Crear lista";
+  $("listShareBtn").classList.add("hidden");
+  $("listDeleteBtn").classList.add("hidden");
+  openModal("listModal");
+  setTimeout(()=>$("listNameInput").focus(),350);
+}
+function openManageList(id){
+  const store=loadListsStore(),list=store.lists.find(l=>l.id===id);
+  if(!list)return;
+  listModalMode="manage";manageListId=id;
+  $("listModalTitle").textContent="Lista «"+list.name+"»";
+  $("listNameInput").value=list.name;
+  $("listModalNote").textContent=store.lists.length<=1
+    ?"Es tu única lista local: no se puede borrar, pero sí renombrar."
+    :"Renómbrala, compártela o bórrala (con sus productos e historial).";
+  $("listModalPrimary").textContent="Guardar nombre";
+  $("listShareBtn").classList.remove("hidden");
+  $("listDeleteBtn").classList.toggle("hidden",store.lists.length<=1);
+  openModal("listModal");
+}
+async function confirmListModal(){
+  const name=$("listNameInput").value.trim();
+  if(!name){toast("Pon un nombre a la lista");return}
+  const store=loadListsStore();
+  const dup=store.lists.some(l=>l.id!==manageListId
+    &&l.name.toLowerCase()===name.toLowerCase());
+  if(dup){toast("Ya tienes una lista llamada «"+name+"»");return}
+  if(listModalMode==="create"){
+    const list={id:newListId(),name,db:emptyDb()};
+    store.lists.push(list);store.activeListId=list.id;
+    saveListsStore(store);
+    const s=sbState();s.mode="local";saveSbState(s);
+    expandedId=null;clearSearchBox();closeModal("listModal");
+    updateSyncBar();await refresh().catch(()=>{});
+    toast("Lista «"+name+"» creada");
+  }else{
+    const list=store.lists.find(l=>l.id===manageListId);
+    if(!list)return;
+    list.name=name;saveListsStore(store);
+    closeModal("listModal");updateSyncBar();
+    if(tab==="history")loadHistory();
+    toast("Lista renombrada a «"+name+"»");
+  }
+}
+async function deleteManagedList(){
+  const store=loadListsStore();
+  if(store.lists.length<=1){toast("No se puede borrar la última lista");return}
+  const list=store.lists.find(l=>l.id===manageListId);
+  if(!list)return;
+  if(!confirm("¿Borrar la lista «"+list.name+"» con sus "
+    +list.db.products.length+" productos y su historial? No se puede deshacer."))return;
+  const wasActive=store.activeListId===list.id;
+  store.lists=store.lists.filter(l=>l.id!==list.id);
+  if(wasActive)store.activeListId=store.lists[0].id;
+  saveListsStore(store);
+  try{localStorage.setItem(DB_KEY,JSON.stringify(store.lists[0].db))}catch(e){}
+  if(wasActive){const s=sbState();s.mode="local";saveSbState(s);expandedId=null;clearSearchBox()}
+  closeModal("listModal");updateSyncBar();
+  await refresh().catch(()=>{});
+  toast("Lista «"+list.name+"» borrada");
+}
+async function shareManagedList(){
+  const id=manageListId;
+  closeModal("listModal");
+  if(id&&(sbState().mode==="shared"||loadListsStore().activeListId!==id))
+    await selectLocalList(id);
+  openShare();
+}
+// --- Cuenta: perfil, nombre de usuario e invitaciones recibidas ---
+function openAccount(){
+  renderSharedSection();openModal("accountModal");
+  sbLoadAccountExtras();
+}
+async function sbLoadAccountExtras(){
+  const u=sbUser();
+  if(!sbConfig()||!u)return;
+  try{
+    const[profiles,invitations]=await Promise.all([
+      sbFetch("/rest/v1/profiles?id=eq."+u.id+"&select=*").catch(()=>null),
+      sbRpc("my_invitations",{}).catch(()=>null)]);
+    if(profiles&&profiles.length)sbProfileCache=profiles[0];
+    if(Array.isArray(invitations))
+      sbMyInvitations=invitations.filter(i=>!i.status||i.status==="pending");
+    const ae=document.activeElement;
+    if($("accountModal").classList.contains("open")
+        &&!(ae&&/INPUT|TEXTAREA/.test(ae.tagName)&&$("accountModal").contains(ae)))
+      renderSharedSection();
+    updateAccountAvatar();
+  }catch(e){/* sin conexión: se queda como estaba */}
+}
+function validUsername(v){return /^[A-Za-z0-9_.-]{3,20}$/.test(v)}
+async function sbSetUsername(){
+  const input=$("accountUsernameInput");
+  const username=input?input.value.trim():"";
+  if(!validUsername(username)){
+    sbMsg("Nombre de usuario no válido: usa de 3 a 20 letras, números, guiones o puntos, sin espacios.",true);
+    return;
+  }
+  try{
+    await sbRpc("set_username",{p_username:username});
+    sbProfileCache={...(sbProfileCache||{}),username};
+    sbMsg("✓ Tu nombre de usuario es «"+username+"». Pueden invitarte por él.",false);
+    toast("Nombre de usuario guardado: "+username);
+  }catch(e){sbMsg(sbFriendlyError(e),true)}
+}
+async function sbApplyPendingUsername(){
+  let username="";
+  try{username=(localStorage.getItem(PENDING_USERNAME_KEY)||"").trim()}catch(e){}
+  if(!username||!sbUser())return;
+  try{localStorage.removeItem(PENDING_USERNAME_KEY)}catch(e){}
+  if(!validUsername(username))return;
+  try{
+    await sbRpc("set_username",{p_username:username});
+    sbProfileCache={...(sbProfileCache||{}),username};
+  }catch(e){setTimeout(()=>toast(sbFriendlyError(e)),600)}
+}
+function invitationListName(inv){
+  return inv.list_name||inv.listName||inv.name||"una lista compartida";
+}
+function invitationFrom(inv){
+  return inv.inviter_name||inv.invited_by_name||inv.from_username
+    ||inv.inviter_username||inv.from_email||"";
+}
+function myInvitationsHtml(){
+  if(sbMyInvitations===null)
+    return '<h3>✉️ Invitaciones</h3><p class="muted">Cargando invitaciones…</p>';
+  if(!sbMyInvitations.length)
+    return '<h3>✉️ Invitaciones</h3><p class="muted">No tienes invitaciones pendientes.</p>';
+  return '<h3>✉️ Invitaciones para ti</h3>'+sbMyInvitations.map(inv=>{
+    const from=invitationFrom(inv);
+    return `<div class="inviterow"><div class="grow">
+      <b>«${esc(invitationListName(inv))}»</b> 👨‍👩‍👧
+      ${from?`<div class="muted">Te invita ${esc(from)}</div>`:""}
+      </div>
+      <button class="btn primary" onclick="sbAcceptInvitation('${esc(inv.id)}')">Aceptar</button>
+      <button class="btn danger" onclick="sbDeclineInvitation('${esc(inv.id)}')">Rechazar</button>
+    </div>`;
+  }).join("");
+}
+async function sbAcceptInvitation(id){
+  const inv=(sbMyInvitations||[]).find(i=>String(i.id)===String(id));
+  const s=sbState();
+  if(s.list&&inv&&inv.list_id&&s.list.id!==inv.list_id
+      &&!confirm("Ya estás en la lista compartida «"+s.list.name+"». Al aceptar, la pestaña compartida pasará a ser «"+invitationListName(inv)+"» (podrás volver a la otra con su código). ¿Seguir?"))return;
+  sbMsg("Aceptando la invitación…",false);
+  try{
+    const res=await sbRpc("accept_invitation",{p_invitation_id:id});
+    let list=null;
+    if(res&&res.invite_code&&res.name)list=res;
+    else if(res&&(res.list_id||inv&&inv.list_id)){
+      const rows=await sbFetch("/rest/v1/lists?id=eq."
+        +(res.list_id||inv.list_id)+"&select=*");
+      list=rows&&rows[0];
+    }else if(res&&res.id&&res.name)list=res;
+    if(!list)throw new Error("La invitación se aceptó pero no se pudo cargar la lista. Cierra y abre la app.");
+    sbGen++;
+    sbWrite(SB_DB_KEY,emptyDb());
+    saveSbState({mode:"shared",list,members:[],pendingDeletes:[],
+      userId:sbUser().id});
+    expandedId=null;clearSearchBox();
+    sbMyInvitations=(sbMyInvitations||[]).filter(i=>String(i.id)!==String(id));
+    renderSharedSection();updateSyncBar();
+    await syncShared(false);
+    await refresh().catch(()=>{});
+    closeModal("accountModal");
+    toast("Ya estás en la lista «"+list.name+"» 👨‍👩‍👧");
+  }catch(e){sbMsg(sbFriendlyError(e),true)}
+}
+async function sbDeclineInvitation(id){
+  if(!confirm("¿Rechazar esta invitación?"))return;
+  try{
+    await sbRpc("decline_invitation",{p_invitation_id:id});
+    sbMyInvitations=(sbMyInvitations||[]).filter(i=>String(i.id)!==String(id));
+    renderSharedSection();
+    toast("Invitación rechazada");
+  }catch(e){sbMsg(sbFriendlyError(e),true)}
+}
+// --- Enlace de invitación (?invitacion=CODIGO) ---
+function sbCaptureInviteParam(){
+  try{
+    const params=new URLSearchParams(location.search);
+    const code=(params.get("invitacion")||params.get("invite")||"").trim();
+    if(code){
+      localStorage.setItem(PENDING_INVITE_KEY,code.toUpperCase());
+      history.replaceState(null,"",location.pathname);
+    }
+  }catch(e){}
+}
+async function sbJoinPendingInvite(){
+  const code=pendingInviteCode();
+  if(!code)return;
+  if(await sbJoinWithCode(code))closeModal("accountModal");
+}
+function sbMaybePromptInvite(){
+  const code=pendingInviteCode();
+  if(!code)return;
+  if(!sbUser()){
+    toast("✉️ Te han invitado a una lista: inicia sesión o regístrate para unirte");
+    openAccount();
+    return;
+  }
+  const key=code+"|"+sbUser().id;
+  if(sbInvitePromptedFor===key)return;
+  sbInvitePromptedFor=key;
+  if(confirm("Te han invitado a una lista compartida (código "+code+"). ¿Quieres unirte ahora?"))
+    sbJoinWithCode(code);
+  else toast("Invitación guardada: puedes unirte desde tu cuenta (círculo de arriba a la derecha)");
+}
+// --- Compartir la lista activa ---
+function shareMsg(text,isError){
+  const el=$("shareMsg");
+  if(el){el.textContent=text||"";el.style.color=isError?"var(--red)":"var(--green)"}
+  if(text&&isError)toast(text);
+}
+function inviteLink(){
+  const s=sbState();
+  const code=s.list?s.list.invite_code:"";
+  const base=/^https?:$/.test(location.protocol)
+    ?location.origin+location.pathname
+    :"https://Zupilon.github.io/lista-compra-pwa/";
+  return base+"?invitacion="+encodeURIComponent(code);
+}
+function openShare(){
+  if(!sbConfig()||!sbUser()){
+    pendingShareListId=isSharedMode()?null:loadListsStore().activeListId;
+    toast(sbConfig()
+      ?"Para compartir hay que iniciar sesión o registrarse"
+      :"Para compartir hay que configurar el servidor e iniciar sesión");
+    openAccount();
+    return;
+  }
+  renderShareSection();openModal("shareModal");
+  if(isSharedMode())sbLoadListInvitations();
+}
+function renderShareSection(){
+  const box=$("shareSection");if(!box)return;
+  const s=sbState();
+  if(!isSharedMode()){
+    const list=activeLocalList();
+    box.innerHTML=`<p>Tu lista <b>«${esc(list.name)}»</b> es local (solo en este teléfono), `
+      +`con ${list.db.products.length} productos. Al compartirla se convierte en lista compartida `
+      +`sin perder nada: se suben sus productos e historial y podrás invitar por nombre de usuario, `
+      +`por correo o con un enlace. Tu lista local se conserva aparte.</p>`
+      +(s.list?`<p class="muted">Ojo: ya tienes la lista compartida «${esc(s.list.name)}»; la pestaña compartida pasará a ser «${esc(list.name)}» (a la otra podrás volver con su código).</p>`:"")
+      +`<div class="rowbtns"><button class="btn primary" onclick="sbConvertAndShare()">↗ Compartir «${esc(list.name)}»</button></div>
+        <p class="muted" id="shareMsg"></p>`;
+    return;
+  }
+  const expiry=s.list.invite_expires_at||s.list.code_expires_at||s.list.expires_at;
+  box.innerHTML=`<p>Invita a tu lista <b>«${esc(s.list.name)}»</b> 👨‍👩‍👧 de tres maneras:</p>
+    <label>1 · Por nombre de usuario o por correo</label>
+    <input id="shareInviteInput" type="text" placeholder="Ej.: maria o maria@correo.es"
+      autocomplete="off" autocapitalize="none" spellcheck="false"
+      onkeydown="if(event.key==='Enter'){event.preventDefault();sbInvite()}">
+    <div class="rowbtns"><button class="btn primary" onclick="sbInvite()">Invitar</button></div>
+    <p class="muted">Por nombre de usuario le llegará la invitación a su cuenta. Por correo quedará pendiente y la verá al registrarse con ese correo (no se envía ningún email automático).</p>
+    <label>2 · Con un enlace (WhatsApp, Mensajes…)</label>
+    <input id="shareLinkInput" type="text" readonly value="${esc(inviteLink())}"
+      onclick="this.select()">
+    <div class="rowbtns">
+      <button class="btn primary" onclick="shareInviteLink()">↗ Enviar enlace</button>
+      <button class="btn" onclick="copyInviteLink()">Copiar enlace</button>
+    </div>
+    <label>3 · Con el código (caduca a los 7 días${expiry?": "+esc(new Date(expiry).toLocaleDateString("es-ES")):""})</label>
+    <div class="invitecode">${esc(s.list.invite_code)}</div>
+    <div class="rowbtns">
+      <button class="btn" onclick="sbCopyCode()">Compartir código</button>
+      <button class="btn danger" onclick="sbRegenerateCode()">Regenerar código</button>
+    </div>
+    <p class="muted">Al regenerar, el enlace y el código anteriores dejan de funcionar.</p>
+    <h3>Invitaciones enviadas</h3>
+    <div id="listInvitations">${listInvitationsHtml()}</div>
+    <p class="muted" id="shareMsg"></p>`;
+}
+function listInvitationsHtml(){
+  if(sbListInvitations===null)return '<p class="muted">Cargando…</p>';
+  if(!sbListInvitations.length)return '<p class="muted">No hay invitaciones pendientes.</p>';
+  return sbListInvitations.map(inv=>{
+    const who=inv.invitee_username||inv.username||inv.invitee_email
+      ||inv.email||inv.invited_email||"Invitación";
+    return `<div class="inviterow"><div class="grow"><b>${esc(who)}</b>
+      <div class="muted">Pendiente de aceptar</div></div>
+      <button class="btn danger" onclick="sbRevokeInvitation('${esc(inv.id)}')">Revocar</button></div>`;
+  }).join("");
+}
+async function sbConvertAndShare(){
+  const s=sbState(),list=activeLocalList();
+  if(s.list&&!confirm("Ya tienes la lista compartida «"+s.list.name+"». Al compartir «"+list.name+"», la pestaña compartida pasará a ser esta. ¿Seguir?"))return;
+  shareMsg("Creando la lista compartida y subiendo tus productos…",false);
+  if(await sbCreateList(list.name)){
+    pendingShareListId=null;
+    renderShareSection();
+    sbLoadListInvitations();
+    shareMsg("✓ Lista compartida. Ahora invita por usuario, correo o enlace.",false);
+  }else shareMsg("No se pudo compartir. Revisa tu cuenta e inténtalo otra vez.",true);
+}
+async function continuePendingShare(){
+  const id=pendingShareListId;
+  closeModal("accountModal");
+  if(id)await selectLocalList(id);
+  openShare();
+}
+async function sbInvite(){
+  const s=sbState();
+  if(!s.list)return;
+  const who=$("shareInviteInput")?$("shareInviteInput").value.trim():"";
+  if(!who){shareMsg("Escribe un nombre de usuario o un correo.",true);return}
+  shareMsg("Enviando invitación…",false);
+  try{
+    await sbRpc("invite_to_list",{p_list_id:s.list.id,p_username_or_email:who});
+    if($("shareInviteInput"))$("shareInviteInput").value="";
+    shareMsg(who.includes("@")
+      ?"✓ Invitación guardada para "+who+". La verá al registrarse o iniciar sesión con ese correo (no se le ha enviado ningún email)."
+      :"✓ Invitación enviada a «"+who+"». La verá en su cuenta al abrir la app.",false);
+    toast("Invitación enviada");
+    sbLoadListInvitations();
+  }catch(e){shareMsg(sbFriendlyError(e),true)}
+}
+async function sbLoadListInvitations(){
+  const s=sbState();
+  if(!s.list||!sbUser())return;
+  try{
+    const rows=await sbRpc("list_invitations",{p_list_id:s.list.id});
+    if(Array.isArray(rows))
+      sbListInvitations=rows.filter(i=>!i.status||i.status==="pending");
+  }catch(e){sbListInvitations=[]}
+  const box=$("listInvitations");
+  if(box)box.innerHTML=listInvitationsHtml();
+}
+async function sbRevokeInvitation(id){
+  if(!confirm("¿Revocar esta invitación? Dejará de poder aceptarla."))return;
+  try{
+    await sbRpc("revoke_invitation",{p_invitation_id:id});
+    sbListInvitations=(sbListInvitations||[]).filter(i=>String(i.id)!==String(id));
+    const box=$("listInvitations");
+    if(box)box.innerHTML=listInvitationsHtml();
+    toast("Invitación revocada");
+  }catch(e){shareMsg(sbFriendlyError(e),true);sbMsg(sbFriendlyError(e),true)}
+}
+async function sbRegenerateCode(){
+  const s=sbState();
+  if(!s.list)return;
+  if(!confirm("¿Regenerar el código de «"+s.list.name+"»? El enlace y el código anteriores dejarán de funcionar."))return;
+  try{
+    const res=await sbRpc("regenerate_invite_code",{p_list_id:s.list.id});
+    const st=sbState();
+    if(typeof res==="string")st.list={...st.list,invite_code:res};
+    else if(res&&res.invite_code)st.list={...st.list,...res};
+    else if(res&&res.code)st.list={...st.list,invite_code:res.code};
+    saveSbState(st);
+    renderSharedSection();renderShareSection();updateSyncBar();
+    toast("Código nuevo: "+st.list.invite_code+" (caduca a los 7 días)");
+  }catch(e){shareMsg(sbFriendlyError(e),true);sbMsg(sbFriendlyError(e),true)}
+}
+async function shareInviteLink(){
+  const s=sbState(),url=inviteLink();
+  const text="Únete a mi lista de la compra «"+(s.list?s.list.name:"")+"»: "+url;
+  try{
+    if(navigator.share){await navigator.share({title:"Lista de la compra",text,url});return}
+    throw new Error("sin compartir");
+  }catch(e){
+    if(e&&e.name==="AbortError")return;
+    copyInviteLink();
+  }
+}
+async function copyInviteLink(){
+  const url=inviteLink();
+  try{await navigator.clipboard.writeText(url);toast("Enlace copiado")}
+  catch(e){
+    const input=$("shareLinkInput");
+    if(input){input.focus();input.select()}
+    toast("Copia el enlace seleccionado");
+  }
+}
 
 // ---------- Inicio ----------
 for(const sel of["addUnit","editUnit"]){
@@ -2999,9 +3717,13 @@ if("serviceWorker" in navigator){
   let reloading=false;
   navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!reloading){reloading=true;location.reload()}});
 }
+sbCaptureInviteParam();
 renderSharedSection();updateSyncBar();
 refresh().catch(e=>toast(e.message));
-sbHandleAuthReturn().then(()=>{if(isSharedMode())syncShared(false)}).catch(()=>{});
+sbHandleAuthReturn().then(()=>{
+  if(isSharedMode())syncShared(false);
+  sbMaybePromptInvite();
+}).catch(()=>{});
 </script>
 </body>
 </html>

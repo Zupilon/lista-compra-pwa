@@ -9,6 +9,12 @@ personas; sin configurar nada, no se intenta conectar a ningún sitio.
 
 ## Funciones
 
+- Varias listas locales (Casa, Trabajo…): arriba, donde antes ponía
+  «Productos», aparecen sus nombres como pestañas desplazables con los
+  círculos de iniciales de quienes participan debajo de cada nombre y un
+  «+» al final para crear otra; tocando la activa (o dejándola pulsada) se
+  renombra o se borra (nunca la última). Cada lista tiene sus productos e
+  historial separados; los datos anteriores se migran solos a «Casa».
 - Lista unificada, 4 artículos por fila; primero lo de comprar (ámbar).
 - Filtros: Todo / Por comprar / Queda poco / Agotados.
 - Tarjeta expandida con «En casa» y «Comprar» (−/+, escribir la cantidad,
@@ -17,7 +23,8 @@ personas; sin configurar nada, no se intenta conectar a ningún sitio.
   gastado preguntando cuántos comprar (0 = sin comprar).
 - Precio como total, €/ud, €/kg o €/bolsa, con el total calculado.
 - Autorrelleno de tiendas ya introducidas.
-- Historial con descarga en Excel (.xlsx) y CSV, generados en el navegador.
+- Historial de la lista activa desde el botón 🕘 junto a los filtros, con
+  descarga en Excel (.xlsx) y CSV generados en el navegador.
 - Evolución del precio por artículo y tienda.
 - Frecuentes según tu historial.
 - Crear recetas con lo que tienes en casa (👨‍🍳): marca los ingredientes
@@ -32,8 +39,20 @@ personas; sin configurar nada, no se intenta conectar a ningún sitio.
   ⓘ Información. La clave se guarda solo en su teléfono (nunca en este
   repositorio ni en la copia de datos) y la foto solo se envía a Google
   cuando pulsa «Analizar con IA». Sin clave, ninguna foto sale del iPhone.
-- Copia de seguridad de los datos (descargar/restaurar JSON) desde Historial.
-- 👨‍👩‍👧 Lista compartida opcional (ⓘ Información): pegando la URL y la clave
+- Copia de seguridad (descargar/restaurar JSON) desde Historial con todas
+  las listas locales; también importa copias antiguas de una sola lista.
+- Círculo de cuenta arriba a la derecha: sin sesión muestra una persona y
+  abre iniciar sesión/registrarse; con sesión muestra las iniciales del
+  usuario y abre su cuenta (nombre de usuario único, invitaciones,
+  cerrar sesión).
+- ↗ Compartir la lista activa por nombre de usuario único, por correo
+  (invitación pendiente que se ve al registrarse con ese correo, sin email
+  automático) o con enlace `?invitacion=CODIGO` para enviar por WhatsApp u
+  otra app (navigator.share o copiar). El código/enlace caduca a los 7
+  días y se puede regenerar/revocar; las invitaciones recibidas se
+  aceptan o rechazan desde la cuenta y la lista aceptada aparece en las
+  pestañas con las iniciales de sus miembros.
+- 👨‍👩‍👧 Lista compartida opcional (círculo de cuenta): pegando la URL y la clave
   pública (anon/publishable) de un proyecto Supabase gratuito, cada persona se
   registra dentro de la app con Google o correo, entra con un código de
   invitación y la lista se sincroniza entre todos (sondeo cada ~5 s, cola de
