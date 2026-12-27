@@ -25,8 +25,11 @@ la primera carga.
 - Subir receta pegando el texto: lee los ingredientes en el propio iPhone,
   desmarca lo que ya hay en casa, básicos de despensa y opcional, y apunta
   solo lo que falta tras tu revisión.
-- Ticket: líneas a mano con revisión (la foto no se analiza ni sale del
-  iPhone en esta versión).
+- Ticket y foto de receta: líneas a mano con revisión, o lectura con IA
+  de Gemini si cada usuario guarda su propia clave gratuita en
+  ⓘ Información. La clave se guarda solo en su teléfono (nunca en este
+  repositorio ni en la copia de datos) y la foto solo se envía a Google
+  cuando pulsa «Analizar con IA». Sin clave, ninguna foto sale del iPhone.
 - Copia de seguridad de los datos (descargar/restaurar JSON) desde Historial.
 - Sin zoom; modo oscuro automático; aviso cuando hay una versión nueva.
 

@@ -308,10 +308,10 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 <header>
   <div class="hrow">
     <h1>🧺 Lista de la compra</h1>
-    <button class="iconbtn" title="Añadir ticket a mano" onclick="openModal('scanModal')">📷</button>
+    <button class="iconbtn" title="Añadir ticket" onclick="openScan()">📷</button>
     <button class="iconbtn" title="Subir receta" onclick="openRecipe()">🍳</button>
     <button class="iconbtn" title="Crear recetas con lo que tengo en casa" aria-label="Crear recetas con lo que tengo en casa" onclick="openCook()">👨‍🍳</button>
-    <button class="iconbtn" title="Información" onclick="openModal('infoModal')">ⓘ</button>
+    <button class="iconbtn" title="Información" onclick="openInfo()">ⓘ</button>
   </div>
   <div class="summaryrow"><div class="summary" id="summary"></div><button class="updatebtn" id="manualUpdateBtn" title="Buscar y aplicar la última versión sin cerrar la app" onclick="checkForUpdate()">↻ Actualizar</button></div>
   <div class="tabs">
@@ -380,10 +380,11 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 
 <div class="modal" id="scanModal"><div class="sheet">
   <h2>Añadir ticket</h2>
-  <p class="muted">Esta versión funciona solo en tu iPhone y no envía fotos a ningún servidor, así que el ticket no se lee automáticamente: añade las líneas a mano en la revisión. Puedes hacer la foto para mirarla mientras escribes; la foto no sale del iPhone ni se guarda en la app.</p>
+  <p class="muted" id="scanNote"></p>
   <div class="rowbtns">
-    <button class="btn primary" onclick="manualTicket()">✍️ Añadir líneas a mano</button>
+    <button class="btn primary" onclick="closeModal('scanModal');document.getElementById('ticketFile').click()">📷 Foto del ticket</button>
     <button class="btn" onclick="closeModal('scanModal');document.getElementById('ticketGallery').click()">🖼 Elegir foto</button>
+    <button class="btn" onclick="manualTicket()">✍️ Añadir líneas a mano</button>
     <button class="btn" onclick="closeModal('scanModal')">Cancelar</button>
   </div>
   <p class="muted">¿Es una receta y no un ticket?</p>
@@ -392,7 +393,8 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 
 <div class="modal" id="recipeModal"><div class="sheet">
   <h2>🍳 Subir receta</h2>
-  <p class="muted" id="recipeNote">Pega el texto de la receta y la app lee los ingredientes en tu iPhone, sin enviar nada a internet. La foto no se analiza automáticamente en esta versión: si subes una, pasarás a escribir los ingredientes a mano y la foto no saldrá del iPhone. Siempre revisas antes de añadir nada: lo que ya hay en casa, los básicos de despensa y lo opcional vienen desmarcados.</p>
+  <p class="muted" id="recipeNote"></p>
+  <div id="recipeAiRow"></div>
   <div class="rowbtns">
     <button class="btn primary" onclick="document.getElementById('recipeFile').click()">📷 Foto de la receta</button>
     <button class="btn" onclick="document.getElementById('recipeGallery').click()">🖼 Elegir foto</button>
@@ -476,6 +478,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 <div class="modal" id="ticketModal"><div class="sheet">
   <h2>Revisar ticket</h2>
   <p class="muted" id="ticketNote"></p>
+  <div id="ticketAiRow"></div>
   <div class="panel" style="border:none;padding:0"><div class="cols">
     <div><label>Tienda</label><input id="ticketStore" class="store-input" type="text" autocomplete="off"></div>
     <div><label>Fecha</label><input id="ticketDate" type="date"></div>
@@ -498,10 +501,21 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   • El precio puede darse como <b>total, €/ud, €/kg o €/bolsa</b>; la app calcula el total.<br>
   • «En casa» y «Comprar» pueden quedar a <b>0</b>: escribe 0 o baja con −.<br>
   • Con <b>+</b> y <b>−</b> sumas de <b>1 en 1</b>; <b>deja pulsado</b> el botón para elegir <b>0,5, 1, 2 o 5</b>. Tocando el número puedes escribir la cantidad que quieras.<br>
-  • Con 📷 añades las líneas de un ticket a mano; la foto no se analiza ni sale del iPhone.<br>
+  • Con 📷 añades un ticket a mano o, si guardas tu clave gratuita de Gemini aquí abajo, la IA lee la foto del ticket o de la receta y tú revisas el resultado antes de guardar.<br>
   • Añade esta página a la <b>pantalla de inicio</b> desde Safari (Compartir → Añadir a pantalla de inicio) y se abrirá como una app.<br>
   • Con <b>↻ Actualizar</b>, junto al resumen, buscas y aplicas la última versión sin cerrar la app.<br>
   • Tus datos se guardan <b>solo en este iPhone</b> y la app funciona sin conexión tras la primera carga. En Historial puedes descargar una <b>copia de datos</b> por si cambias de móvil.</p>
+  <h3>🤖 Lectura de fotos con IA (opcional)</h3>
+  <p class="muted">Sin clave, la app funciona como siempre y ninguna foto sale del iPhone. Si guardas tu propia clave gratuita de Gemini, al pulsar «Analizar con IA» la foto del ticket o de la receta se enviará a Google Gemini para leerla; siempre revisarás el resultado antes de guardar nada. La clave se guarda solo en este teléfono: no va en la copia de datos ni sale de aquí salvo para hablar con Google.</p>
+  <p class="muted"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Crear mi clave gratuita de Gemini</a> (con tu cuenta de Google, sin tarjeta).</p>
+  <label>Clave de Gemini</label>
+  <input id="geminiKeyInput" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Pega aquí tu clave">
+  <p class="muted" id="geminiKeyStatus"></p>
+  <div class="rowbtns">
+    <button class="btn primary" onclick="saveGeminiKey()">Guardar clave</button>
+    <button class="btn" id="geminiTestBtn" onclick="testGeminiKey()">Probar clave</button>
+    <button class="btn danger" id="geminiDeleteBtn" onclick="deleteGeminiKey()">Borrar clave</button>
+  </div>
   <div class="rowbtns"><button class="btn primary" onclick="closeModal('infoModal')">Entendido</button></div>
 </div></div>
 
@@ -1383,25 +1397,190 @@ async function confirmSearch(){
     showProduct(res.product.id);
   }catch(e){toast(e.message)}
 }
+
+// ---------- IA Gemini con la clave de cada usuario (opcional) ----------
+// La clave vive solo en el almacenamiento local de este teléfono, en una
+// clave separada de los datos: nunca va en el repositorio ni en la copia
+// de datos exportable. Sin clave, ninguna foto sale del iPhone.
+const GEMINI_MODEL="gemini-3.8-flash";
+const GEMINI_FALLBACK_MODEL="gemini-2.5-flash";
+const GEMINI_KEY_STORAGE="listaCompraGeminiKeyV1";
+const GEMINI_CONSENT_STORAGE="listaCompraGeminiConsentV1";
+function getGeminiKey(){try{return (localStorage.getItem(GEMINI_KEY_STORAGE)||"").trim()}catch(e){return ""}}
+function maskGeminiKey(k){return k?"••••••••"+k.slice(-4):""}
+function refreshGeminiUi(){
+  const k=getGeminiKey(),input=$("geminiKeyInput");
+  if(input)input.value="";
+  if($("geminiKeyStatus"))$("geminiKeyStatus").textContent=k
+    ?"Clave guardada en este teléfono ("+maskGeminiKey(k)+"). Pega otra y pulsa Guardar para cambiarla."
+    :"Sin clave guardada: las fotos no se analizan ni salen del iPhone.";
+  if($("geminiDeleteBtn"))$("geminiDeleteBtn").style.display=k?"":"none";
+  if($("scanNote"))$("scanNote").textContent=k
+    ?"Haz o elige la foto del ticket y pulsa «Analizar con IA» en la revisión: la foto se enviará a Google Gemini con tu clave y revisarás las líneas antes de guardar. También puedes añadirlas a mano."
+    :"Añade las líneas a mano en la revisión. Si quieres que la IA lea la foto del ticket, guarda tu clave gratuita de Gemini en ⓘ Información; sin clave, la foto no sale del iPhone.";
+  if($("recipeNote"))$("recipeNote").textContent=k
+    ?"Pega el texto de la receta o sube una foto y pulsa «Analizar con IA»: la foto se enviará a Google Gemini con tu clave. Siempre revisas antes de añadir nada: lo que ya hay en casa, los básicos de despensa y lo opcional vienen desmarcados."
+    :"Pega el texto de la receta y la app lee los ingredientes en tu iPhone, sin enviar nada a internet. La foto no se analiza sin clave de Gemini (puedes guardarla en ⓘ Información): si subes una, pasarás a escribir los ingredientes a mano y la foto no saldrá del iPhone. Siempre revisas antes de añadir nada: lo que ya hay en casa, los básicos de despensa y lo opcional vienen desmarcados.";
+}
+function openInfo(){refreshGeminiUi();openModal("infoModal")}
+function openScan(){refreshGeminiUi();openModal("scanModal")}
+function saveGeminiKey(){
+  const v=$("geminiKeyInput").value.trim();
+  if(!v){toast("Pega primero tu clave de Gemini");return}
+  try{localStorage.setItem(GEMINI_KEY_STORAGE,v)}catch(e){toast("No se pudo guardar la clave en este teléfono");return}
+  refreshGeminiUi();toast("Clave guardada solo en este teléfono");
+}
+function deleteGeminiKey(){
+  try{localStorage.removeItem(GEMINI_KEY_STORAGE);localStorage.removeItem(GEMINI_CONSENT_STORAGE)}catch(e){}
+  refreshGeminiUi();toast("Clave borrada de este teléfono");
+}
+function geminiErrorMessage(status,data){
+  const msg=(data&&data.error&&data.error.message)||"";
+  if(status===400&&/api key/i.test(msg))return "La clave de Gemini no es válida. Revísala en ⓘ Información.";
+  if(status===400)return "Gemini no ha podido leer esa foto (error 400). Prueba con otra foto más clara o añade las líneas a mano.";
+  if(status===401||status===403)return "La clave de Gemini no tiene permiso o no es válida (error "+status+"). Crea una nueva gratis en Google AI Studio y pégala en ⓘ Información.";
+  if(status===404)return "El modelo de Gemini ya no está disponible (error 404). Avisa para actualizar la app; mientras, añade las líneas a mano.";
+  if(status===429)return "Has agotado la cuota gratuita de Gemini por ahora (error 429). Espera un rato o añade las líneas a mano.";
+  if(status>=500)return "Gemini está fallando ahora mismo (error "+status+"). Inténtalo más tarde o añade las líneas a mano.";
+  return "No se pudo analizar con IA"+(status?" (error "+status+")":"")+". Añade las líneas a mano.";
+}
+async function callGemini(parts){
+  const key=getGeminiKey();
+  if(!key)throw new Error("No hay clave de Gemini guardada. Añádela en ⓘ Información o escribe las líneas a mano.");
+  const models=[GEMINI_MODEL,GEMINI_FALLBACK_MODEL];
+  let lastErr=null;
+  for(const model of models){
+    let res;
+    try{
+      res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{
+        method:"POST",
+        headers:{"Content-Type":"application/json","x-goog-api-key":key},
+        body:JSON.stringify({contents:[{parts}],
+          generationConfig:{temperature:0,responseMimeType:"application/json"}})});
+    }catch(e){throw new Error("Sin conexión: la IA necesita internet. Añade las líneas a mano o inténtalo cuando tengas cobertura.")}
+    let data=null;try{data=await res.json()}catch(e){}
+    if(res.ok){
+      const text=((data.candidates||[])[0]?.content?.parts||[]).map(x=>x.text||"").join("");
+      if(!text)throw new Error("Gemini no devolvió ningún resultado. Prueba con otra foto o añade las líneas a mano.");
+      return text;
+    }
+    lastErr=new Error(geminiErrorMessage(res.status,data));
+    if(res.status!==404)throw lastErr;
+  }
+  throw lastErr||new Error("No se pudo analizar con IA. Añade las líneas a mano.");
+}
+function parseGeminiJson(text){
+  const clean=String(text||"").trim().replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,"");
+  try{return JSON.parse(clean)}catch(e){}
+  const a=clean.indexOf("{"),b=clean.lastIndexOf("}");
+  if(a>=0&&b>a){try{return JSON.parse(clean.slice(a,b+1))}catch(e){}}
+  throw new Error("La IA devolvió una respuesta que no se entiende. Prueba otra vez o añade las líneas a mano.");
+}
+async function testGeminiKey(){
+  const btn=$("geminiTestBtn");
+  if($("geminiKeyInput").value.trim())saveGeminiKey();
+  if(!getGeminiKey()){toast("Pega y guarda primero tu clave de Gemini");return}
+  btn.disabled=true;btn.textContent="Probando…";
+  try{
+    const text=await callGemini([{text:'Responde solo con este JSON: {"ok":true}'}]);
+    parseGeminiJson(text);
+    toast("✓ La clave funciona");
+  }catch(e){toast(e.message)}
+  btn.disabled=false;btn.textContent="Probar clave";
+}
+function geminiConsentOk(){
+  try{if(localStorage.getItem(GEMINI_CONSENT_STORAGE)==="1")return true}catch(e){}
+  const ok=confirm("La foto se enviará a Google Gemini para leerla, usando tu clave gratuita. Solo se envía esta foto y solo cuando pulsas «Analizar con IA». ¿Seguir?");
+  if(ok){try{localStorage.setItem(GEMINI_CONSENT_STORAGE,"1")}catch(e){}}
+  return ok;
+}
+function normalizeTicketAi(d){
+  const valid=new Set(UNITS.map(u=>u[0]));
+  const cats=["Despensa","Fruta y verdura","Carne y pescado","Lácteos","Bebidas","Limpieza","Higiene","Otros"];
+  const db=loadDb();
+  const lines=(Array.isArray(d&&d.lines)?d.lines:[]).slice(0,80).map(l=>{
+    const name=String(l.name||"").trim();
+    const match=name?matchRecipe(db,name):null;
+    const price=l.price==null||l.price===""?null:Math.max(0,numOr(l.price,null));
+    return{name:match?match.name:name,
+      quantity:Math.max(0,numOr(l.quantity,1))||1,
+      unit:valid.has(l.unit)?l.unit:"ud",
+      category:cats.includes(l.category)?l.category:"Despensa",
+      productId:match?match.id:null,checked:!!name,
+      price:"",priceMode:"total",priceValue:price,priceBags:null};
+  }).filter(l=>l.name);
+  return{store:String((d&&d.store)||"").trim(),
+    date:/^\d{4}-\d{2}-\d{2}$/.test(String((d&&d.date)||""))?d.date:"",
+    total:d&&d.total!=null?Math.max(0,numOr(d.total,null)):null,lines};
+}
+function normalizeRecipeAi(d){
+  const ings=(Array.isArray(d&&d.ingredients)?d.ingredients:[]).slice(0,60).map(l=>({
+    name:String(l.name||"").trim(),
+    quantity:Math.max(0,numOr(l.quantity,1)),
+    unit:String(l.unit||"ud").trim()||"ud",
+    category:l.category||"Despensa",optional:!!l.optional})).filter(l=>l.name);
+  return{title:String((d&&d.title)||"").trim(),
+    servings:d&&d.servings?parseInt(d.servings,10)||null:null,ingredients:ings};
+}
 // ---------- Ticket ----------
 let ticketLines=[];
+let pendingTicketFile=null;
+function renderTicketAiRow(){
+  const row=$("ticketAiRow");if(!row)return;
+  row.innerHTML=(pendingTicketFile&&getGeminiKey())
+    ?'<div class="rowbtns"><button class="btn primary" id="ticketAiBtn" onclick="analyzeTicketAi()">🤖 Analizar con IA</button></div>'
+    :"";
+}
 function manualTicket(note){
   closeModal("scanModal");
   $("ticketStore").value="";$("ticketDate").value=new Date().toISOString().slice(0,10);
   ticketLines=[{name:"",quantity:1,price:"",priceMode:"total",priceValue:null,priceBags:null,unit:"ud",category:"Despensa",productId:null,checked:true}];
   $("ticketNote").textContent=note||"Añade las líneas del ticket a mano: producto, cantidad, unidad y precio (total, €/ud, €/kg o €/bolsa). Revisa antes de guardar.";
-  renderTicketLines();openModal("ticketModal");
+  renderTicketAiRow();renderTicketLines();openModal("ticketModal");
 }
 async function onTicketPhoto(input){
   const file=input.files[0];input.value="";if(!file)return;
-  manualTicket("La foto no se analiza en esta versión ni sale de tu iPhone. Mira el ticket y añade las líneas a mano aquí.");
+  pendingTicketFile=file;
+  manualTicket(getGeminiKey()
+    ?"Foto lista. Pulsa «Analizar con IA» para que Gemini lea el ticket, o añade las líneas a mano. Revisa siempre antes de guardar."
+    :"La foto no se analiza sin clave de Gemini ni sale de tu iPhone. Mira el ticket y añade las líneas a mano aquí, o guarda tu clave gratuita en ⓘ Información.");
+}
+async function analyzeTicketAi(){
+  if(!pendingTicketFile){toast("Elige primero la foto del ticket");return}
+  if(!geminiConsentOk())return;
+  const btn=$("ticketAiBtn");
+  if(btn){btn.disabled=true;btn.textContent="🤖 Leyendo el ticket…"}
+  try{
+    const b64=await downscale(pendingTicketFile,1600);
+    const prompt="Lee este ticket de compra español y devuelve SOLO JSON con esta forma: "
+      +'{"store":"nombre de la tienda o \"\"","date":"AAAA-MM-DD o \"\"","total":0.00,"lines":[{"name":"producto con nombre claro en español","quantity":1,"unit":"ud","price":0.00,"category":"Despensa"}]}. '
+      +"Unidades permitidas: ud, kg, g, L, ml, paquete, botella, lata, bote, caja, docena, bolsa. "
+      +"Categorías permitidas: Despensa, Fruta y verdura, Carne y pescado, Lácteos, Bebidas, Limpieza, Higiene, Otros. "
+      +"price es el precio total pagado por esa línea en euros (número, con punto decimal). "
+      +"Ignora subtotales, IVA, descuentos, bolsas de la compra y líneas que no sean productos. "
+      +"Si una cantidad viene por peso, usa kg o g según se lea. No inventes productos que no se vean.";
+    const text=await callGemini([{text:prompt},{inlineData:{mimeType:"image/jpeg",data:b64}}]);
+    const d=normalizeTicketAi(parseGeminiJson(text));
+    if(!d.lines.length)throw new Error("La IA no ha encontrado productos en esa foto. Prueba con una foto más clara o añade las líneas a mano.");
+    ticketLines=d.lines;
+    if(d.store)$("ticketStore").value=d.store;
+    if(d.date)$("ticketDate").value=d.date;
+    const sum=d.lines.reduce((a,l)=>a+(l.priceValue||0),0);
+    $("ticketNote").textContent="🤖 Leído con IA: revisa y corrige antes de guardar."
+      +(d.total!=null?" Total del ticket: "+eur(d.total)+".":"")
+      +(sum?" Suma de líneas: "+eur(Math.round(sum*100)/100)+".":"");
+    pendingTicketFile=null;renderTicketAiRow();renderTicketLines();
+  }catch(e){
+    $("ticketNote").textContent="⚠️ "+e.message+" Puedes añadir las líneas a mano aquí mismo.";
+    renderTicketAiRow();
+  }
 }
 
-function downscale(file){
+function downscale(file,maxPx){
   return new Promise((resolve,reject)=>{
     const img=new Image(),url=URL.createObjectURL(file);
     img.onload=()=>{
-      const scale=Math.min(1,2048/Math.max(img.width,img.height));
+      const scale=Math.min(1,(maxPx||2048)/Math.max(img.width,img.height));
       const cv=document.createElement("canvas");
       cv.width=Math.round(img.width*scale);cv.height=Math.round(img.height*scale);
       cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);
@@ -1485,11 +1664,50 @@ document.querySelectorAll(".store-input").forEach(attachStoreSuggest);
 
 // ---------- Subir receta ----------
 let recipeLines=[];
-function openRecipe(){$("recipeResult").innerHTML="";openModal("recipeModal")}
+let pendingRecipeFile=null;
+function openRecipe(){pendingRecipeFile=null;refreshGeminiUi();$("recipeAiRow").innerHTML="";$("recipeResult").innerHTML="";openModal("recipeModal")}
+function renderRecipeAiRow(){
+  const row=$("recipeAiRow");if(!row)return;
+  row.innerHTML=(pendingRecipeFile&&getGeminiKey())
+    ?'<div class="rowbtns"><button class="btn primary" id="recipeAiBtn" onclick="analyzeRecipeAi()">🤖 Analizar con IA</button></div>'
+    :"";
+}
 function recipeServings(){const n=parseInt($("recipeServings").value,10);return n>0?n:null}
 async function onRecipePhoto(input){
   const file=input.files[0];input.value="";if(!file)return;
-  showRecipeReview({manual:true,warning:"La foto no se analiza en esta versión ni sale de tu iPhone. Escribe los ingredientes a mano en la revisión, o pega el texto de la receta.",ingredients:[]});
+  pendingRecipeFile=file;renderRecipeAiRow();
+  if(getGeminiKey()){
+    $("recipeResult").innerHTML='<p class="muted">Foto lista. Pulsa «Analizar con IA» para que Gemini lea los ingredientes, o escribe a mano abajo.</p>';
+  }else{
+    showRecipeReview({manual:true,warning:"La foto no se analiza sin clave de Gemini ni sale de tu iPhone. Escribe los ingredientes a mano en la revisión, pega el texto de la receta, o guarda tu clave gratuita en ⓘ Información.",ingredients:[]});
+  }
+}
+async function analyzeRecipeAi(){
+  if(!pendingRecipeFile){toast("Elige primero la foto de la receta");return}
+  if(!geminiConsentOk())return;
+  const btn=$("recipeAiBtn");
+  if(btn){btn.disabled=true;btn.textContent="🤖 Leyendo la receta…"}
+  try{
+    const b64=await downscale(pendingRecipeFile,1600);
+    const servings=recipeServings();
+    const prompt="Lee esta receta (foto o captura) y devuelve SOLO JSON con esta forma: "
+      +'{"title":"nombre de la receta o \"\"","servings":4,"ingredients":[{"name":"ingrediente","quantity":1,"unit":"ud","category":"Despensa","optional":false}]}. '
+      +"Unidades permitidas: ud, kg, g, L, ml, paquete, botella, lata, bote, caja, docena, bolsa, cucharada, cucharadita, pizca. "
+      +"Categorías permitidas: Despensa, Fruta y verdura, Carne y pescado, Lácteos, Bebidas, Limpieza, Higiene, Otros. "
+      +"Cantidades como números con punto decimal, tal como vienen en la receta"
+      +(servings?(", sin escalar: la persona quiere "+servings+" raciones y revisará las cantidades"):"")
+      +". Marca optional:true solo si la receta dice que es opcional. No inventes ingredientes que no se vean.";
+    const text=await callGemini([{text:prompt},{inlineData:{mimeType:"image/jpeg",data:b64}}]);
+    const d=normalizeRecipeAi(parseGeminiJson(text));
+    if(!d.ingredients.length)throw new Error("La IA no ha encontrado ingredientes en esa foto. Prueba con una foto más clara o escribe los ingredientes a mano.");
+    pendingRecipeFile=null;renderRecipeAiRow();
+    showRecipeReview({title:d.title,servings:d.servings||servings,
+      warning:"🤖 Leído con IA: revisa cantidades antes de añadir.",
+      ingredients:enrichRecipe(loadDb(),d.ingredients)});
+  }catch(e){
+    showRecipeReview({manual:true,warning:e.message,ingredients:[]});
+    renderRecipeAiRow();
+  }
 }
 async function analyzeRecipeText(){
   const text=$("recipeText").value.trim();
