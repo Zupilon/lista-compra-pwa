@@ -47,7 +47,7 @@ header{position:sticky;top:0;z-index:20;background:var(--bar);
   border-bottom:.5px solid var(--line);
   padding:calc(env(safe-area-inset-top) + 10px) 16px 10px}
 .hrow{display:flex;align-items:center;gap:8px}
-h1{font-size:28px;font-weight:700;letter-spacing:-.02em;margin:0;flex:1}
+h1{font-size:28px;font-weight:700;letter-spacing:-.02em;margin:0;flex:1;min-width:0;white-space:nowrap}
 .iconbtn{border:none;background:var(--fill);color:var(--blue);border-radius:50%;
   width:38px;height:38px;font-size:17px;cursor:pointer;flex:none;
   display:inline-flex;align-items:center;justify-content:center}
@@ -77,18 +77,20 @@ main{padding:14px 16px}
 .expanded{grid-column:1/-1;background:var(--card);border:none;border-radius:24px;
   padding:16px;box-shadow:var(--shadow)}
 .expanded.buy{background:var(--amber);box-shadow:inset 0 0 0 1px var(--amber-b),var(--shadow)}
-.expanded h2{margin:0;font-size:22px;font-weight:700;letter-spacing:-.01em}
+.expanded h2{margin:0;font-size:22px;font-weight:700;letter-spacing:-.01em;overflow-wrap:anywhere}
 .store{color:var(--blue);font-size:14px;cursor:pointer;margin:3px 0 12px}
-.counters{display:flex;align-items:center;gap:10px;justify-content:space-between}
-.counter{flex:1;background:var(--counter);border:none;border-radius:16px;padding:10px 8px;text-align:center}
+.counters{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.counter{flex:1 1 0;min-width:0;background:var(--counter);border:none;border-radius:16px;padding:10px 6px;text-align:center}
 .expanded.buy .counter{background:rgba(127,127,127,.14)}
-.counter .lab{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
-.stepper{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:6px}
-.stepper button{width:40px;height:40px;border-radius:50%;border:none;background:var(--stepbtn);
+.counter .lab{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:600;white-space:nowrap}
+.stepper{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px;width:100%}
+.stepper button{width:40px;height:40px;flex:none;border-radius:50%;border:none;background:var(--stepbtn);
   color:var(--blue);font-size:22px;font-weight:500;cursor:pointer;box-shadow:var(--shadow);
   display:inline-flex;align-items:center;justify-content:center}
+.qtybox{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.stepbtn{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:pan-y}
 .stepper .val{font-size:18px;font-weight:700;min-width:64px;font-variant-numeric:tabular-nums}
-.arrowbtn{width:52px;height:52px;border-radius:50%;border:none;background:var(--green);color:#fff;
+.arrowbtn{width:48px;height:48px;border-radius:50%;border:none;background:var(--green);color:#fff;
   font-size:22px;cursor:pointer;flex:none;box-shadow:0 4px 14px rgba(52,199,89,.4)}
 .rowbtns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
 .btn{border:none;background:var(--fill);color:var(--blue);border-radius:12px;
@@ -106,7 +108,7 @@ label{font-size:13px;color:var(--muted);display:block;margin:12px 0 5px;font-wei
 .evo{margin-top:16px;border-top:.5px solid var(--line);padding-top:12px}
 .evo h3{margin:0 0 8px;font-size:16px;font-weight:700}
 .evo canvas{width:100%;height:140px;background:var(--card);border:.5px solid var(--line);border-radius:16px}
-.evo li{font-size:14px;margin:4px 0}
+.evo li{font-size:14px;margin:4px 0;overflow-wrap:anywhere}
 .hist{list-style:none;padding:0;margin:0}
 .hist li{background:var(--card);border:none;border-radius:16px;padding:12px 14px;
   margin-bottom:10px;font-size:15px;box-shadow:var(--shadow)}
@@ -122,20 +124,22 @@ label{font-size:13px;color:var(--muted);display:block;margin:12px 0 5px;font-wei
 .freqwrap{position:relative}
 .freqwrap:after{content:"";position:absolute;right:0;top:0;bottom:10px;width:36px;
   background:linear-gradient(to right,transparent,var(--bg));pointer-events:none;opacity:.85}
-.searchrow{display:flex;gap:10px;align-items:center}
+.searchrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#searchAction{display:flex;gap:6px;align-items:center;min-width:0}
 .searchrow input{flex:1;min-width:0;border-radius:999px;padding:12px 18px}
 .searchrow input::placeholder{color:var(--muted)}
 .panel{background:var(--card);border:none;border-radius:20px;padding:14px;margin-bottom:10px;box-shadow:var(--shadow)}
 .panel .cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.panel .cols>*{min-width:0}
 .seg{display:flex;background:var(--fill);border-radius:10px;padding:2px;gap:2px}
 .seg button{flex:1;border:none;background:transparent;padding:8px;border-radius:8px;
   font-size:15px;font-weight:500;cursor:pointer;color:var(--ink)}
 .seg button.on{background:var(--seg-on);font-weight:600;
   box-shadow:0 2px 6px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.04)}
-.ministep{display:flex;align-items:center;gap:8px;background:var(--fill);border:none;
+.ministep{display:flex;align-items:center;gap:5px;min-width:0;background:var(--fill);border:none;
   border-radius:999px;padding:5px 10px;font-size:14px;font-weight:600;white-space:nowrap;
   font-variant-numeric:tabular-nums}
-.ministep button{width:32px;height:32px;border-radius:50%;border:none;background:var(--stepbtn);
+.ministep button{width:32px;height:32px;flex:none;border-radius:50%;border:none;background:var(--stepbtn);
   color:var(--blue);font-size:18px;cursor:pointer;box-shadow:var(--shadow)}
 .modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.42);display:none;
   align-items:flex-end;justify-content:center}
@@ -153,7 +157,7 @@ label{font-size:13px;color:var(--muted);display:block;margin:12px 0 5px;font-wei
   box-shadow:0 8px 30px rgba(0,0,0,.28);
   -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 .line{display:grid;grid-template-columns:auto 1fr 70px 82px;gap:8px;align-items:center;margin:10px 0}
-.line input{padding:10px;font-size:16px;background:var(--card)}
+.line input{padding:10px;font-size:16px;background:var(--card);min-width:0}
 /* Sin zoom: campos >=16px para que iOS no amplíe al tocarlos */
 input,select,textarea{font-size:16px!important}
 textarea{border:none;border-radius:12px;padding:12px;background:var(--fill);
@@ -172,18 +176,19 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 #addPanel .storesuggest{top:auto;bottom:calc(100% + 4px)}
 /* Precio dado como Total / €/ud / €/kg / €/bolsa */
 .pricebox{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pricebox>*{min-width:0}
 .pricehint{color:var(--muted);font-size:13px;margin:6px 2px 0}
-.stepper .valinput{font-size:18px!important;font-weight:700;width:76px;text-align:center;
-  border:none;background:transparent;color:var(--ink);padding:4px 0;
+.stepper .valinput{font-size:18px!important;font-weight:700;width:100%;max-width:76px;min-width:0;text-align:center;
+  border:none;background:transparent;color:var(--ink);padding:2px 0;
   font-variant-numeric:tabular-nums;border-radius:10px}
 .stepper .valinput:focus{outline:2px solid var(--blue);background:var(--card)}
-.stepper .unitlab{font-size:14px;color:var(--muted);font-weight:600;margin-left:-6px}
+.stepper .unitlab{font-size:12px;color:var(--muted);font-weight:600;white-space:nowrap}
 .line2{display:grid;grid-template-columns:auto 1fr 64px 76px;gap:8px;align-items:center;margin:10px 0 2px}
-.line2 input,.line2 select{padding:10px;background:var(--card)}
+.line2 input,.line2 select{padding:10px;background:var(--card);min-width:0}
 .lineprice{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:2px 0 12px 30px}
-.lineprice input,.lineprice select{padding:10px;background:var(--card)}
+.lineprice input,.lineprice select{padding:10px;background:var(--card);min-width:0}
 .recipe-line{display:grid;grid-template-columns:auto 1fr 76px 92px;gap:8px;align-items:center;margin:10px 0 2px}
-.recipe-line input,.recipe-line select{padding:10px;background:var(--card)}
+.recipe-line input,.recipe-line select{padding:10px;background:var(--card);min-width:0}
 .reason{color:var(--muted);font-size:13px;margin:0 0 8px 30px}
 .hist .sub{color:var(--muted);font-size:13px}
 .muted{color:var(--muted);font-size:13px;line-height:1.45}
@@ -219,10 +224,49 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 .cook-st.pantry{color:var(--muted);font-weight:500}
 .cook-steps{margin:0 0 10px;padding-left:22px;font-size:15px;line-height:1.5}
 .cook-steps li{margin:6px 0}
+.steppick{position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.42);display:none;align-items:flex-end;justify-content:center}
+.steppick.open{display:flex}
+.steppick .card{background:var(--sheet);width:100%;max-width:480px;border-radius:26px 26px 0 0;
+  padding:16px 20px calc(env(safe-area-inset-bottom) + 20px);box-shadow:0 -8px 40px rgba(0,0,0,.25)}
+.steppick h3{margin:0 0 12px;font-size:18px;font-weight:700}
+.steppick .opts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.steppick .opts button{border:none;background:var(--card);color:var(--blue);border-radius:14px;
+  padding:16px 4px;font-size:19px;font-weight:700;cursor:pointer;box-shadow:var(--shadow);min-width:0}
+.steppick .cancel{width:100%;margin-top:12px}
 @media (max-width:430px){
-  h1{font-size:25px}
+  header{padding-left:12px;padding-right:12px}
+  main{padding:14px 12px}
+  h1{font-size:clamp(15px,4.9vw,22px);letter-spacing:-.03em}
   .iconbtn{width:36px;height:36px;font-size:16px}
   .hrow{gap:6px}
+  .expanded{padding:12px}
+  .counters{gap:6px}
+  .counter{padding:9px 5px}
+  .stepper{gap:4px}
+  .stepper button{width:38px;height:38px;font-size:21px}
+  .stepper .valinput{font-size:17px!important}
+  .stepper .unitlab{font-size:11.5px}
+  .arrowbtn{width:44px;height:44px;font-size:20px}
+  .searchrow input{flex:1 1 150px}
+  #searchAction{flex:1 1 100%;order:3;justify-content:space-between}
+  .ministep{flex:1;justify-content:space-between;padding:5px 8px}
+}
+@media (max-width:380px){
+  .iconbtn{width:33px;height:33px;font-size:15px}
+  .hrow{gap:5px}
+  .counters{gap:5px}
+  .arrowbtn{width:40px;height:40px}
+  .stepper button{width:36px;height:36px}
+  .stepper .unitlab{font-size:10.5px}
+}
+@media (max-width:359px){
+  .iconbtn{width:30px;height:30px;font-size:14px}
+  .hrow{gap:4px}
+  .counters{flex-direction:column;align-items:stretch;gap:8px}
+  .counter{flex:none;width:100%}
+  .counters .arrowbtn{align-self:center;width:44px;height:44px;transform:rotate(90deg)}
+  .stepper button{width:40px;height:40px}
+  .stepper .unitlab{font-size:12px}
 }
 @media (min-width:700px){
   main,header .hrow,header .summary,header .tabs,header .filters{max-width:720px;margin-left:auto;margin-right:auto}
@@ -288,7 +332,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
     <div id="addBagsBox" class="hidden"><label>Nº de bolsas</label>
       <input id="addPriceBags" type="number" step="0.5" min="0" placeholder="Ej.: 2" oninput="updatePriceHint('add')"></div>
     <p class="pricehint" id="addPriceHint"></p>
-    <p class="muted">Las unidades admiten mitades: 0,5 · 1,5 · 2,5…</p>
+    <p class="muted">Con + y − sumas de 1 en 1; deja pulsado para elegir 0,5, 1, 2 o 5. También puedes escribir mitades: 0,5 · 1,5 · 2,5…</p>
   </div>
   <div class="freqwrap"><div class="freq" id="freqRow"></div></div>
   <div class="searchrow">
@@ -422,6 +466,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   • Con 👨‍🍳 creas recetas con lo que tienes en casa, con foto de un plato parecido, sin enviar nada a internet.<br>
   • El precio puede darse como <b>total, €/ud, €/kg o €/bolsa</b>; la app calcula el total.<br>
   • «En casa» y «Comprar» pueden quedar a <b>0</b>: escribe 0 o baja con −.<br>
+  • Con <b>+</b> y <b>−</b> sumas de <b>1 en 1</b>; <b>deja pulsado</b> el botón para elegir <b>0,5, 1, 2 o 5</b>. Tocando el número puedes escribir la cantidad que quieras.<br>
   • Con 📷 añades las líneas de un ticket a mano; la foto no se analiza ni sale del iPhone.<br>
   • Añade esta página a la <b>pantalla de inicio</b> desde Safari (Compartir → Añadir a pantalla de inicio) y se abrirá como una app.<br>
   • Tus datos se guardan <b>solo en este iPhone</b> y la app funciona sin conexión tras la primera carga. En Historial puedes descargar una <b>copia de datos</b> por si cambias de móvil.</p>
@@ -429,6 +474,11 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 </div></div>
 
 
+<div class="steppick" id="stepPicker"><div class="card">
+  <h3 id="stepPickerTitle"></h3>
+  <div class="opts" id="stepPickerOpts"></div>
+  <div class="rowbtns"><button class="btn cancel" onclick="closeStepPicker()">Cancelar</button></div>
+</div></div>
 <div class="toast" id="toast"></div>
 <script>
 "use strict";
@@ -496,7 +546,9 @@ function updatePriceHint(prefix){
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function fmt(n){return Number(n||0).toLocaleString("es-ES",{maximumFractionDigits:2})}
 function eur(n){return n==null?"":Number(n).toLocaleString("es-ES",{style:"currency",currency:"EUR"})}
-function stepFor(unit){return unit==="g"?50:unit==="ml"?100:0.5}
+const COUNTABLE=new Set(["ud","paquete","botella","lata","caja","bolsa","docena"]);
+function isCountable(unit){return COUNTABLE.has(unit)}
+function stepFor(unit){return unit==="g"?50:unit==="ml"?100:(unit==="kg"||unit==="L")?0.5:1}
 function iconFor(name,fallback){const n=(name||"").toLowerCase();for(const[k,v]of ICONS)if(n.includes(k))return v;return fallback||"🧺"}
 function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",3200)}
 // ---------- Datos locales (solo en este iPhone) ----------
@@ -743,12 +795,13 @@ function tileHtml(p){
 }
 function stepperHtml(p,field,label){
   const val=field==="stock"?p.stock:p.toBuyQty;
+  const lp=isCountable(p.unit)?` data-lp="1" data-id="${p.id}" data-field="${field}" data-label="${label}" data-name="${esc(p.name)}"`:"";
   return `<div class="counter"><div class="lab">${label}</div><div class="stepper">
-    <button onclick="adjust(${p.id},'${field}',-1,event)">−</button>
-    <input class="valinput" type="number" step="${stepFor(p.unit)}" min="0" value="${val}"
+    <button class="stepbtn" data-dir="-1"${lp} onclick="adjust(${p.id},'${field}',-1,event)">−</button>
+    <span class="qtybox"><input class="valinput" type="number" step="${stepFor(p.unit)}" min="0" value="${val}"
       title="Escribe la cantidad (0 vale)" onchange="setQty(${p.id},'${field}',this.value,event)">
-    <span class="unitlab">${esc(p.unit)}</span>
-    <button onclick="adjust(${p.id},'${field}',1,event)">+</button></div></div>`;
+    <span class="unitlab">${esc(p.unit)}</span></span>
+    <button class="stepbtn" data-dir="1"${lp} onclick="adjust(${p.id},'${field}',1,event)">+</button></div></div>`;
 }
 async function setQty(id,field,value,ev){
   if(ev)ev.stopPropagation();
@@ -765,7 +818,7 @@ function expandedHtml(p){
   return `<div class="expanded ${buy?"buy":""}" onclick="event.stopPropagation()">
     <div style="display:flex;gap:10px;align-items:center">
       <div style="font-size:40px">${esc(iconFor(p.name,p.icon))}</div>
-      <div style="flex:1"><h2>${esc(p.name)}</h2>
+      <div style="flex:1;min-width:0"><h2>${esc(p.name)}</h2>
       <div class="store" onclick="openEdit(${p.id})">📍 ${esc(storeLine)}</div></div>
       ${avatarHtml(p,"avatar")}
     </div>
@@ -783,7 +836,7 @@ function expandedHtml(p){
 }
 function toggleExpand(id,ev){if(ev)ev.stopPropagation();expandedId=expandedId===id?null:id;render()}
 document.addEventListener("click",e=>{
-  if(expandedId&&!e.target.closest(".expanded")&&!e.target.closest(".tile")&&!e.target.closest(".bottombar")&&!e.target.closest(".modal")){
+  if(expandedId&&!e.target.closest(".expanded")&&!e.target.closest(".tile")&&!e.target.closest(".bottombar")&&!e.target.closest(".modal")&&!e.target.closest(".steppick")){
     expandedId=null;render();
   }
   const panel=$("addPanel");
@@ -795,14 +848,41 @@ function setTab(t){tab=t;$("tabProducts").classList.toggle("on",t==="products");
 function setFilter(f){filter=f;document.querySelectorAll("#filters button").forEach(b=>b.classList.toggle("on",b.dataset.f===f));render()}
 function byId(id){return products.find(p=>p.id===id)}
 
-async function adjust(id,field,dir,ev){
+async function adjust(id,field,dir,ev,amount){
   if(ev)ev.stopPropagation();
   const p=byId(id);if(!p)return;
-  const step=stepFor(p.unit)*dir;
+  const step=(amount!=null?amount:stepFor(p.unit))*dir;
   // Bajar con − llega hasta 0 y se queda en 0 (no apunta a comprar solo)
   try{await api(`/api/products/${id}/adjust`,{method:"POST",body:{field:field==="stock"?"stock":"toBuy",delta:step}});await refresh()}
   catch(e){toast(e.message)}
 }
+// Dejar pulsado +/− en artículos contables: elegir 0,5 · 1 · 2 · 5
+let lpTimer=null,lpStart=null,lpFiredAt=0,pickerOpenedAt=0;
+function cancelLongPress(){if(lpTimer)clearTimeout(lpTimer);lpTimer=null;lpStart=null}
+document.addEventListener("pointerdown",e=>{
+  const b=e.target.closest(".stepbtn[data-lp]");if(!b)return;
+  cancelLongPress();lpStart={x:e.clientX,y:e.clientY};
+  lpTimer=setTimeout(()=>{lpTimer=null;lpFiredAt=Date.now();
+    if(navigator.vibrate)navigator.vibrate(10);openStepPicker(b);},500);
+});
+document.addEventListener("pointermove",e=>{
+  if(lpStart&&Math.hypot(e.clientX-lpStart.x,e.clientY-lpStart.y)>10)cancelLongPress();
+});
+["pointerup","pointercancel"].forEach(t=>document.addEventListener(t,cancelLongPress));
+document.addEventListener("contextmenu",e=>{if(e.target.closest(".stepbtn"))e.preventDefault()});
+document.addEventListener("click",e=>{
+  if(Date.now()-lpFiredAt<700&&e.target.closest(".stepbtn")){e.preventDefault();e.stopPropagation()}
+},true);
+function openStepPicker(b){
+  const dir=Number(b.dataset.dir),sign=dir<0?"−":"+";
+  $("stepPickerTitle").textContent=`${dir<0?"Restar de":"Sumar a"} «${b.dataset.label}» · ${b.dataset.name}`;
+  $("stepPickerOpts").innerHTML=[0.5,1,2,5].map(n=>
+    `<button onclick="pickStep(${b.dataset.id},'${b.dataset.field}',${dir},${n},event)">${sign}${String(n).replace(".",",")}</button>`).join("");
+  pickerOpenedAt=Date.now();$("stepPicker").classList.add("open");
+}
+function closeStepPicker(){$("stepPicker").classList.remove("open")}
+async function pickStep(id,field,dir,amount,ev){closeStepPicker();await adjust(id,field,dir,ev,amount)}
+$("stepPicker").addEventListener("click",e=>{if(e.target===$("stepPicker")&&Date.now()-pickerOpenedAt>700)closeStepPicker()});
 function arrow(id,ev){
   if(ev)ev.stopPropagation();
   const p=byId(id);currentId=id;
@@ -1038,9 +1118,10 @@ function onSearch(){
   if(!q){box.innerHTML="";return}
   const exact=products.find(p=>p.name.toLowerCase()===q.toLowerCase());
   if(!exact){box.innerHTML=`<button class="btn primary" onclick="addFromBar()">＋ Añadir</button>`;return}
+  const lp=isCountable(exact.unit)?` data-lp="1" data-id="${exact.id}" data-name="${esc(exact.name)}"`:"";
   const mini=(label,field,val)=>`<span class="ministep">${label}
-    <button onclick="adjust(${exact.id},'${field}',-1,event)">−</button>${fmt(val)} ${esc(exact.unit)}
-    <button onclick="adjust(${exact.id},'${field}',1,event)">+</button></span>`;
+    <button class="stepbtn" data-dir="-1" data-field="${field}" data-label="${label}"${lp} onclick="adjust(${exact.id},'${field}',-1,event)">−</button>${fmt(val)} ${esc(exact.unit)}
+    <button class="stepbtn" data-dir="1" data-field="${field}" data-label="${label}"${lp} onclick="adjust(${exact.id},'${field}',1,event)">+</button></span>`;
   box.innerHTML=mini("Comprar","toBuy",exact.toBuyQty)+mini("En casa","stock",exact.stock);
 }
 async function addFromBar(){
