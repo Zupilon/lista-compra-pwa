@@ -81,6 +81,7 @@ main{padding:14px 16px}
 .tile.low{outline:2px solid var(--orange);outline-offset:-2px}
 .expanded{grid-column:1/-1;background:var(--card);border:none;border-radius:24px;
   padding:16px;box-shadow:var(--shadow)}
+#expandSpacer{height:0}
 .expanded.buy{background:var(--amber);box-shadow:inset 0 0 0 1px var(--amber-b),var(--shadow)}
 .expanded h2{margin:0;font-size:22px;font-weight:700;letter-spacing:-.01em;overflow-wrap:anywhere}
 .store{color:var(--blue);font-size:14px;cursor:pointer;margin:3px 0 12px}
@@ -306,6 +307,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 </header>
 <main>
   <div id="grid" class="grid"></div>
+  <div id="expandSpacer" aria-hidden="true"></div>
   <div id="historyView" class="hidden">
     <div class="rowbtns" style="margin:4px 0 12px">
       <button class="btn" onclick="downloadExport('/api/export/history.xlsx','historial.xlsx')">⬇ Excel</button>
@@ -793,6 +795,7 @@ function render(){
   const list=visibleProducts();
   $("emptyMsg").classList.toggle("hidden",list.length>0||tab!=="products");
   $("grid").innerHTML=list.map(p=>p.id===expandedId?expandedHtml(p):tileHtml(p)).join("");
+  if(!expandedId||!list.some(p=>p.id===expandedId))$("expandSpacer").style.height="0px";
   if(expandedId&&list.some(p=>p.id===expandedId))loadEvolution(expandedId);
 }
 function tileHtml(p){
@@ -844,7 +847,49 @@ function expandedHtml(p){
     <div class="evo" id="evo-${p.id}"><h3>Evolución del precio</h3><p class="muted">Cargando…</p></div>
   </div>`;
 }
-function toggleExpand(id,ev){if(ev)ev.stopPropagation();expandedId=expandedId===id?null:id;render()}
+// Al expandir, la tarjeta queda centrada y entera entre la cabecera y la barra
+// inferior (sin quedar tapada por la barra ni por el teclado). Si la tarjeta es
+// más alta que el área visible, se alinea arriba, bajo los filtros.
+let centerPendingId=null;
+function centerExpanded(){
+  const el=document.querySelector(".expanded");if(!el||tab!=="products")return;
+  const header=document.querySelector("header"),bar=$("bottomBar");
+  const vv=window.visualViewport;
+  const viewTop=vv?vv.offsetTop:0;
+  const viewBottom=vv?vv.offsetTop+vv.height:window.innerHeight;
+  const topLimit=Math.max(viewTop,header?header.getBoundingClientRect().bottom:viewTop)+10;
+  let bottomLimit=viewBottom-10;
+  if(bar){const br=bar.getBoundingClientRect();
+    if(br.top>topLimit)bottomLimit=Math.min(bottomLimit,br.top-10)}
+  const avail=Math.max(120,bottomLimit-topLimit);
+  const rect=el.getBoundingClientRect();
+  const desiredTop=rect.height<=avail?topLimit+(avail-rect.height)/2:topLimit;
+  const target=Math.max(0,window.scrollY+rect.top-desiredTop);
+  // Margen al final de la lista para que también la última tarjeta pueda centrarse
+  const spacer=$("expandSpacer");
+  if(spacer){
+    const maxScroll=Math.max(0,document.documentElement.scrollHeight-window.innerHeight);
+    const need=Math.ceil(target-maxScroll);
+    if(need>0)spacer.style.height=(spacer.offsetHeight+need+24)+"px";
+  }
+  window.scrollTo({top:target,behavior:"smooth"});
+}
+function scheduleCenterExpanded(id){
+  centerPendingId=id;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    if(expandedId===id)centerExpanded()}));
+  // Recentrar cuando el teclado termine de cerrarse tras confirmar con ✓
+  setTimeout(()=>{if(expandedId===id)centerExpanded()},420);
+  setTimeout(()=>{if(centerPendingId===id)centerPendingId=null},1500);
+}
+function centerAfterEvolution(id){
+  if(centerPendingId!==id)return;
+  centerPendingId=null;
+  requestAnimationFrame(()=>{if(expandedId===id)centerExpanded()});
+}
+function toggleExpand(id,ev){if(ev)ev.stopPropagation();
+  expandedId=expandedId===id?null:id;render();
+  if(expandedId===id)scheduleCenterExpanded(id)}
 document.addEventListener("click",e=>{
   if(expandedId&&!e.target.closest(".expanded")&&!e.target.closest(".tile")&&!e.target.closest(".bottombar")&&!e.target.closest(".modal")&&!e.target.closest(".steppick")){
     expandedId=null;render();
@@ -976,7 +1021,7 @@ async function loadEvolution(id){
       box.innerHTML=`<h3>Evolución del precio</h3><p class="muted">${one
         ?`Un precio registrado: ${eur(one.price)}${one.priceLabel?` (${esc(one.priceLabel)})`:""} · ${eur(one.pricePerUnit)}/${esc(one.unit)}. Con la próxima compra verás la evolución.`
         :"Aún no hay precios registrados para este artículo."}</p>`;
-      return;
+      centerAfterEvolution(id);return;
     }
     const stores=[...new Set(pts.map(x=>x.store||"Sin tienda"))];
     const colorOf=s=>STORE_COLORS[stores.indexOf(s||"Sin tienda")%STORE_COLORS.length];
@@ -992,7 +1037,9 @@ async function loadEvolution(id){
       <p>Más barato en <b>${esc(cheapest.store||"sin tienda")}</b>: ${eur(cheapest.pricePerUnit)}/${esc(p.unit)}<br>${trend} respecto a la compra anterior.</p>
       <ul>${pts.slice(-6).reverse().map(x=>`<li>${new Date(x.createdAt).toLocaleDateString("es-ES")} · ${esc(x.store||"—")} · ${fmt(x.quantity)} ${esc(x.unit)} · ${eur(x.price)}${x.priceLabel?`<br><span class="muted">${esc(x.priceLabel)} · </span>`:" ("}${eur(x.pricePerUnit)}/${esc(x.unit)}${x.priceLabel?"":")"}</li>`).join("")}</ul>`;
     drawChart(document.getElementById("chart-"+id),pts,colorOf);
-  }catch(e){box.innerHTML=`<h3>Evolución del precio</h3><p class="muted">${esc(e.message)}</p>`}
+    centerAfterEvolution(id);
+  }catch(e){box.innerHTML=`<h3>Evolución del precio</h3><p class="muted">${esc(e.message)}</p>`;
+    centerAfterEvolution(id)}
 }
 function drawChart(cv,pts,colorOf){
   if(!cv)return;const ctx=cv.getContext("2d"),W=cv.width,H=cv.height,pad=44;
@@ -1166,8 +1213,7 @@ function showProduct(id){
   filter="all";
   document.querySelectorAll("#filters button").forEach(b=>b.classList.toggle("on",b.dataset.f==="all"));
   expandedId=id;render();
-  setTimeout(()=>{const el=document.querySelector(".expanded");
-    if(el)el.scrollIntoView({behavior:"smooth",block:"center"})},60);
+  scheduleCenterExpanded(id);
 }
 async function confirmSearch(){
   const name=$("search").value.trim();if(!name)return;
