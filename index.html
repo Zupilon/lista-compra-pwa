@@ -39,6 +39,7 @@ html{touch-action:manipulation}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;
   background:var(--bg);color:var(--ink);padding-bottom:180px;letter-spacing:-.01em;
   -webkit-font-smoothing:antialiased}
+body.sheet-open{overflow:hidden;overscroll-behavior:none}
 button{font-family:inherit;color:inherit}
 button:active{transform:scale(.96)}
 button{transition:transform .12s ease,background .15s ease}
@@ -149,15 +150,32 @@ label{font-size:13px;color:var(--muted);display:block;margin:12px 0 5px;font-wei
 .ministep button{width:32px;height:32px;flex:none;border-radius:50%;border:none;background:var(--stepbtn);
   color:var(--blue);font-size:18px;cursor:pointer;box-shadow:var(--shadow)}
 .modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.42);display:none;
-  align-items:flex-end;justify-content:center}
+  align-items:flex-end;justify-content:center;overscroll-behavior:contain}
 .modal.open{display:flex}
-.sheet{background:var(--sheet);width:100%;max-width:560px;max-height:92vh;overflow:auto;
-  border-radius:26px 26px 0 0;padding:14px 20px calc(env(safe-area-inset-bottom) + 20px);
-  box-shadow:0 -8px 40px rgba(0,0,0,.25)}
-.sheet:before{content:"";display:block;width:38px;height:5px;border-radius:3px;
-  background:var(--fill2);margin:0 auto 14px}
+/* Hojas estilo iPhone: cabecera fija con asa y ✕ siempre visible, contenido
+   con desplazamiento propio y arrastre hacia abajo para cerrar. */
+.sheet{background:var(--sheet);width:100%;max-width:560px;max-height:92vh;max-height:92dvh;
+  display:flex;flex-direction:column;overflow:hidden;position:relative;
+  border-radius:26px 26px 0 0;padding:0;
+  box-shadow:0 -8px 40px rgba(0,0,0,.25);transition:transform .22s ease;will-change:transform}
+.sheet.dragging{transition:none}
+.sheet-head{flex:none;position:relative;padding:10px 64px 8px 20px;touch-action:none;
+  cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.sheet-head:active{cursor:grabbing}
+.sheet-head:before{content:"";display:block;width:38px;height:5px;border-radius:3px;
+  background:var(--fill2);margin:0 auto 12px}
+.sheet-head h2{margin:0;font-size:21px;font-weight:700;letter-spacing:-.01em}
+.sheet-head h3{margin:0;font-size:18px;font-weight:700}
+.sheet-close{position:absolute;top:12px;right:14px;width:36px;height:36px;border:none;
+  border-radius:50%;background:var(--fill);color:var(--muted);font-size:16px;font-weight:700;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2;padding:0}
+.sheet-body{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;
+  padding:2px 20px calc(env(safe-area-inset-bottom) + 20px)}
 .sheet h2{margin:0 0 8px;font-size:21px;font-weight:700;letter-spacing:-.01em}
 .sheet .panel{background:var(--card)}
+#addPanel{position:relative;padding-top:50px}
+#addPanel .panel-close{top:8px;right:10px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:195px;z-index:60;
   background:var(--toast-bg);color:var(--toast-ink);padding:12px 20px;border-radius:999px;
   font-size:15px;font-weight:500;display:none;max-width:92vw;text-align:center;
@@ -231,10 +249,12 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 .cook-st.pantry{color:var(--muted);font-weight:500}
 .cook-steps{margin:0 0 10px;padding-left:22px;font-size:15px;line-height:1.5}
 .cook-steps li{margin:6px 0}
-.steppick{position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.42);display:none;align-items:flex-end;justify-content:center}
+.steppick{position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.42);display:none;align-items:flex-end;justify-content:center;overscroll-behavior:contain}
 .steppick.open{display:flex}
-.steppick .card{background:var(--sheet);width:100%;max-width:480px;border-radius:26px 26px 0 0;
-  padding:16px 20px calc(env(safe-area-inset-bottom) + 20px);box-shadow:0 -8px 40px rgba(0,0,0,.25)}
+.steppick .card{background:var(--sheet);width:100%;max-width:480px;max-height:92vh;max-height:92dvh;
+  display:flex;flex-direction:column;overflow:hidden;position:relative;border-radius:26px 26px 0 0;
+  padding:0;box-shadow:0 -8px 40px rgba(0,0,0,.25);transition:transform .22s ease;will-change:transform}
+.steppick .card.dragging{transition:none}
 .steppick h3{margin:0 0 12px;font-size:18px;font-weight:700}
 .steppick .opts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 .steppick .opts button{border:none;background:var(--card);color:var(--blue);border-radius:14px;
@@ -322,6 +342,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 
 <div class="bottombar" id="bottomBar">
   <div class="panel hidden" id="addPanel">
+    <button class="sheet-close panel-close" type="button" aria-label="Cerrar ajustes" title="Cerrar ajustes" onclick="togglePanel()">✕</button>
     <div class="seg">
       <button id="segBuy" class="on" onclick="setDest('buy')">Por comprar</button>
       <button id="segHome" onclick="setDest('home')">En casa</button>
@@ -469,6 +490,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   <h2>Cómo se usa</h2>
   <p>• Los artículos <b>ámbar</b> están para comprar y van primero; los <b>blancos</b> están en casa.<br>
   • Toca un artículo para ver su tarjeta grande; toca fuera para que se haga pequeño.<br>
+  • Las ventanas se cierran con la <b>✕</b> de arriba, arrastrando hacia abajo desde su cabecera o tocando fuera.<br>
   • La <b>flecha</b> pasa la cantidad de «Comprar» a «En casa» confirmando tienda y precio, o marca gastado preguntando cuántos comprar.<br>
   • Abajo tienes los <b>frecuentes</b> (desliza hacia los lados) y la barra para buscar o añadir.<br>
   • Con 🍳 pegas el texto de una receta y solo se apunta lo que falta.<br>
@@ -751,9 +773,121 @@ async function api(path,opts={}){
   return result;
 }
 
-function openModal(id){$(id).classList.add("open")}
-function closeModal(id){$(id).classList.remove("open")}
-document.querySelectorAll(".modal").forEach(m=>m.addEventListener("click",e=>{if(e.target===m)m.classList.remove("open")}));
+// Hojas estilo iPhone: ✕ fija arriba a la derecha, arrastre hacia abajo desde
+// la cabecera/asa (o desde el contenido si está arriba del todo) y toque fuera
+// para cerrar. El contenido se desplaza por dentro sin mover el fondo.
+let suppressSheetClickUntil=0;
+function syncSheetOpenClass(){
+  document.body.classList.toggle("sheet-open",!!document.querySelector(".modal.open,.steppick.open"));
+}
+function resetSheetTransform(overlay){
+  const sheet=overlay.querySelector(":scope>.sheet,:scope>.card");
+  if(sheet){sheet.classList.remove("dragging");sheet.style.transform=""}
+}
+function closeOverlay(overlay){
+  overlay.classList.remove("open");resetSheetTransform(overlay);syncSheetOpenClass();
+}
+function openModal(id){
+  const overlay=$(id),body=overlay.querySelector(".sheet-body");
+  resetSheetTransform(overlay);if(body)body.scrollTop=0;
+  overlay.classList.add("open");syncSheetOpenClass();
+}
+function closeModal(id){closeOverlay($(id))}
+function setupSheets(){
+  document.querySelectorAll(".modal>.sheet,.steppick>.card").forEach(sheet=>{
+    if(sheet.dataset.sheetReady)return;
+    sheet.dataset.sheetReady="1";
+    const overlay=sheet.parentElement;
+    const head=document.createElement("div");head.className="sheet-head";
+    const body=document.createElement("div");body.className="sheet-body";
+    while(sheet.firstChild)body.appendChild(sheet.firstChild);
+    const title=body.querySelector(":scope>h2,:scope>h3");
+    if(title)head.appendChild(title);
+    const close=document.createElement("button");
+    close.type="button";close.className="sheet-close";close.textContent="✕";
+    close.setAttribute("aria-label","Cerrar");close.title="Cerrar";
+    close.addEventListener("click",e=>{e.stopPropagation();closeOverlay(overlay)});
+    head.appendChild(close);sheet.append(head,body);
+    addSheetDrag(overlay,sheet,head,body);
+  });
+}
+function addSheetDrag(overlay,sheet,head,body){
+  let drag=null;
+  const moveSheet=dy=>{sheet.classList.add("dragging");sheet.style.transform=`translateY(${dy}px)`};
+  const finishDrag=()=>{
+    if(!drag)return;
+    const dy=drag.dy,vel=dy/Math.max(1,Date.now()-drag.t),wasActive=drag.active;
+    drag=null;sheet.classList.remove("dragging");
+    if(wasActive&&dy>12)suppressSheetClickUntil=Date.now()+450;
+    if(dy>90||(dy>45&&vel>0.55)){
+      sheet.style.transform=`translateY(${Math.max(dy,sheet.offsetHeight)}px)`;
+      setTimeout(()=>closeOverlay(overlay),180);
+    }else sheet.style.transform="";
+  };
+  // Cabecera/asa: el gesto es siempre para cerrar, sin desplazar el contenido.
+  head.addEventListener("pointerdown",e=>{
+    if(e.target.closest(".sheet-close"))return;
+    if(e.pointerType==="mouse"&&e.button!==0)return;
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,dy:0,active:true,t:Date.now()};
+    try{head.setPointerCapture(e.pointerId)}catch(_){}
+  });
+  head.addEventListener("pointermove",e=>{
+    if(!drag||e.pointerId!==drag.id)return;
+    const dy=e.clientY-drag.y;
+    drag.dy=Math.max(0,dy);
+    if(dy>0){e.preventDefault();moveSheet(dy)}else sheet.style.transform="";
+  },{passive:false});
+  ["pointerup","pointercancel"].forEach(t=>head.addEventListener(t,e=>{
+    if(drag&&e.pointerId===drag.id)finishDrag();
+  }));
+  // Contenido: solo arrastra la hoja si está arriba del todo y el gesto baja;
+  // si no, el desplazamiento interno sigue funcionando como siempre.
+  body.addEventListener("touchstart",e=>{
+    if(e.touches.length!==1||body.scrollTop>0){drag=null;return}
+    const t=e.touches[0];
+    drag={id:"touch",x:t.clientX,y:t.clientY,dy:0,active:false,t:Date.now()};
+  },{passive:true});
+  body.addEventListener("touchmove",e=>{
+    if(!drag||drag.id!=="touch"||e.touches.length!==1)return;
+    const t=e.touches[0],dy=t.clientY-drag.y,dx=t.clientX-drag.x;
+    if(!drag.active){
+      if(dy>10&&dy>Math.abs(dx)&&body.scrollTop<=0)drag.active=true;
+      else if(Math.abs(dy)>10||Math.abs(dx)>10){drag=null;return}
+      else return;
+    }
+    e.preventDefault();drag.dy=Math.max(0,dy);moveSheet(drag.dy);
+  },{passive:false});
+  ["touchend","touchcancel"].forEach(t=>body.addEventListener(t,()=>{
+    if(drag&&drag.id==="touch")finishDrag();
+  }));
+  // Ratón (ordenador): mismo criterio desde el contenido en lo alto.
+  body.addEventListener("pointerdown",e=>{
+    if(e.pointerType!=="mouse"||e.button!==0||body.scrollTop>0)return;
+    if(e.target.closest("input,select,textarea,button,a,label"))return;
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,dy:0,active:false,t:Date.now()};
+  });
+  body.addEventListener("pointermove",e=>{
+    if(!drag||e.pointerId!==drag.id||drag.id==="touch")return;
+    const dy=e.clientY-drag.y,dx=e.clientX-drag.x;
+    if(!drag.active){
+      if(dy>8&&dy>Math.abs(dx)&&body.scrollTop<=0){drag.active=true;
+        try{body.setPointerCapture(e.pointerId)}catch(_){}}
+      else if(Math.abs(dy)>8||Math.abs(dx)>8){drag=null;return}
+      else return;
+    }
+    e.preventDefault();drag.dy=Math.max(0,dy);moveSheet(drag.dy);
+  },{passive:false});
+  ["pointerup","pointercancel"].forEach(t=>body.addEventListener(t,e=>{
+    if(drag&&e.pointerId===drag.id&&drag.id!=="touch")finishDrag();
+  }));
+}
+document.addEventListener("click",e=>{
+  if(Date.now()<suppressSheetClickUntil&&e.target.closest(".sheet,.steppick .card")){
+    e.preventDefault();e.stopPropagation();
+  }
+},true);
+setupSheets();
+document.querySelectorAll(".modal").forEach(m=>m.addEventListener("click",e=>{if(e.target===m)closeOverlay(m)}));
 // Sin zoom: ni pellizco ni doble toque amplían la app
 document.addEventListener("gesturestart",e=>e.preventDefault());
 document.addEventListener("gesturechange",e=>e.preventDefault());
@@ -935,9 +1069,10 @@ function openStepPicker(b){
   $("stepPickerOpts").innerHTML=opts.map(([n,lab])=>b.dataset.draft
     ?`<button onclick="pickDraftStep('${b.dataset.field}',${dir},${n},event)">${sign}${lab}</button>`
     :`<button onclick="pickStep(${b.dataset.id},'${b.dataset.field}',${dir},${n},event)">${sign}${lab}</button>`).join("");
-  pickerOpenedAt=Date.now();$("stepPicker").classList.add("open");
+  pickerOpenedAt=Date.now();resetSheetTransform($("stepPicker"));
+  $("stepPicker").classList.add("open");syncSheetOpenClass();
 }
-function closeStepPicker(){$("stepPicker").classList.remove("open")}
+function closeStepPicker(){closeOverlay($("stepPicker"))}
 async function pickStep(id,field,dir,amount,ev){closeStepPicker();await adjust(id,field,dir,ev,amount)}
 function pickDraftStep(field,dir,amount,ev){closeStepPicker();draftAdjust(field,dir,ev,amount)}
 $("stepPicker").addEventListener("click",e=>{if(e.target===$("stepPicker")&&Date.now()-pickerOpenedAt>700)closeStepPicker()});
