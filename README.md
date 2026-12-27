@@ -1,9 +1,11 @@
 # Lista de la compra (PWA independiente)
 
 App web instalable (PWA) de lista de la compra e inventario, con diseño
-estilo iPhone. **Sin servidor y sin cuentas**: los datos se guardan solo en
-el navegador del iPhone (localStorage) y la app funciona sin conexión tras
-la primera carga.
+estilo iPhone. **Por defecto, sin servidor y sin cuentas**: los datos se
+guardan solo en el navegador del iPhone (localStorage) y la app funciona sin
+conexión tras la primera carga. Opcionalmente se puede activar una **lista
+compartida en la nube** (Supabase gratuito) para sincronizarla entre varias
+personas; sin configurar nada, no se intenta conectar a ningún sitio.
 
 ## Funciones
 
@@ -31,6 +33,16 @@ la primera carga.
   repositorio ni en la copia de datos) y la foto solo se envía a Google
   cuando pulsa «Analizar con IA». Sin clave, ninguna foto sale del iPhone.
 - Copia de seguridad de los datos (descargar/restaurar JSON) desde Historial.
+- 👨‍👩‍👧 Lista compartida opcional (ⓘ Información): pegando la URL y la clave
+  pública (anon/publishable) de un proyecto Supabase gratuito, cada persona se
+  registra dentro de la app con Google o correo, entra con un código de
+  invitación y la lista se sincroniza entre todos (sondeo cada ~5 s, cola de
+  cambios sin conexión, gana el cambio más reciente, inicial de quién tocó
+  cada artículo). La lista local se conserva aparte y se puede volver a ella.
+  La clave de Gemini de cada usuario no se sincroniza. Nunca se usa la clave
+  `service_role`. El esquema y la guía de puesta en marcha van aparte
+  (`supabase-lista-compartida.sql` y `guia-lista-compartida-nube.md`); el
+  mismo esquema sirve para la PWA, iOS y Android.
 - Sin zoom; modo oscuro automático; aviso cuando hay una versión nueva.
 
 ## Publicar gratis en GitHub Pages
@@ -44,9 +56,10 @@ la primera carga.
 5. En el iPhone, abrir esa dirección en **Safari** y usar
    **Compartir → Añadir a pantalla de inicio**.
 
-Solo se publica el código de la app. La lista, precios e historial de cada
-persona quedan en su propio iPhone y no se suben a GitHub ni a ningún
-servidor.
+Solo se publica el código de la app. En modo local, la lista, precios e
+historial de cada persona quedan en su propio iPhone y no se suben a GitHub
+ni a ningún servidor. Solo si una persona activa la lista compartida se
+sincroniza esa lista con su proyecto Supabase.
 
 ## Actualizar
 

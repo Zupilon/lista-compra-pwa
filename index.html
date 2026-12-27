@@ -56,6 +56,11 @@ h1{font-size:28px;font-weight:700;letter-spacing:-.02em;margin:0;flex:1;min-widt
   display:inline-flex;align-items:center;justify-content:center;font-size:15px;flex:none;
   border:none;cursor:pointer;box-shadow:var(--shadow)}
 .summary{color:var(--muted);font-size:13px;margin:4px 2px 10px}
+.syncbar{color:var(--blue);font-size:13px;font-weight:600;margin:-4px 2px 10px;cursor:pointer}
+.memberchips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.memberchip{display:inline-flex;align-items:center;gap:6px;background:var(--fill);border-radius:999px;padding:4px 12px 4px 4px;font-size:14px;font-weight:500}
+.avsmall{width:24px;height:24px;font-size:12px;box-shadow:none;cursor:default}
+.invitecode{font-size:26px;font-weight:700;letter-spacing:.18em;text-align:center;background:var(--fill);border-radius:14px;padding:14px 8px;margin:6px 0}
 .summaryrow{display:flex;align-items:center;gap:8px}
 .summaryrow .summary{flex:1;min-width:0}
 .updatebtn{flex:none;border:none;background:var(--fill);color:var(--blue);border-radius:999px;
@@ -104,7 +109,7 @@ main{padding:14px 16px}
   padding:11px 18px;font-size:16px;font-weight:600;cursor:pointer}
 .btn.primary{background:var(--blue);color:#fff}
 .btn.danger{color:var(--red)}
-select,input[type=text],input[type=number],input[type=password],input[type=date]{
+select,input[type=text],input[type=email],input[type=number],input[type=password],input[type=date]{
   border:none;border-radius:12px;padding:12px;font-size:16px;background:var(--fill);
   color:var(--ink);width:100%;font-family:inherit;appearance:none;-webkit-appearance:none}
 select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23888' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
@@ -314,6 +319,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
     <button class="iconbtn" title="Información" onclick="openInfo()">ⓘ</button>
   </div>
   <div class="summaryrow"><div class="summary" id="summary"></div><button class="updatebtn" id="manualUpdateBtn" title="Buscar y aplicar la última versión sin cerrar la app" onclick="checkForUpdate()">↻ Actualizar</button></div>
+  <div class="syncbar hidden" id="syncBar" title="Lista compartida" onclick="openInfo()"></div>
   <div class="tabs">
     <button id="tabProducts" class="on" onclick="setTab('products')">Productos</button>
     <button id="tabHistory" onclick="setTab('history')">Historial</button>
@@ -504,7 +510,8 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   • Con 📷 añades un ticket a mano o, si guardas tu clave gratuita de Gemini aquí abajo, la IA lee la foto del ticket o de la receta y tú revisas el resultado antes de guardar.<br>
   • Añade esta página a la <b>pantalla de inicio</b> desde Safari (Compartir → Añadir a pantalla de inicio) y se abrirá como una app.<br>
   • Con <b>↻ Actualizar</b>, junto al resumen, buscas y aplicas la última versión sin cerrar la app.<br>
-  • Tus datos se guardan <b>solo en este iPhone</b> y la app funciona sin conexión tras la primera carga. En Historial puedes descargar una <b>copia de datos</b> por si cambias de móvil.</p>
+  • En modo local tus datos se guardan <b>solo en este iPhone</b> y la app funciona sin conexión tras la primera carga. Si activas la <b>lista compartida</b> de abajo, esa lista se sincroniza en la nube entre sus miembros. En Historial puedes descargar una <b>copia de datos</b> por si cambias de móvil.</p>
+  <div id="sharedSection"></div>
   <h3>🤖 Lectura de fotos con IA (opcional)</h3>
   <p class="muted">Sin clave, la app funciona como siempre y ninguna foto sale del iPhone. Si guardas tu propia clave gratuita de Gemini, al pulsar «Analizar con IA» la foto del ticket o de la receta se enviará a Google Gemini para leerla; siempre revisarás el resultado antes de guardar nada. La clave se guarda solo en este teléfono: no va en la copia de datos ni sale de aquí salvo para hablar con Google.</p>
   <p class="muted"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Crear mi clave gratuita de Gemini</a> (con tu cuenta de Google, sin tarjeta).</p>
@@ -627,12 +634,14 @@ function priceSpec(data,quantity,unit){
   return{total:Math.round(total*100)/100,mode,value,bags};
 }
 function movementOut(m){return{...m,priceLabel:priceLabel(m.priceMode,m.priceValue,m.priceBags)}}
-function productOut(p){return{...p,onList:p.toBuyQty>0,lastModifiedBy:null}}
+function productOut(p){return{...p,onList:p.toBuyQty>0,lastModifiedBy:p.updatedBy||null}}
 function addMovement(db,p,type,quantity,store,price,spec,when){
   db.movements.push({id:db.nextMovementId++,productId:p.id,productName:p.name,type,
     quantity,unit:p.unit,store:store||"",price:price??null,
     priceMode:spec?spec.mode:"total",priceValue:spec?spec.value:null,
-    priceBags:spec?spec.bags:null,createdAt:when||nowIso()});
+    priceBags:spec?spec.bags:null,createdAt:when||nowIso(),
+    ...(isSharedMode()?{remoteId:sbUuid(),remoteProductId:p.remoteId||null,
+      createdBy:sbUser()?sbUser().id:null,synced:false}:{})});
 }
 function findProduct(db,id){const p=db.products.find(x=>x.id===Number(id));
   if(!p)throw new Error("Artículo no encontrado");return p}
@@ -647,7 +656,8 @@ function createProductLocal(db,data){
     unit,stock,toBuyQty:toBuy,purchasePlace:data.purchasePlace||"",
     lastPrice:spec.total,lastPriceMode:spec.mode,lastPriceValue:spec.value,lastPriceBags:spec.bags,
     minStock:data.minStock!=null?Math.max(0,numOr(data.minStock,1)):1,
-    sortOrder:db.products.reduce((m,x)=>Math.max(m,x.sortOrder||0),0)+1,updatedAt:nowIso()};
+    sortOrder:db.products.reduce((m,x)=>Math.max(m,x.sortOrder||0),0)+1,updatedAt:nowIso(),
+    ...(isSharedMode()?{remoteId:sbUuid(),updatedBy:sbUser()?sbUser().id:null,syncedAt:null}:{})};
   db.products.push(p);return p;
 }
 const PANTRY=new Set(["sal","pimienta","especias","pimenton","comino","oregano","canela","laurel","azucar","vinagre","bicarbonato","levadura"]);
@@ -710,15 +720,15 @@ function enrichRecipe(db,ingredients){
 }
 async function api(path,opts={}){
   const method=opts.method||"GET",data=opts.body||{};
-  const db=loadDb();let result;
+  const db=loadActiveDb();let result;
   const pm=path.match(/^\/api\/products\/(\d+)(?:\/(adjust|buy|finish|price-history))?$/);
   if(path==="/api/products"&&method==="GET"){
     result={products:[...db.products].sort((a,b)=>((b.toBuyQty>0)-(a.toBuyQty>0))||(a.sortOrder-b.sortOrder)||a.name.localeCompare(b.name,"es")).map(productOut)};
   }else if(path==="/api/products"&&method==="POST"){
-    result={product:productOut(createProductLocal(db,data))};saveDb(db);
+    result={product:productOut(createProductLocal(db,data))};saveActiveDb(db);
   }else if(path==="/api/products/reorder"&&method==="POST"){
-    (data.ids||[]).forEach((id,i)=>{const p=db.products.find(x=>x.id===Number(id));if(p)p.sortOrder=i});
-    saveDb(db);result={ok:true};
+    (data.ids||[]).forEach((id,i)=>{const p=db.products.find(x=>x.id===Number(id));if(p&&p.sortOrder!==i){p.sortOrder=i;touchProduct(p)}});
+    saveActiveDb(db);result={ok:true};
   }else if(pm){
     const p=findProduct(db,pm[1]),action=pm[2];
     if(!action&&method==="PUT"){
@@ -728,13 +738,16 @@ async function api(path,opts={}){
         const spec=priceSpec(data,p.stock||p.toBuyQty||1,p.unit);
         p.lastPrice=spec.total;p.lastPriceMode=spec.mode;p.lastPriceValue=spec.value;p.lastPriceBags=spec.bags;
       }
-      p.updatedAt=nowIso();saveDb(db);result={product:productOut(p)};
+      touchProduct(p);saveActiveDb(db);result={product:productOut(p)};
     }else if(!action&&method==="DELETE"){
-      db.products=db.products.filter(x=>x.id!==p.id);saveDb(db);result={ok:true};
+      if(isSharedMode()&&p.remoteId){const st=sbState();
+        if(!st.pendingDeletes.includes(p.remoteId))st.pendingDeletes.push(p.remoteId);
+        saveSbState(st)}
+      db.products=db.products.filter(x=>x.id!==p.id);saveActiveDb(db);result={ok:true};
     }else if(action==="adjust"&&method==="POST"){
       const field=data.field==="stock"?"stock":"toBuyQty";
       p[field]=Math.max(0,Math.round((p[field]+numOr(data.delta,0))*1000)/1000);
-      p.updatedAt=nowIso();saveDb(db);result={product:productOut(p)};
+      touchProduct(p);saveActiveDb(db);result={product:productOut(p)};
     }else if(action==="buy"&&method==="POST"){
       const qty=data.quantity!=null?Math.max(0,numOr(data.quantity,0)):p.toBuyQty;
       const store=data.store!=null?data.store:p.purchasePlace;
@@ -744,12 +757,12 @@ async function api(path,opts={}){
       p.stock=Math.round((p.stock+qty)*1000)/1000;p.toBuyQty=0;p.purchasePlace=store||"";
       p.lastPrice=spec.total;p.lastPriceMode=spec.mode;p.lastPriceValue=spec.value;p.lastPriceBags=spec.bags;
       addMovement(db,p,"compra",qty,store,spec.total,spec,data.date);
-      p.updatedAt=nowIso();saveDb(db);result={product:productOut(p)};
+      touchProduct(p);saveActiveDb(db);result={product:productOut(p)};
     }else if(action==="finish"&&method==="POST"){
       const spent=p.stock;
       p.stock=0;p.toBuyQty=data.toBuyQty!=null?Math.max(0,numOr(data.toBuyQty,0)):1;
       addMovement(db,p,"gasto",spent,p.purchasePlace,null,null);
-      p.updatedAt=nowIso();saveDb(db);result={product:productOut(p)};
+      touchProduct(p);saveActiveDb(db);result={product:productOut(p)};
     }else if(action==="price-history"&&method==="GET"){
       result={points:db.movements.filter(m=>m.productId===p.id&&m.type==="compra"&&m.price!=null)
         .sort((a,b)=>a.createdAt.localeCompare(b.createdAt))
@@ -780,9 +793,9 @@ async function api(path,opts={}){
       let p=a.productId?db.products.find(x=>x.id===Number(a.productId)):null;
       if(!p)p=createProductLocal(db,{name:a.name,icon:a.icon||iconFor(a.name),unit:a.unit||"ud",category:a.category||"Despensa",toBuyQty:0});
       p.toBuyQty=Math.round((p.toBuyQty+Math.max(0,numOr(a.quantity,1)))*1000)/1000;
-      p.updatedAt=nowIso();applied++;
+      touchProduct(p);applied++;
     }
-    saveDb(db);result={ok:true,applied};
+    saveActiveDb(db);result={ok:true,applied};
   }else throw new Error("Ruta no encontrada");
   return result;
 }
@@ -918,7 +931,7 @@ function showApp(){}
 async function refresh(){
   const[d,f,st]=await Promise.all([api("/api/products"),api("/api/frequent"),
     api("/api/stores").catch(()=>({stores:[]}))]);
-  products=d.products;frequent=f.products;priceCache={};
+  products=d.products;frequent=f.products;priceCache={};updateSyncBar();
   knownStores=[...new Set([...(st.stores||[]),
     ...products.map(p=>p.purchasePlace).filter(Boolean)])];
   render();renderFreq();onSearch();
@@ -934,7 +947,12 @@ function visibleProducts(){
     return true;
   });
 }
-function avatarHtml(){return ""}
+function avatarHtml(p,cls){
+  if(!isSharedMode()||!p||!p.updatedBy)return "";
+  const name=sbMemberName(p.updatedBy);
+  if(!name)return "";
+  return `<span class="avatar ${cls||"av"}" title="Último cambio: ${esc(name)}" style="background:${sbColor(p.updatedBy)}">${esc(sbInitial(name))}</span>`;
+}
 function render(){
   const buy=products.filter(p=>p.toBuyQty>0).length;
   const home=products.filter(p=>p.stock>0).length;
@@ -1218,7 +1236,7 @@ async function loadHistory(){
 }
 // ---------- Exportación local: Excel, CSV y copia de datos ----------
 function historyRows(){
-  const db=loadDb();
+  const db=loadActiveDb();
   const rows=[["Fecha","Producto","Tipo","Tienda","Cantidad","Unidad","Precio total (€)","Precio dado como","Bolsas"]];
   for(const m of[...db.movements].sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.id-b.id))
     rows.push([m.createdAt,m.productName,m.type,m.store||"",m.quantity,m.unit,
@@ -1280,7 +1298,7 @@ async function downloadExport(path,name){
   }catch(e){toast("No se pudo descargar: "+e.message)}
 }
 function exportBackup(){
-  const db=loadDb();
+  const db=loadActiveDb();
   saveBlob(new Blob([JSON.stringify({app:"lista-compra-pwa",version:1,exportedAt:nowIso(),...db},null,2)],
     {type:"application/json"}),"copia-lista-compra.json");
   toast("Copia de datos descargada");
@@ -1290,11 +1308,12 @@ async function importBackup(input){
   try{
     const d=JSON.parse(await file.text());
     if(!Array.isArray(d.products)||!Array.isArray(d.movements))throw new Error("Ese archivo no es una copia válida");
-    if(!confirm("Restaurar la copia sustituirá la lista actual de este iPhone. ¿Seguir?"))return;
+    if(!confirm("Restaurar la copia sustituirá tu lista local de este iPhone y pasarás a modo local. La lista compartida de la nube no se toca. ¿Seguir?"))return;
     saveDb({products:d.products,movements:d.movements,
       nextProductId:d.nextProductId||(Math.max(0,...d.products.map(p=>p.id))+1),
       nextMovementId:d.nextMovementId||(Math.max(0,...d.movements.map(m=>m.id))+1)});
-    expandedId=null;await refresh();toast("Copia restaurada");
+    const st=sbState();st.mode="local";saveSbState(st);
+    expandedId=null;updateSyncBar();await refresh();toast("Copia restaurada en tu lista local");
   }catch(e){toast(e.message)}
 }
 
@@ -1422,7 +1441,7 @@ function refreshGeminiUi(){
     ?"Pega el texto de la receta o sube una foto y pulsa «Analizar con IA»: la foto se enviará a Google Gemini con tu clave. Siempre revisas antes de añadir nada: lo que ya hay en casa, los básicos de despensa y lo opcional vienen desmarcados."
     :"Pega el texto de la receta y la app lee los ingredientes en tu iPhone, sin enviar nada a internet. La foto no se analiza sin clave de Gemini (puedes guardarla en ⓘ Información): si subes una, pasarás a escribir los ingredientes a mano y la foto no saldrá del iPhone. Siempre revisas antes de añadir nada: lo que ya hay en casa, los básicos de despensa y lo opcional vienen desmarcados.";
 }
-function openInfo(){refreshGeminiUi();openModal("infoModal")}
+function openInfo(){refreshGeminiUi();renderSharedSection();openModal("infoModal")}
 function openScan(){refreshGeminiUi();openModal("scanModal")}
 function saveGeminiKey(){
   const v=$("geminiKeyInput").value.trim();
@@ -1497,7 +1516,7 @@ function geminiConsentOk(){
 function normalizeTicketAi(d){
   const valid=new Set(UNITS.map(u=>u[0]));
   const cats=["Despensa","Fruta y verdura","Carne y pescado","Lácteos","Bebidas","Limpieza","Higiene","Otros"];
-  const db=loadDb();
+  const db=loadActiveDb();
   const lines=(Array.isArray(d&&d.lines)?d.lines:[]).slice(0,80).map(l=>{
     const name=String(l.name||"").trim();
     const match=name?matchRecipe(db,name):null;
@@ -1703,7 +1722,7 @@ async function analyzeRecipeAi(){
     pendingRecipeFile=null;renderRecipeAiRow();
     showRecipeReview({title:d.title,servings:d.servings||servings,
       warning:"🤖 Leído con IA: revisa cantidades antes de añadir.",
-      ingredients:enrichRecipe(loadDb(),d.ingredients)});
+      ingredients:enrichRecipe(loadActiveDb(),d.ingredients)});
   }catch(e){
     showRecipeReview({manual:true,warning:e.message,ingredients:[]});
     renderRecipeAiRow();
@@ -2231,7 +2250,7 @@ function renderCookRecipes(){
 }
 async function addCookMissing(idx,btn){
   const r=cookState.recipes[idx];if(!r)return;
-  const db=loadDb();
+  const db=loadActiveDb();
   const actions=r.ingredients.filter(x=>x.status==="missing"&&x.missingQty>0).map(ing=>{
     const match=ing.productId?db.products.find(p=>p.id===ing.productId):matchRecipe(db,ing.name);
     return{type:"add_to_buy",name:match?match.name:ing.name,
@@ -2251,6 +2270,694 @@ async function addCookMissing(idx,btn){
     toast(e.message);
   }
 }
+
+// ---------- Lista compartida en la nube (Supabase, opcional) ----------
+// Sin configuración no se intenta conectar: la app sigue en modo local como
+// siempre. Con URL + clave pública (anon/publishable) guardadas, cada persona
+// se registra dentro de la app (Google o correo) y entra a una lista con un
+// código de invitación. La clave de Gemini de cada usuario NO se sincroniza:
+// sigue solo en su teléfono. Nunca se usa la clave service_role.
+const SB_CONFIG_KEY="listaCompraSupabaseConfigV1";
+const SB_SESSION_KEY="listaCompraSupabaseSessionV1";
+const SB_STATE_KEY="listaCompraSharedStateV1";
+const SB_DB_KEY="listaCompraSharedDbV1";
+let sbSyncing=false,sbSyncQueued=false,sbSyncTimer=null,sbUiDirty=false,sbGen=0;
+let sbStatus={kind:"ok",msg:""};
+function sbRead(key,fallback){
+  try{const v=JSON.parse(localStorage.getItem(key)||"null");return v==null?fallback:v}
+  catch(e){return fallback}
+}
+function sbWrite(key,v){try{localStorage.setItem(key,JSON.stringify(v))}catch(e){}}
+function sbRemove(key){try{localStorage.removeItem(key)}catch(e){}}
+function sbConfig(){const c=sbRead(SB_CONFIG_KEY,null);return c&&c.url&&c.anonKey?c:null}
+function sbSession(){return sbRead(SB_SESSION_KEY,null)}
+function sbUser(){const s=sbSession();return s&&s.user?s.user:null}
+function sbState(){
+  const s=sbRead(SB_STATE_KEY,null);
+  const base={mode:"local",list:null,members:[],pendingDeletes:[],userId:null};
+  return s&&typeof s==="object"?{...base,...s}:base;
+}
+function saveSbState(s){sbWrite(SB_STATE_KEY,s)}
+function isSharedMode(){const s=sbState();return s.mode==="shared"&&!!s.list}
+function loadSharedDb(){
+  const d=sbRead(SB_DB_KEY,null);
+  if(d&&Array.isArray(d.products)&&Array.isArray(d.movements))return d;
+  return emptyDb();
+}
+function loadActiveDb(){return isSharedMode()?loadSharedDb():loadDb()}
+function saveActiveDb(db){
+  if(isSharedMode()){sbWrite(SB_DB_KEY,db);updateSyncBar();scheduleSync()}
+  else saveDb(db);
+}
+function sbUuid(){
+  if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();
+  const b=new Uint8Array(16);crypto.getRandomValues(b);
+  b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;
+  const h=[...b].map(x=>x.toString(16).padStart(2,"0")).join("");
+  return `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`;
+}
+function touchProduct(p){
+  p.updatedAt=nowIso();
+  const u=sbUser();
+  if(isSharedMode()&&u)p.updatedBy=u.id;
+}
+function sbPendingCount(){
+  if(!isSharedMode())return 0;
+  const db=loadSharedDb(),s=sbState();
+  return db.products.filter(p=>!p.remoteId||p.updatedAt!==p.syncedAt).length
+    +db.movements.filter(m=>!m.remoteId||!m.synced).length
+    +(s.pendingDeletes||[]).length;
+}
+function sbMemberName(userId){
+  const m=sbState().members.find(x=>x.user_id===userId);
+  return m&&m.display_name?m.display_name:"";
+}
+function sbInitial(name){return (String(name||"?").trim().charAt(0)||"?").toUpperCase()}
+function sbColor(seed){
+  const colors=["#007aff","#34c759","#ff9500","#af52de","#ff2d55","#5ac8fa","#ffcc00","#8e8e93"];
+  let h=0;for(const c of String(seed||""))h=(h*31+c.charCodeAt(0))>>>0;
+  return colors[h%colors.length];
+}
+function sbMsg(text,isError){
+  const el=$("sharedMsg");
+  if(el){el.textContent=text||"";el.style.color=isError?"var(--red)":"var(--green)"}
+  if(text&&isError)toast(text);
+}
+function sbFriendlyError(err){
+  if(err&&err.offline)return "Sin conexión a internet. Los cambios quedan guardados en el teléfono y se subirán cuando vuelva la conexión.";
+  const raw=String((err&&err.message)||err||"");
+  const low=raw.toLowerCase();
+  if(/already registered|already exists|user already/.test(low))
+    return "Ese correo ya está registrado. Inicia sesión en vez de crear la cuenta (o entra con Google si te registraste con Google).";
+  if(/invalid login credentials|invalid email or password/.test(low))
+    return "Correo o contraseña incorrectos. Si te registraste con Google, ese correo no tiene contraseña: entra con Google.";
+  if(/email not confirmed|not confirmed/.test(low))
+    return "Tu correo aún no está confirmado. Abre el correo de confirmación, pulsa el enlace y luego inicia sesión.";
+  if(/password should be at least|password is too short|weak password/.test(low))
+    return "La contraseña es demasiado corta. Pon una de al menos 6 caracteres.";
+  if(/invalid api key|no api key|api key.*invalid|invalid.*key/.test(low))
+    return "La clave pública no es válida. Revisa que sea la clave anon/publishable de tu proyecto (nunca la service_role).";
+  if(/jwt expired|invalid jwt|token.*expired/.test(low))
+    return "Tu sesión ha caducado. Cierra sesión y vuelve a entrar.";
+  if(/does not exist|schema cache|could not find the (table|function)/.test(low))
+    return "En Supabase falta crear las tablas: ejecuta el archivo supabase-lista-compartida.sql en el SQL Editor y vuelve a intentarlo.";
+  if(/código de invitación|iniciar sesión|ya no existe/.test(low))return raw;
+  if(/failed to fetch|networkerror|load failed/.test(low))
+    return "No se pudo conectar. Revisa la URL del proyecto y tu conexión a internet.";
+  return raw||"Algo ha fallado. Inténtalo otra vez.";
+}
+async function sbFetch(path,opts={},retry=true){
+  const cfg=sbConfig();
+  if(!cfg)throw new Error("Falta guardar la URL y la clave pública de Supabase en ⓘ Información.");
+  const session=sbSession();
+  const headers={"apikey":cfg.anonKey,"Content-Type":"application/json",
+    "Authorization":"Bearer "+((session&&session.access_token)||cfg.anonKey),
+    ...(opts.headers||{})};
+  let res;
+  try{
+    res=await fetch(cfg.url+path,{method:opts.method||"GET",headers,
+      body:opts.body==null?undefined:JSON.stringify(opts.body)});
+  }catch(e){
+    const err=new Error("Sin conexión");err.offline=true;throw err;
+  }
+  if(res.status===401&&retry&&session&&session.refresh_token){
+    if(await sbRefreshSession())return sbFetch(path,opts,false);
+  }
+  const text=await res.text().catch(()=>"");
+  let data=null;
+  try{data=text?JSON.parse(text):null}catch(e){data=text}
+  if(!res.ok){
+    const msg=(data&&(data.msg||data.message||data.error_description||data.error||data.hint))
+      ||("Error "+res.status);
+    const err=new Error(String(msg));err.status=res.status;err.data=data;throw err;
+  }
+  return data;
+}
+function sbSaveSession(data){
+  if(!data||!data.access_token)return false;
+  sbWrite(SB_SESSION_KEY,{
+    access_token:data.access_token,
+    refresh_token:data.refresh_token||"",
+    expires_at:data.expires_at||(Math.floor(Date.now()/1000)+(data.expires_in||3600)),
+    user:data.user||(sbSession()||{}).user||null});
+  return true;
+}
+async function sbRefreshSession(){
+  const cfg=sbConfig(),session=sbSession();
+  if(!cfg||!session||!session.refresh_token)return false;
+  try{
+    const res=await fetch(cfg.url+"/auth/v1/token?grant_type=refresh_token",{
+      method:"POST",
+      headers:{"apikey":cfg.anonKey,"Content-Type":"application/json"},
+      body:JSON.stringify({refresh_token:session.refresh_token})});
+    if(!res.ok)return false;
+    return sbSaveSession(await res.json());
+  }catch(e){return false}
+}
+async function sbEnsureSession(){
+  const s=sbSession();
+  if(!s)return false;
+  if(s.expires_at&&s.expires_at-Math.floor(Date.now()/1000)<60)
+    return sbRefreshSession();
+  return true;
+}
+async function sbUpsertProfile(){
+  const u=sbUser();if(!u)return;
+  const meta=u.user_metadata||{};
+  const name=meta.display_name||meta.full_name||meta.name
+    ||String(u.email||"").split("@")[0]||"";
+  try{
+    await sbFetch("/rest/v1/profiles?on_conflict=id",{method:"POST",
+      headers:{"Prefer":"resolution=ignore-duplicates,return=minimal"},
+      body:{id:u.id,display_name:name}});
+  }catch(e){/* el trigger de la base de datos ya crea el perfil */}
+}
+async function sbAfterLogin(){
+  const u=sbUser();if(!u)return;
+  const s=sbState();
+  if(s.userId&&s.userId!==u.id){
+    // Otra persona en este teléfono: se limpia la lista compartida anterior.
+    saveSbState({mode:"local",list:null,members:[],pendingDeletes:[],userId:u.id});
+    sbRemove(SB_DB_KEY);expandedId=null;
+  }
+  await sbUpsertProfile();
+  renderSharedSection();updateSyncBar();
+  await refresh().catch(()=>{});
+  if(isSharedMode())syncShared(false);
+}
+// --- Configuración (URL + clave pública) ---
+function sbValidateConfig(url,key){
+  url=String(url||"").trim().replace(/\/+$/,"");
+  key=String(key||"").trim();
+  if(!url||!key)return{error:"Pega la URL del proyecto y la clave pública."};
+  if(!/^https:\/\//i.test(url))
+    return{error:"La URL debe empezar por https:// (es la Project URL de Supabase, por ejemplo https://tu-proyecto.supabase.co)."};
+  if(/service_role|sb_secret_/i.test(key))
+    return{error:"Esa es la clave secreta (service_role). Nunca la pegues en la app: usa la clave pública anon/publishable."};
+  const parts=key.split(".");
+  if(parts.length===3){
+    try{
+      const payload=JSON.parse(atob(parts[1].replace(/-/g,"+").replace(/_/g,"/")));
+      if(payload.role==="service_role")
+        return{error:"Esa es la clave service_role. Nunca la pegues en la app: usa la clave pública anon/publishable."};
+    }catch(e){/* no es un JWT legible; lo dirá la prueba de conexión */}
+  }
+  return{url,anonKey:key};
+}
+function sbSaveConfig(){
+  const v=sbValidateConfig($("sbUrlInput").value,$("sbKeyInput").value);
+  if(v.error){sbMsg(v.error,true);return false}
+  const prev=sbConfig();
+  sbWrite(SB_CONFIG_KEY,{url:v.url,anonKey:v.anonKey});
+  if(prev&&(prev.url!==v.url||prev.anonKey!==v.anonKey)){
+    // Proyecto distinto: la sesión y la lista anterior ya no valen aquí.
+    sbRemove(SB_SESSION_KEY);
+    saveSbState({mode:"local",list:null,members:[],pendingDeletes:[],userId:null});
+    sbRemove(SB_DB_KEY);expandedId=null;refresh().catch(()=>{});
+  }
+  sbMsg("Configuración guardada en este teléfono.",false);
+  renderSharedSection();updateSyncBar();
+  return true;
+}
+async function sbTestConfig(){
+  if(!sbSaveConfig())return;
+  const cfg=sbConfig();
+  sbMsg("Probando conexión…",false);
+  try{
+    const res=await fetch(cfg.url+"/auth/v1/health",{headers:{"apikey":cfg.anonKey}});
+    if(res.status===401||res.status===403)
+      throw new Error("Invalid API key");
+    if(!res.ok)throw new Error("Error "+res.status);
+    sbMsg("✓ Conexión correcta con tu proyecto de Supabase.",false);
+  }catch(e){
+    sbMsg(sbFriendlyError(e&&e.offline?e:
+      (e instanceof TypeError?Object.assign(new Error("Sin conexión"),{offline:true}):e)),true);
+  }
+}
+function sbDeleteConfig(){
+  if(!confirm("¿Borrar la configuración de la nube de este teléfono? Se cerrará la sesión y volverás a tu lista local. Tu lista local y la compartida en la nube no se borran."))return;
+  sbGen++;sbRemove(SB_CONFIG_KEY);sbRemove(SB_SESSION_KEY);sbRemove(SB_DB_KEY);
+  saveSbState({mode:"local",list:null,members:[],pendingDeletes:[],userId:null});
+  expandedId=null;renderSharedSection();updateSyncBar();
+  refresh().catch(()=>{});
+  sbMsg("Configuración borrada. Estás en modo local, como siempre.",false);
+}
+// --- Cuenta dentro de la app (correo o Google) ---
+async function sbSignUp(){
+  if(!sbConfig()){sbMsg("Guarda primero la URL y la clave pública.",true);return}
+  const email=$("sbEmailInput").value.trim();
+  const password=$("sbPasswordInput").value;
+  const name=$("sbNameInput").value.trim();
+  if(!email||!password){sbMsg("Escribe tu correo y una contraseña.",true);return}
+  sbMsg("Creando tu cuenta…",false);
+  try{
+    const data=await sbFetch("/auth/v1/signup",{method:"POST",
+      body:{email,password,data:name?{display_name:name}:{}}});
+    if(sbSaveSession(data)){
+      sbMsg("✓ Cuenta creada y sesión iniciada.",false);
+      await sbAfterLogin();
+    }else if(data&&data.user&&Array.isArray(data.user.identities)&&data.user.identities.length===0){
+      sbMsg("Ese correo ya está registrado. Inicia sesión en vez de crear la cuenta.",true);
+    }else{
+      sbMsg("Cuenta creada. Te hemos enviado un correo de confirmación: pulsa el enlace y luego inicia sesión aquí.",false);
+    }
+  }catch(e){sbMsg(sbFriendlyError(e),true)}
+}
+async function sbSignIn(){
+  if(!sbConfig()){sbMsg("Guarda primero la URL y la clave pública.",true);return}
+  const email=$("sbEmailInput").value.trim();
+  const password=$("sbPasswordInput").value;
+  if(!email||!password){sbMsg("Escribe tu correo y tu contraseña.",true);return}
+  sbMsg("Iniciando sesión…",false);
+  try{
+    const data=await sbFetch("/auth/v1/token?grant_type=password",{method:"POST",
+      body:{email,password}});
+    if(!sbSaveSession(data))throw new Error("No se pudo iniciar sesión.");
+    sbMsg("✓ Sesión iniciada.",false);
+    await sbAfterLogin();
+  }catch(e){sbMsg(sbFriendlyError(e),true)}
+}
+function sbGoogle(){
+  const cfg=sbConfig();
+  if(!cfg){sbMsg("Guarda primero la URL y la clave pública.",true);return}
+  const back=location.origin+location.pathname;
+  location.href=cfg.url+"/auth/v1/authorize?provider=google&redirect_to="
+    +encodeURIComponent(back);
+}
+async function sbSignOut(){
+  try{await sbFetch("/auth/v1/logout",{method:"POST",body:{}})}catch(e){}
+  sbGen++;sbRemove(SB_SESSION_KEY);
+  const s=sbState();s.mode="local";saveSbState(s);
+  expandedId=null;renderSharedSection();updateSyncBar();
+  await refresh().catch(()=>{});
+  sbMsg("Sesión cerrada. Estás en tu lista local.",false);
+}
+async function sbHandleAuthReturn(){
+  const hash=new URLSearchParams(location.hash.replace(/^#/,""));
+  const query=new URLSearchParams(location.search);
+  const errText=hash.get("error_description")||query.get("error_description")
+    ||hash.get("error")||query.get("error");
+  if(hash.get("access_token")){
+    sbSaveSession({access_token:hash.get("access_token"),
+      refresh_token:hash.get("refresh_token")||"",
+      expires_in:Number(hash.get("expires_in")||3600),user:null});
+    history.replaceState(null,"",location.pathname+location.search);
+    try{
+      const user=await sbFetch("/auth/v1/user");
+      const s=sbSession();s.user=user;sbWrite(SB_SESSION_KEY,s);
+      toast("✓ Sesión iniciada");
+      await sbAfterLogin();
+    }catch(e){toast(sbFriendlyError(e))}
+  }else if(errText){
+    history.replaceState(null,"",location.pathname+location.search);
+    toast("No se pudo iniciar sesión: "+errText);
+  }
+}
+// --- Crear / unirse / salir ---
+async function sbRpc(name,body){
+  return sbFetch("/rest/v1/rpc/"+name,{method:"POST",body});
+}
+async function sbCreateList(){
+  if(!sbUser()){sbMsg("Inicia sesión primero.",true);return}
+  const name=($("sbListNameInput").value||"").trim()||"Casa";
+  sbMsg("Creando la lista compartida y subiendo tus productos…",false);
+  try{
+    const list=await sbRpc("create_shared_list",{list_name:name});
+    sbGen++;
+    const local=loadDb(),u=sbUser(),db=emptyDb();
+    const remoteByLocalId={};
+    db.products=local.products.map(p=>{
+      const remoteId=sbUuid();remoteByLocalId[p.id]=remoteId;
+      return{...p,remoteId,updatedBy:u.id,updatedAt:nowIso(),syncedAt:null};
+    });
+    db.movements=local.movements.map(m=>({...m,remoteId:sbUuid(),
+      remoteProductId:remoteByLocalId[m.productId]||null,
+      createdBy:u.id,synced:false}));
+    db.nextProductId=local.nextProductId;db.nextMovementId=local.nextMovementId;
+    sbWrite(SB_DB_KEY,db);
+    saveSbState({mode:"shared",list,
+      members:[{user_id:u.id,role:"owner",
+        display_name:(u.user_metadata||{}).display_name
+          ||(u.user_metadata||{}).full_name||String(u.email||"").split("@")[0]}],
+      pendingDeletes:[],userId:u.id});
+    expandedId=null;renderSharedSection();updateSyncBar();
+    await refresh().catch(()=>{});
+    await syncShared(false);
+    sbMsg("✓ Lista compartida creada. Código de invitación: "+list.invite_code,false);
+    toast("Lista compartida creada · código "+list.invite_code);
+  }catch(e){sbMsg(sbFriendlyError(e),true)}
+}
+async function sbJoinList(){
+  if(!sbUser()){sbMsg("Inicia sesión primero.",true);return}
+  const code=($("sbJoinCodeInput").value||"").trim().toUpperCase();
+  if(!code){sbMsg("Escribe el código de invitación.",true);return}
+  sbMsg("Uniéndote a la lista…",false);
+  try{
+    const list=await sbRpc("join_shared_list",{code});
+    sbGen++;
+    sbWrite(SB_DB_KEY,emptyDb());
+    saveSbState({mode:"shared",list,members:[],pendingDeletes:[],
+      userId:sbUser().id});
+    expandedId=null;renderSharedSection();updateSyncBar();
+    await syncShared(false);
+    await refresh().catch(()=>{});
+    sbMsg("✓ Ya estás en la lista «"+list.name+"». Tu lista local sigue guardada aparte.",false);
+  }catch(e){sbMsg(sbFriendlyError(e),true)}
+}
+async function sbLeaveList(){
+  const s=sbState();if(!s.list)return;
+  if(!confirm("¿Salir de la lista compartida «"+s.list.name+"»? Dejarás de verla y de sincronizar. Tu lista local no se toca."))return;
+  try{
+    await sbRpc("leave_shared_list",{p_list_id:s.list.id});
+    sbGen++;
+    saveSbState({mode:"local",list:null,members:[],pendingDeletes:[],
+      userId:sbUser()?sbUser().id:null});
+    sbRemove(SB_DB_KEY);expandedId=null;
+    renderSharedSection();updateSyncBar();
+    await refresh().catch(()=>{});
+    sbMsg("Has salido de la lista compartida. Estás en tu lista local.",false);
+  }catch(e){sbMsg(sbFriendlyError(e),true)}
+}
+async function sbSetMode(mode){
+  const s=sbState();s.mode=mode;saveSbState(s);expandedId=null;
+  renderSharedSection();updateSyncBar();
+  await refresh().catch(()=>{});
+  if(mode==="shared")syncShared(false);
+}
+async function sbCopyCode(){
+  const s=sbState();if(!s.list)return;
+  const text="Únete a mi lista de la compra «"+s.list.name+"» con el código "
+    +s.list.invite_code;
+  try{
+    if(navigator.share){await navigator.share({title:"Lista de la compra",text});return}
+    throw new Error("sin compartir");
+  }catch(e){
+    try{await navigator.clipboard.writeText(s.list.invite_code);
+      toast("Código copiado: "+s.list.invite_code)}
+    catch(_){toast("Código de invitación: "+s.list.invite_code)}
+  }
+}
+// --- Sincronización (REST directo, sondeo cada ~5 s con la app visible) ---
+function sbProductRow(p,listId,userId){
+  return{id:p.remoteId,list_id:listId,name:p.name,icon:p.icon||"🧺",
+    category:p.category||"Despensa",home_qty:p.stock||0,buy_qty:p.toBuyQty||0,
+    unit:p.unit||"ud",store:p.purchasePlace||"",
+    price:(p.lastPriceValue!=null?p.lastPriceValue:p.lastPrice),
+    price_mode:p.lastPriceMode||"total",price_bags:p.lastPriceBags,
+    low_threshold:p.minStock!=null?p.minStock:1,sort_order:p.sortOrder||0,
+    updated_at:p.updatedAt||nowIso(),updated_by:p.updatedBy||userId,
+    deleted:false};
+}
+function sbMovementRow(m,listId,userId){
+  return{id:m.remoteId,list_id:listId,
+    product_id:m.remoteProductId||null,product_name:m.productName,
+    type:m.type,qty:m.quantity||0,unit:m.unit||"ud",store:m.store||"",
+    price:m.price,price_mode:m.priceMode||"total",
+    created_at:m.createdAt||nowIso(),created_by:m.createdBy||userId};
+}
+function sbApplyRemoteProduct(db,row){
+  const i=db.products.findIndex(p=>p.remoteId===row.id);
+  if(row.deleted){
+    if(i>=0&&Date.parse(row.updated_at)>=Date.parse(db.products[i].updatedAt||0)){
+      db.products.splice(i,1);return true;
+    }
+    return false;
+  }
+  const home=Number(row.home_qty||0),buy=Number(row.buy_qty||0);
+  const fields={remoteId:row.id,name:row.name,icon:row.icon||"🧺",
+    category:row.category||"Despensa",stock:home,toBuyQty:buy,
+    unit:row.unit||"ud",purchasePlace:row.store||"",
+    lastPriceValue:row.price==null?null:Number(row.price),
+    lastPriceMode:row.price_mode||"total",
+    lastPriceBags:row.price_bags==null?null:Number(row.price_bags),
+    lastPrice:priceTotal(row.price==null?null:Number(row.price),
+      row.price_mode||"total",home||buy||1,row.unit||"ud",
+      row.price_bags==null?null:Number(row.price_bags)),
+    minStock:row.low_threshold==null?1:Number(row.low_threshold),
+    sortOrder:row.sort_order||0,updatedAt:row.updated_at,
+    updatedBy:row.updated_by||null,syncedAt:row.updated_at};
+  if(i<0){db.products.push({id:db.nextProductId++,...fields});return true}
+  const p=db.products[i];
+  if(Date.parse(row.updated_at)>Date.parse(p.updatedAt||0)){
+    Object.assign(p,fields);return true;
+  }
+  if(Date.parse(row.updated_at)===Date.parse(p.updatedAt||0)
+    &&p.syncedAt!==row.updated_at){p.syncedAt=row.updated_at;return true}
+  return false;
+}
+function sbSyncValid(tok){
+  const s=sbState();
+  return tok&&tok.gen===sbGen&&s.list&&s.list.id===tok.listId;
+}
+async function sbPull(tok){
+  const s=sbState(),listId=s.list.id;
+  const[lists,rows,movs,members]=await Promise.all([
+    sbFetch("/rest/v1/lists?id=eq."+listId+"&select=*"),
+    sbFetch("/rest/v1/products?list_id=eq."+listId+"&select=*"),
+    sbFetch("/rest/v1/movements?list_id=eq."+listId
+      +"&select=*&order=created_at.desc&limit=1000"),
+    sbFetch("/rest/v1/list_members?list_id=eq."+listId+"&select=*")]);
+  if(tok&&!sbSyncValid(tok))return false;
+  if(!lists||!lists.length){
+    saveSbState({mode:"local",list:null,members:[],pendingDeletes:[],
+      userId:s.userId});
+    sbRemove(SB_DB_KEY);expandedId=null;
+    toast("Ya no estás en la lista compartida. Estás en tu lista local.");
+    renderSharedSection();updateSyncBar();await refresh().catch(()=>{});
+    return false;
+  }
+  const db=loadSharedDb(),before=JSON.stringify(db);
+  for(const row of rows||[])sbApplyRemoteProduct(db,row);
+  const known=new Set(db.movements.map(m=>m.remoteId).filter(Boolean));
+  for(const row of movs||[]){
+    if(known.has(row.id))continue;
+    const prod=db.products.find(p=>p.remoteId===row.product_id);
+    db.movements.push({id:db.nextMovementId++,remoteId:row.id,
+      remoteProductId:row.product_id,productId:prod?prod.id:null,
+      productName:row.product_name,type:row.type,
+      quantity:Number(row.qty||0),unit:row.unit||"ud",store:row.store||"",
+      price:row.price==null?null:Number(row.price),
+      priceMode:row.price_mode||"total",
+      priceValue:(row.price_mode||"total")==="total"&&row.price!=null
+        ?Number(row.price):null,
+      priceBags:null,createdAt:row.created_at,
+      createdBy:row.created_by||null,synced:true});
+  }
+  let profiles=[];
+  const ids=(members||[]).map(m=>m.user_id);
+  if(ids.length){
+    profiles=await sbFetch("/rest/v1/profiles?id=in.("+ids.join(",")+")&select=*")
+      .catch(()=>[]);
+  }
+  if(tok&&!sbSyncValid(tok))return false;
+  const nameById={};
+  for(const pr of profiles||[])nameById[pr.id]=pr.display_name||"";
+  const st=sbState();
+  st.list=lists[0];
+  st.members=(members||[]).map(m=>({user_id:m.user_id,role:m.role,
+    display_name:nameById[m.user_id]||""}));
+  saveSbState(st);
+  sbWrite(SB_DB_KEY,db);
+  return JSON.stringify(db)!==before;
+}
+async function sbPush(tok){
+  const s=sbState(),u=sbUser(),listId=s.list.id;
+  const db=loadSharedDb();
+  for(const p of db.products)if(!p.remoteId)p.remoteId=sbUuid();
+  for(const m of db.movements){
+    if(!m.remoteId)m.remoteId=sbUuid();
+    if(!m.remoteProductId){
+      const prod=db.products.find(p=>p.id===m.productId);
+      if(prod)m.remoteProductId=prod.remoteId;
+    }
+  }
+  const pending=db.products.filter(p=>p.updatedAt!==p.syncedAt);
+  if(pending.length){
+    const rows=await sbFetch("/rest/v1/products?on_conflict=id",{method:"POST",
+      headers:{"Prefer":"resolution=merge-duplicates,return=representation"},
+      body:pending.map(p=>sbProductRow(p,listId,u.id))});
+    for(const row of rows||[])sbApplyRemoteProduct(db,row);
+    // Si el servidor conservó una versión más nueva, ya quedó aplicada arriba.
+  }
+  const pendingMovs=db.movements.filter(m=>!m.synced);
+  if(pendingMovs.length){
+    try{
+      await sbFetch("/rest/v1/movements?on_conflict=id",{method:"POST",
+        headers:{"Prefer":"resolution=ignore-duplicates,return=minimal"},
+        body:pendingMovs.map(m=>sbMovementRow(m,listId,u.id))});
+    }catch(e){
+      if(!e.data||e.data.code!=="23503")throw e;
+      // Algún movimiento apunta a un artículo que nunca llegó a subirse:
+      // se guarda el historial sin ese enlace en vez de bloquear la cola.
+      await sbFetch("/rest/v1/movements?on_conflict=id",{method:"POST",
+        headers:{"Prefer":"resolution=ignore-duplicates,return=minimal"},
+        body:pendingMovs.map(m=>({...sbMovementRow(m,listId,u.id),product_id:null}))});
+    }
+    for(const m of pendingMovs)m.synced=true;
+  }
+  if(tok&&!sbSyncValid(tok))return;
+  sbWrite(SB_DB_KEY,db);
+  const st=sbState(),deletes=[...(st.pendingDeletes||[])];
+  for(const remoteId of deletes){
+    await sbFetch("/rest/v1/products?id=eq."+remoteId,{method:"PATCH",
+      headers:{"Prefer":"return=minimal"},
+      body:{deleted:true,updated_at:nowIso(),updated_by:u.id}});
+    if(tok&&!sbSyncValid(tok))return;
+    st.pendingDeletes=st.pendingDeletes.filter(x=>x!==remoteId);
+    saveSbState(st);
+  }
+}
+async function syncShared(manual){
+  if(!isSharedMode()||!sbConfig()||!sbSession())return;
+  if(sbSyncing){sbSyncQueued=true;return}
+  sbSyncing=true;
+  try{
+    if(!await sbEnsureSession())
+      throw new Error("Tu sesión ha caducado. Cierra sesión y vuelve a entrar.");
+    const tok={gen:sbGen,listId:sbState().list.id};
+    let changed=await sbPull(tok);
+    if(isSharedMode()&&sbSyncValid(tok)){
+      await sbPush(tok);
+      if(sbSyncValid(tok))changed=(await sbPull(tok))||changed;
+    }
+    sbStatus={kind:"ok",msg:""};
+    if(changed&&isSharedMode()){
+      const ae=document.activeElement;
+      if(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)&&!$("infoModal").classList.contains("open"))
+        sbUiDirty=true;
+      else await refresh().catch(()=>{});
+    }
+    if(manual)sbMsg("✓ Lista sincronizada.",false);
+  }catch(e){
+    sbStatus={kind:e&&e.offline?"offline":"error",msg:sbFriendlyError(e)};
+    if(manual)sbMsg(sbStatus.msg,true);
+  }finally{
+    sbSyncing=false;updateSyncBar();sbUpdateStatusLine();
+    if(sbSyncQueued){sbSyncQueued=false;syncShared(false)}
+  }
+}
+function scheduleSync(){
+  if(!isSharedMode())return;
+  clearTimeout(sbSyncTimer);
+  sbSyncTimer=setTimeout(()=>syncShared(false),700);
+}
+function sbStatusText(){
+  const pending=sbPendingCount();
+  if(sbStatus.kind==="offline")
+    return "📴 Sin conexión"+(pending?" · "+pending+" pendiente"+(pending===1?"":"s"):"");
+  if(sbStatus.kind==="error")return "⚠️ "+sbStatus.msg;
+  if(pending)return "⏳ "+pending+" cambio"+(pending===1?"":"s")+" por subir";
+  return "✓ Sincronizado";
+}
+function updateSyncBar(){
+  const bar=$("syncBar");if(!bar)return;
+  const s=sbState();
+  if(s.mode!=="shared"||!s.list){bar.classList.add("hidden");bar.textContent="";return}
+  bar.classList.remove("hidden");
+  bar.textContent="👨‍👩‍👧 "+s.list.name+" · "+sbStatusText();
+}
+function sbUpdateStatusLine(){
+  const el=$("sharedStatusLine");
+  if(el&&isSharedMode())el.textContent=sbStatusText();
+}
+// --- Sección «👨‍👩‍👧 Lista compartida» en ⓘ Información ---
+function renderSharedSection(){
+  const box=$("sharedSection");if(!box)return;
+  const cfg=sbConfig(),u=sbUser(),s=sbState();
+  const membersHtml=s.members.length
+    ?'<div class="memberchips">'+s.members.map(m=>{
+        const name=m.display_name||"Sin nombre";
+        return `<span class="memberchip"><span class="avatar avsmall" style="background:${sbColor(m.user_id)}">${esc(sbInitial(name))}</span>${esc(name)}${m.role==="owner"?" · dueño":""}</span>`;
+      }).join("")+"</div>"
+    :'<p class="muted">Todavía no se han cargado los miembros.</p>';
+  let html='<h3>👨‍👩‍👧 Lista compartida</h3>';
+  if(s.mode==="shared"&&s.list){
+    html+=`<p>Estás en la lista compartida <b>«${esc(s.list.name)}»</b>. `
+      +"Los cambios se sincronizan entre todos en unos segundos. "
+      +"Tu lista local sigue guardada aparte en este teléfono.</p>"
+      +`<p class="muted" id="sharedStatusLine">${esc(sbStatusText())}</p>`
+      +membersHtml
+      +`<label>Código de invitación (pásalo a quien quieras invitar)</label>
+        <div class="invitecode">${esc(s.list.invite_code)}</div>
+        <div class="rowbtns">
+          <button class="btn primary" onclick="sbCopyCode()">Compartir código</button>
+          <button class="btn" onclick="syncShared(true)">↻ Sincronizar ahora</button>
+        </div>
+        <div class="rowbtns">
+          <button class="btn" onclick="sbSetMode('local')">Volver a mi lista local</button>
+          <button class="btn danger" onclick="sbLeaveList()">Salir de la lista</button>
+        </div>`;
+  }else if(s.list){
+    html+=`<p>Estás en <b>tu lista local</b> (solo en este teléfono). `
+      +`Tu lista compartida es <b>«${esc(s.list.name)}»</b>.</p>`
+      +membersHtml
+      +`<label>Código de invitación</label>
+        <div class="invitecode">${esc(s.list.invite_code)}</div>
+        <div class="rowbtns">
+          <button class="btn primary" onclick="sbSetMode('shared')">Ir a la lista compartida</button>
+          <button class="btn" onclick="sbCopyCode()">Compartir código</button>
+          <button class="btn danger" onclick="sbLeaveList()">Salir de la lista</button>
+        </div>`;
+  }else{
+    html+='<p class="muted">Opcional: comparte la lista con tu familia mediante '
+      +"un servidor gratuito en la nube (Supabase). Sin configurar nada, la app "
+      +"sigue en modo local como siempre y ningún dato sale del teléfono.</p>";
+    if(cfg&&u){
+      html+=`<label>Nombre de la lista nueva</label>
+        <input id="sbListNameInput" type="text" placeholder="Ej.: Casa" autocomplete="off">
+        <div class="rowbtns"><button class="btn primary" onclick="sbCreateList()">Crear lista compartida</button></div>
+        <p class="muted">Al crearla se suben tus productos actuales; tu lista local se conserva aparte.</p>
+        <label>¿Te han invitado? Escribe el código</label>
+        <input id="sbJoinCodeInput" type="text" placeholder="Ej.: K7QX4MNP" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <div class="rowbtns"><button class="btn primary" onclick="sbJoinList()">Unirse con código</button></div>
+        <p class="muted">Al unirte, la vista pasa a la lista compartida; tus datos locales se conservan aparte y puedes volver a ellos cuando quieras.</p>`;
+    }
+  }
+  if(cfg&&u){
+    const meta=u.user_metadata||{};
+    const name=meta.display_name||meta.full_name||meta.name||u.email||"";
+    html+=`<p class="muted">Sesión iniciada como <b>${esc(name)}</b>`
+      +(u.email&&name!==u.email?" ("+esc(u.email)+")":"")+".</p>"
+      +'<div class="rowbtns"><button class="btn" onclick="sbSignOut()">Cerrar sesión</button></div>';
+  }else if(cfg){
+    html+=`<label>Tu nombre (para que te reconozcan en la lista)</label>
+      <input id="sbNameInput" type="text" placeholder="Ej.: Alvaro" autocomplete="name">
+      <label>Correo</label>
+      <input id="sbEmailInput" type="email" placeholder="tu@correo.es" autocomplete="email" autocapitalize="none" spellcheck="false">
+      <label>Contraseña</label>
+      <input id="sbPasswordInput" type="password" placeholder="Tu contraseña" autocomplete="current-password">
+      <div class="rowbtns">
+        <button class="btn primary" onclick="sbSignIn()">Iniciar sesión</button>
+        <button class="btn" onclick="sbSignUp()">Crear cuenta</button>
+      </div>
+      <div class="rowbtns"><button class="btn primary" onclick="sbGoogle()">Continuar con Google</button></div>
+      <p class="muted">«Continuar con Apple» llegará cuando haya cuenta de Apple Developer de pago; mientras, en iPhone se entra con Google o con correo.</p>`;
+  }
+  html+=`<label>URL del proyecto Supabase</label>
+    <input id="sbUrlInput" type="text" placeholder="https://tu-proyecto.supabase.co" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(cfg?cfg.url:"")}">
+    <label>Clave pública (anon / publishable)</label>
+    <input id="sbKeyInput" type="password" placeholder="Pega aquí la clave pública" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(cfg?cfg.anonKey:"")}">
+    <p class="muted">Solo la clave pública: nunca pegues la clave <b>service_role</b>. `
+    +(cfg?"Configuración guardada en este teléfono.":"Sin configuración, la app no intenta conectar y sigue en modo local.")
+    +`</p>
+    <div class="rowbtns">
+      <button class="btn primary" onclick="sbSaveConfig()">Guardar configuración</button>
+      <button class="btn" onclick="sbTestConfig()">Probar conexión</button>`
+    +(cfg?'<button class="btn danger" onclick="sbDeleteConfig()">Borrar configuración</button>':"")
+    +`</div>
+    <p class="muted" id="sharedMsg"></p>`;
+  box.innerHTML=html;
+}
+setInterval(()=>{
+  if(document.visibilityState==="visible")syncShared(false);
+},5000);
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="visible")syncShared(false);
+});
+window.addEventListener("online",()=>syncShared(false));
+document.addEventListener("focusout",()=>{
+  if(sbUiDirty){sbUiDirty=false;refresh().catch(()=>{})}
+});
 
 // ---------- Inicio ----------
 for(const sel of["addUnit","editUnit"]){
@@ -2292,7 +2999,9 @@ if("serviceWorker" in navigator){
   let reloading=false;
   navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!reloading){reloading=true;location.reload()}});
 }
+renderSharedSection();updateSyncBar();
 refresh().catch(e=>toast(e.message));
+sbHandleAuthReturn().then(()=>{if(isSharedMode())syncShared(false)}).catch(()=>{});
 </script>
 </body>
 </html>
