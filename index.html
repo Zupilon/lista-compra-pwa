@@ -130,7 +130,8 @@ label{font-size:13px;color:var(--muted);display:block;margin:12px 0 5px;font-wei
 .freqwrap:after{content:"";position:absolute;right:0;top:0;bottom:10px;width:36px;
   background:linear-gradient(to right,transparent,var(--bg));pointer-events:none;opacity:.85}
 .searchrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-#searchAction{display:flex;gap:6px;align-items:center;min-width:0}
+#searchAction{display:flex;gap:6px;align-items:center;min-width:0;flex-wrap:wrap}
+.confirmbtn{border:none;background:var(--green);color:#fff;border-radius:999px;padding:12px 20px;font-size:16px;font-weight:700;cursor:pointer;box-shadow:var(--shadow);white-space:nowrap}
 .searchrow input{flex:1;min-width:0;border-radius:999px;padding:12px 18px}
 .searchrow input::placeholder{color:var(--muted)}
 .panel{background:var(--card);border:none;border-radius:20px;padding:14px;margin-bottom:10px;box-shadow:var(--shadow)}
@@ -255,6 +256,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   .searchrow input{flex:1 1 150px}
   #searchAction{flex:1 1 100%;order:3;justify-content:space-between}
   .ministep{flex:1;justify-content:space-between;padding:5px 8px}
+  .confirmbtn{flex:1 1 100%;padding:13px 20px}
 }
 @media (max-width:380px){
   .iconbtn{width:33px;height:33px;font-size:15px}
@@ -341,7 +343,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   </div>
   <div class="freqwrap"><div class="freq" id="freqRow"></div></div>
   <div class="searchrow">
-    <input id="search" type="text" placeholder="Buscar o añadir…" oninput="onSearch()">
+    <input id="search" type="text" placeholder="Buscar o añadir…" oninput="onSearch()" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmSearch()}">
     <span id="searchAction"></span>
     <button class="iconbtn" title="Ajustes al añadir" onclick="togglePanel()">🎛️</button>
   </div>
@@ -494,6 +496,7 @@ const ICONS=[["huevo","🥚"],["leche","🥛"],["queso","🧀"],["yogur","🍦"]
 let token="", me=null;
 let products=[], frequent=[], expandedId=null, filter="all", tab="products", dest="buy";
 let currentId=null, priceCache={}, knownStores=[];
+let searchDraft={name:"",unit:"ud",buy:0,home:0};
 const PRICE_MODES=[["total","Total €"],["per_unit","€/ud"],["per_kg","€/kg"],["per_bag","€/bolsa"]];
 const PRICE_SUFFIX={per_unit:"€/ud",per_kg:"€/kg",per_bag:"€/bolsa"};
 function numOr(v,fallback){const n=parseFloat(String(v??"").replace(",","."));return isNaN(n)?fallback:n}
@@ -884,12 +887,14 @@ function openStepPicker(b){
   const dir=Number(b.dataset.dir),sign=dir<0?"−":"+";
   $("stepPickerTitle").textContent=`${dir<0?"Restar de":"Sumar a"} «${b.dataset.label}» · ${b.dataset.name}`;
   const opts=b.dataset.unit==="kg"?[[0.1,"100 g"],[0.25,"250 g"],[0.5,"500 g"],[1,"1 kg"]]:[0.5,1,2,5].map(n=>[n,String(n).replace(".",",")]);
-  $("stepPickerOpts").innerHTML=opts.map(([n,lab])=>
-    `<button onclick="pickStep(${b.dataset.id},'${b.dataset.field}',${dir},${n},event)">${sign}${lab}</button>`).join("");
+  $("stepPickerOpts").innerHTML=opts.map(([n,lab])=>b.dataset.draft
+    ?`<button onclick="pickDraftStep('${b.dataset.field}',${dir},${n},event)">${sign}${lab}</button>`
+    :`<button onclick="pickStep(${b.dataset.id},'${b.dataset.field}',${dir},${n},event)">${sign}${lab}</button>`).join("");
   pickerOpenedAt=Date.now();$("stepPicker").classList.add("open");
 }
 function closeStepPicker(){$("stepPicker").classList.remove("open")}
 async function pickStep(id,field,dir,amount,ev){closeStepPicker();await adjust(id,field,dir,ev,amount)}
+function pickDraftStep(field,dir,amount,ev){closeStepPicker();draftAdjust(field,dir,ev,amount)}
 $("stepPicker").addEventListener("click",e=>{if(e.target===$("stepPicker")&&Date.now()-pickerOpenedAt>700)closeStepPicker()});
 function arrow(id,ev){
   if(ev)ev.stopPropagation();
@@ -1119,39 +1124,83 @@ async function quickCreate(name){
 }
 function togglePanel(){$("addPanel").classList.toggle("hidden")}
 function setDest(d){dest=d;$("segBuy").classList.toggle("on",d==="buy");$("segHome").classList.toggle("on",d==="home")}
+function ensureSearchDraft(q,unit){
+  if(searchDraft.name.toLowerCase()!==q.toLowerCase()||searchDraft.unit!==unit)
+    searchDraft={name:q,unit,buy:0,home:0};
+  return searchDraft;
+}
 function onSearch(){
   render();
   const q=$("search").value.trim();
   const box=$("searchAction");
-  if(!q){box.innerHTML="";return}
+  if(!q){box.innerHTML="";searchDraft={name:"",unit:"ud",buy:0,home:0};return}
   const exact=products.find(p=>p.name.toLowerCase()===q.toLowerCase());
   if(!exact){
     const unit=$("addUnit").value||"ud";
-    const miniNew=(label,d)=>`<span class="ministep">${label}
-      <button class="stepbtn" disabled>−</button>0 ${esc(unit)}
-      <button class="stepbtn" title="Añadir «${esc(q)}» a ${label}" onclick="addFromBar('${d}')">+</button></span>`;
-    box.innerHTML=miniNew("Comprar","buy")+miniNew("En casa","home");return}
+    const d=ensureSearchDraft(q,unit);
+    const lp=hasStepPicker(unit)?` data-lp="1" data-draft="1" data-name="${esc(q)}" data-unit="${esc(unit)}"`:"";
+    const miniNew=(label,field,val)=>`<span class="ministep">${label}
+      <button class="stepbtn" data-dir="-1" data-field="${field}" data-label="${label}"${lp} ${val<=0?"disabled":""} onclick="draftAdjust('${field}',-1,event)">−</button>${fmt(val)} ${esc(unit)}
+      <button class="stepbtn" data-dir="1" data-field="${field}" data-label="${label}"${lp} title="Sumar a ${label}" onclick="draftAdjust('${field}',1,event)">+</button></span>`;
+    box.innerHTML=miniNew("Comprar","buy",d.buy)+miniNew("En casa","home",d.home)
+      +`<button class="confirmbtn" onclick="confirmSearch()">✓ Añadir</button>`;return}
   const lp=hasStepPicker(exact.unit)?` data-lp="1" data-id="${exact.id}" data-name="${esc(exact.name)}" data-unit="${esc(exact.unit)}"`:"";
   const mini=(label,field,val)=>`<span class="ministep">${label}
     <button class="stepbtn" data-dir="-1" data-field="${field}" data-label="${label}"${lp} onclick="adjust(${exact.id},'${field}',-1,event)">−</button>${fmt(val)} ${esc(exact.unit)}
     <button class="stepbtn" data-dir="1" data-field="${field}" data-label="${label}"${lp} onclick="adjust(${exact.id},'${field}',1,event)">+</button></span>`;
-  box.innerHTML=mini("Comprar","toBuy",exact.toBuyQty)+mini("En casa","stock",exact.stock);
+  box.innerHTML=mini("Comprar","toBuy",exact.toBuyQty)+mini("En casa","stock",exact.stock)
+    +`<button class="confirmbtn" onclick="confirmSearch()">✓ Listo</button>`;
 }
-async function addFromBar(destArg){
+function draftAdjust(field,dir,ev,amount){
+  if(ev)ev.stopPropagation();
+  const q=$("search").value.trim();if(!q)return;
+  const unit=$("addUnit").value||"ud";
+  const d=ensureSearchDraft(q,unit);
+  const step=(amount!=null?amount:stepFor(unit))*dir;
+  d[field]=Math.max(0,Math.round((d[field]+step)*1000)/1000);
+  onSearch();
+}
+function showProduct(id){
+  tab="products";$("tabProducts").classList.add("on");$("tabHistory").classList.remove("on");
+  $("grid").classList.remove("hidden");$("historyView").classList.add("hidden");$("filters").classList.remove("hidden");
+  filter="all";
+  document.querySelectorAll("#filters button").forEach(b=>b.classList.toggle("on",b.dataset.f==="all"));
+  expandedId=id;render();
+  setTimeout(()=>{const el=document.querySelector(".expanded");
+    if(el)el.scrollIntoView({behavior:"smooth",block:"center"})},60);
+}
+async function confirmSearch(){
   const name=$("search").value.trim();if(!name)return;
-  const destUse=destArg||dest;
-  const qty=destArg?stepFor($("addUnit").value||"ud"):Math.max(0,numOr($("addQty").value,1));
+  const exact=products.find(p=>p.name.toLowerCase()===name.toLowerCase());
+  if(exact){
+    $("search").value="";$("searchAction").innerHTML="";
+    searchDraft={name:"",unit:"ud",buy:0,home:0};
+    $("addPanel").classList.add("hidden");
+    $("search").blur();
+    showProduct(exact.id);
+    return;
+  }
+  const unit=$("addUnit").value||"ud";
+  const d=ensureSearchDraft(name,unit);
+  let buy=d.buy,home=d.home;
+  if(buy<=0&&home<=0)buy=stepFor(unit);
   const r=readPrice("add");
   if(r.priceValue!=null&&r.price==null){toast("Pon el nº de bolsas para calcular el total");return}
-  const body={name,icon:iconFor(name),unit:$("addUnit").value,category:$("addCat").value,
+  const price=priceTotal(r.priceValue,r.priceMode,home||buy||1,unit,r.priceBags);
+  const body={name,icon:iconFor(name),unit,category:$("addCat").value,
     minStock:Math.max(0,numOr($("addMin").value,1)),purchasePlace:$("addStore").value.trim(),
-    lastPrice:r.price,priceMode:r.priceMode,priceValue:r.priceValue,priceBags:r.priceBags,
-    stock:destUse==="home"?qty:0,toBuyQty:destUse==="buy"?qty:0};
-  try{await api("/api/products",{method:"POST",body});
-    if(!destArg)$("search").value="";
+    lastPrice:price,priceMode:r.priceMode,priceValue:r.priceValue,priceBags:r.priceBags,
+    stock:home,toBuyQty:buy};
+  try{
+    const res=await api("/api/products",{method:"POST",body});
+    $("search").value="";$("searchAction").innerHTML="";
+    searchDraft={name:"",unit:"ud",buy:0,home:0};
     $("addPanel").classList.add("hidden");
-    toast(name+(destUse==="home"?" añadido en casa":" añadido para comprar"));
-    await refresh();if(destArg)onSearch()}catch(e){toast(e.message)}
+    $("search").blur();
+    toast(name+(home>0&&buy>0?" añadido":home>0?" añadido en casa":" añadido para comprar"));
+    await refresh();
+    showProduct(res.product.id);
+  }catch(e){toast(e.message)}
 }
 // ---------- Ticket ----------
 let ticketLines=[];
