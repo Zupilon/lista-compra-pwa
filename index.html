@@ -489,8 +489,8 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["caja","caja"],["docena","docena"],["bolsa","bolsa"]];
-const ICONS=[["huevo","🥚"],["leche","🥛"],["queso","🧀"],["yogur","🍦"],["mantequilla","🧈"],["pan","🍞"],["pasta","🍝"],["arroz","🍚"],["patata","🥔"],["tomate","🍅"],["pimiento","🫑"],["puerro","🥬"],["cebolla","🧅"],["ajo","🧄"],["manzana","🍎"],["plátano","🍌"],["platano","🍌"],["naranja","🍊"],["limón","🍋"],["limon","🍋"],["fresa","🍓"],["uva","🍇"],["pollo","🍗"],["carne","🥩"],["pescado","🐟"],["atún","🐟"],["atun","🐟"],["jamón","🍖"],["jamon","🍖"],["café","☕"],["cafe","☕"],["té","🍵"],["vino","🍷"],["cerveza","🍺"],["agua","💧"],["zumo","🧃"],["aceite","🫒"],["sal","🧂"],["azúcar","🍬"],["azucar","🍬"],["harina","🌾"],["chocolate","🍫"],["galleta","🍪"],["papel","🧻"],["detergente","🧴"],["jabón","🧼"],["jabon","🧼"],["champú","🧴"],["champu","🧴"],["limpieza","🧽"],["fruta","🍎"],["verdura","🥦"]];
+const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"]];
+const ICONS=[["huevo","🥚"],["leche","🥛"],["queso","🧀"],["yogur","🍦"],["mantequilla","🧈"],["pan","🍞"],["pasta","🍝"],["arroz","🍚"],["patata","🥔"],["tomate","🍅"],["pimiento","🫑"],["puerro","🥬"],["cebolla","🧅"],["ajo","🧄"],["manzana","🍎"],["plátano","🍌"],["platano","🍌"],["naranja","🍊"],["limón","🍋"],["limon","🍋"],["fresa","🍓"],["uva","🍇"],["pollo","🍗"],["carne","🥩"],["pescado","🐟"],["atún","🐟"],["atun","🐟"],["jamón","🍖"],["jamon","🍖"],["café","☕"],["cafe","☕"],["té","🍵"],["vino","🍷"],["cerveza","🍺"],["agua","💧"],["zumo","🧃"],["aceite","🫒"],["sal","🧂"],["azúcar","🍬"],["azucar","🍬"],["harina","🌾"],["chocolate","🍫"],["galleta","🍪"],["papel","🧻"],["detergente","🧴"],["jabón","🧼"],["jabon","🧼"],["champú","🧴"],["champu","🧴"],["limpieza","🧽"],["bote","🫙"],["fruta","🍎"],["verdura","🥦"]];
 let token="", me=null;
 let products=[], frequent=[], expandedId=null, filter="all", tab="products", dest="buy";
 let currentId=null, priceCache={}, knownStores=[];
@@ -552,7 +552,7 @@ function updatePriceHint(prefix){
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function fmt(n){return Number(n||0).toLocaleString("es-ES",{maximumFractionDigits:2})}
 function eur(n){return n==null?"":Number(n).toLocaleString("es-ES",{style:"currency",currency:"EUR"})}
-const COUNTABLE=new Set(["ud","paquete","botella","lata","caja","bolsa","docena"]);
+const COUNTABLE=new Set(["ud","paquete","botella","lata","bote","caja","bolsa","docena"]);
 function isCountable(unit){return COUNTABLE.has(unit)}
 function stepFor(unit){return unit==="g"?50:unit==="ml"?100:unit==="kg"?0.1:unit==="L"?0.5:1}
 function hasStepPicker(unit){return isCountable(unit)||unit==="kg"}
@@ -620,7 +620,7 @@ function matchRecipe(db,name){
   return db.products.find(p=>normName(p.name).split(" ").map(sing).join(" ")===ts)||null;
 }
 function parseRecipeText(text){
-  const unitWords={kg:"kg",kilo:"kg",kilos:"kg",g:"g",gramo:"g",gramos:"g",l:"L",litro:"L",litros:"L",ml:"ml",ud:"ud",unidad:"ud",unidades:"ud",paquete:"paquete",paquetes:"paquete",botella:"botella",botellas:"botella",lata:"lata",latas:"lata",caja:"caja",cajas:"caja",docena:"docena",docenas:"docena",bolsa:"bolsa",bolsas:"bolsa",cucharada:"cucharada",cucharadas:"cucharada",cucharadita:"cucharadita",cucharaditas:"cucharadita",pizca:"pizca"};
+  const unitWords={kg:"kg",kilo:"kg",kilos:"kg",g:"g",gramo:"g",gramos:"g",l:"L",litro:"L",litros:"L",ml:"ml",ud:"ud",unidad:"ud",unidades:"ud",paquete:"paquete",paquetes:"paquete",botella:"botella",botellas:"botella",lata:"lata",latas:"lata",bote:"bote",botes:"bote",caja:"caja",cajas:"caja",docena:"docena",docenas:"docena",bolsa:"bolsa",bolsas:"bolsa",cucharada:"cucharada",cucharadas:"cucharada",cucharadita:"cucharadita",cucharaditas:"cucharadita",pizca:"pizca"};
   const fractions={"½":0.5,"¼":0.25,"¾":0.75};const out=[];
   for(const raw of String(text||"").split(/\r?\n/)){
     let line=raw.replace(/^\s*[-•*·]\s*/,"").trim();
