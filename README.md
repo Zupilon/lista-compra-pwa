@@ -18,6 +18,10 @@ la primera carga.
 - Historial con descarga en Excel (.xlsx) y CSV, generados en el navegador.
 - Evolución del precio por artículo y tienda.
 - Frecuentes según tu historial.
+- Crear recetas con lo que tienes en casa (👨‍🍳): marca los ingredientes
+  «En casa», elige raciones y tiempo máximo y la app propone 3 recetas con
+  foto real de un plato parecido, creadas en el propio iPhone sin enviar
+  nada a internet; lo que falta se puede apuntar a la compra.
 - Subir receta pegando el texto: lee los ingredientes en el propio iPhone,
   desmarca lo que ya hay en casa, básicos de despensa y opcional, y apunta
   solo lo que falta tras tu revisión.
