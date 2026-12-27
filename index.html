@@ -55,6 +55,11 @@ h1{font-size:28px;font-weight:700;letter-spacing:-.02em;margin:0;flex:1;min-widt
   display:inline-flex;align-items:center;justify-content:center;font-size:15px;flex:none;
   border:none;cursor:pointer;box-shadow:var(--shadow)}
 .summary{color:var(--muted);font-size:13px;margin:4px 2px 10px}
+.summaryrow{display:flex;align-items:center;gap:8px}
+.summaryrow .summary{flex:1;min-width:0}
+.updatebtn{flex:none;border:none;background:var(--fill);color:var(--blue);border-radius:999px;
+  padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:6px}
+.updatebtn:disabled{opacity:.55}
 .tabs{display:flex;background:var(--fill);border-radius:10px;padding:2px;gap:2px}
 .tabs button{flex:1;border:none;background:transparent;border-radius:8px;padding:7px 12px;
   font-size:14px;font-weight:500;cursor:pointer;color:var(--ink)}
@@ -269,7 +274,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   .stepper .unitlab{font-size:12px}
 }
 @media (min-width:700px){
-  main,header .hrow,header .summary,header .tabs,header .filters{max-width:720px;margin-left:auto;margin-right:auto}
+  main,header .hrow,header .summaryrow,header .tabs,header .filters{max-width:720px;margin-left:auto;margin-right:auto}
   .bottombar{padding-left:max(16px,calc(50vw - 360px));padding-right:max(16px,calc(50vw - 360px))}
 }
 </style>
@@ -285,7 +290,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
     <button class="iconbtn" title="Crear recetas con lo que tengo en casa" aria-label="Crear recetas con lo que tengo en casa" onclick="openCook()">👨‍🍳</button>
     <button class="iconbtn" title="Información" onclick="openModal('infoModal')">ⓘ</button>
   </div>
-  <div class="summary" id="summary"></div>
+  <div class="summaryrow"><div class="summary" id="summary"></div><button class="updatebtn" id="manualUpdateBtn" title="Buscar y aplicar la última versión sin cerrar la app" onclick="checkForUpdate()">↻ Actualizar</button></div>
   <div class="tabs">
     <button id="tabProducts" class="on" onclick="setTab('products')">Productos</button>
     <button id="tabHistory" onclick="setTab('history')">Historial</button>
@@ -332,7 +337,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
     <div id="addBagsBox" class="hidden"><label>Nº de bolsas</label>
       <input id="addPriceBags" type="number" step="0.5" min="0" placeholder="Ej.: 2" oninput="updatePriceHint('add')"></div>
     <p class="pricehint" id="addPriceHint"></p>
-    <p class="muted">Con + y − sumas de 1 en 1; deja pulsado para elegir 0,5, 1, 2 o 5. También puedes escribir mitades: 0,5 · 1,5 · 2,5…</p>
+    <p class="muted">Con + y − sumas de 1 en 1 (en kilos, de 100 en 100 g); deja pulsado para elegir otra cantidad. También puedes escribir la cantidad exacta tocando el número.</p>
   </div>
   <div class="freqwrap"><div class="freq" id="freqRow"></div></div>
   <div class="searchrow">
@@ -469,6 +474,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   • Con <b>+</b> y <b>−</b> sumas de <b>1 en 1</b>; <b>deja pulsado</b> el botón para elegir <b>0,5, 1, 2 o 5</b>. Tocando el número puedes escribir la cantidad que quieras.<br>
   • Con 📷 añades las líneas de un ticket a mano; la foto no se analiza ni sale del iPhone.<br>
   • Añade esta página a la <b>pantalla de inicio</b> desde Safari (Compartir → Añadir a pantalla de inicio) y se abrirá como una app.<br>
+  • Con <b>↻ Actualizar</b>, junto al resumen, buscas y aplicas la última versión sin cerrar la app.<br>
   • Tus datos se guardan <b>solo en este iPhone</b> y la app funciona sin conexión tras la primera carga. En Historial puedes descargar una <b>copia de datos</b> por si cambias de móvil.</p>
   <div class="rowbtns"><button class="btn primary" onclick="closeModal('infoModal')">Entendido</button></div>
 </div></div>
@@ -548,7 +554,8 @@ function fmt(n){return Number(n||0).toLocaleString("es-ES",{maximumFractionDigit
 function eur(n){return n==null?"":Number(n).toLocaleString("es-ES",{style:"currency",currency:"EUR"})}
 const COUNTABLE=new Set(["ud","paquete","botella","lata","caja","bolsa","docena"]);
 function isCountable(unit){return COUNTABLE.has(unit)}
-function stepFor(unit){return unit==="g"?50:unit==="ml"?100:(unit==="kg"||unit==="L")?0.5:1}
+function stepFor(unit){return unit==="g"?50:unit==="ml"?100:unit==="kg"?0.1:unit==="L"?0.5:1}
+function hasStepPicker(unit){return isCountable(unit)||unit==="kg"}
 function iconFor(name,fallback){const n=(name||"").toLowerCase();for(const[k,v]of ICONS)if(n.includes(k))return v;return fallback||"🧺"}
 function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",3200)}
 // ---------- Datos locales (solo en este iPhone) ----------
@@ -795,7 +802,7 @@ function tileHtml(p){
 }
 function stepperHtml(p,field,label){
   const val=field==="stock"?p.stock:p.toBuyQty;
-  const lp=isCountable(p.unit)?` data-lp="1" data-id="${p.id}" data-field="${field}" data-label="${label}" data-name="${esc(p.name)}"`:"";
+  const lp=hasStepPicker(p.unit)?` data-lp="1" data-id="${p.id}" data-field="${field}" data-label="${label}" data-name="${esc(p.name)}" data-unit="${esc(p.unit)}"`:"";
   return `<div class="counter"><div class="lab">${label}</div><div class="stepper">
     <button class="stepbtn" data-dir="-1"${lp} onclick="adjust(${p.id},'${field}',-1,event)">−</button>
     <span class="qtybox"><input class="valinput" type="number" step="${stepFor(p.unit)}" min="0" value="${val}"
@@ -856,7 +863,7 @@ async function adjust(id,field,dir,ev,amount){
   try{await api(`/api/products/${id}/adjust`,{method:"POST",body:{field:field==="stock"?"stock":"toBuy",delta:step}});await refresh()}
   catch(e){toast(e.message)}
 }
-// Dejar pulsado +/− en artículos contables: elegir 0,5 · 1 · 2 · 5
+// Dejar pulsado +/−: contables elegir 0,5 · 1 · 2 · 5; kilos elegir 100 g · 250 g · 500 g · 1 kg
 let lpTimer=null,lpStart=null,lpFiredAt=0,pickerOpenedAt=0;
 function cancelLongPress(){if(lpTimer)clearTimeout(lpTimer);lpTimer=null;lpStart=null}
 document.addEventListener("pointerdown",e=>{
@@ -876,8 +883,9 @@ document.addEventListener("click",e=>{
 function openStepPicker(b){
   const dir=Number(b.dataset.dir),sign=dir<0?"−":"+";
   $("stepPickerTitle").textContent=`${dir<0?"Restar de":"Sumar a"} «${b.dataset.label}» · ${b.dataset.name}`;
-  $("stepPickerOpts").innerHTML=[0.5,1,2,5].map(n=>
-    `<button onclick="pickStep(${b.dataset.id},'${b.dataset.field}',${dir},${n},event)">${sign}${String(n).replace(".",",")}</button>`).join("");
+  const opts=b.dataset.unit==="kg"?[[0.1,"100 g"],[0.25,"250 g"],[0.5,"500 g"],[1,"1 kg"]]:[0.5,1,2,5].map(n=>[n,String(n).replace(".",",")]);
+  $("stepPickerOpts").innerHTML=opts.map(([n,lab])=>
+    `<button onclick="pickStep(${b.dataset.id},'${b.dataset.field}',${dir},${n},event)">${sign}${lab}</button>`).join("");
   pickerOpenedAt=Date.now();$("stepPicker").classList.add("open");
 }
 function closeStepPicker(){$("stepPicker").classList.remove("open")}
@@ -1118,7 +1126,7 @@ function onSearch(){
   if(!q){box.innerHTML="";return}
   const exact=products.find(p=>p.name.toLowerCase()===q.toLowerCase());
   if(!exact){box.innerHTML=`<button class="btn primary" onclick="addFromBar()">＋ Añadir</button>`;return}
-  const lp=isCountable(exact.unit)?` data-lp="1" data-id="${exact.id}" data-name="${esc(exact.name)}"`:"";
+  const lp=hasStepPicker(exact.unit)?` data-lp="1" data-id="${exact.id}" data-name="${esc(exact.name)}" data-unit="${esc(exact.unit)}"`:"";
   const mini=(label,field,val)=>`<span class="ministep">${label}
     <button class="stepbtn" data-dir="-1" data-field="${field}" data-label="${label}"${lp} onclick="adjust(${exact.id},'${field}',-1,event)">−</button>${fmt(val)} ${esc(exact.unit)}
     <button class="stepbtn" data-dir="1" data-field="${field}" data-label="${label}"${lp} onclick="adjust(${exact.id},'${field}',1,event)">+</button></span>`;
@@ -1796,10 +1804,27 @@ for(const prefix of["add","buy","edit"])fillPriceModes($(prefix+"PriceMode"),"to
 $("addQty").addEventListener("input",()=>updatePriceHint("add"));
 $("addUnit").addEventListener("change",()=>updatePriceHint("add"));
 $("editUnit").addEventListener("change",()=>updatePriceHint("edit"));
-let waitingWorker=null;
+let waitingWorker=null,swReg=null;
 function applyUpdate(){if(waitingWorker)waitingWorker.postMessage({type:"SKIP_WAITING"})}
+async function checkForUpdate(){
+  const btn=$("manualUpdateBtn");
+  if(waitingWorker){applyUpdate();return}
+  if(!swReg){location.reload();return}
+  btn.disabled=true;btn.textContent="Buscando…";
+  try{
+    await swReg.update();
+    for(let i=0;i<30&&!waitingWorker;i++){
+      if(swReg.waiting){waitingWorker=swReg.waiting;break}
+      if(!swReg.installing)break;
+      await new Promise(r=>setTimeout(r,200));
+    }
+    if(waitingWorker){btn.textContent="Actualizando…";applyUpdate();return}
+    toast("Ya tienes la última versión ✓");
+  }catch(e){toast("No se pudo buscar la actualización. ¿Hay conexión?")}
+  btn.disabled=false;btn.textContent="↻ Actualizar";
+}
 if("serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js").then(reg=>{
+  navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(reg=>{swReg=reg;
     if(reg.waiting&&navigator.serviceWorker.controller){waitingWorker=reg.waiting;$("updateBar").classList.add("open")}
     reg.addEventListener("updatefound",()=>{
       const w=reg.installing;if(!w)return;
