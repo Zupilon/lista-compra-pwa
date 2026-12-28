@@ -648,7 +648,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v33";
+const APP_VERSION="v34";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"]];
@@ -2070,8 +2070,8 @@ async function confirmSearch(){
 // ni clave propia, ninguna foto sale del iPhone. Si la IA central falla,
 // se avisa y la persona elige seguir a mano o con su clave propia:
 // nunca se cambia de vía en silencio.
-const GEMINI_MODEL="gemini-helium";
-const GEMINI_FALLBACK_MODEL="gemini-2.5-flash";
+const GEMINI_MODEL="gemini-3.8-flash";
+const GEMINI_FALLBACK_MODEL="gemini-3.5-flash-lite";
 const GEMINI_KEY_STORAGE="listaCompraGeminiKeyV1";
 const GEMINI_CONSENT_STORAGE="listaCompraGeminiConsentV1";
 const CENTRAL_CONSENT_STORAGE="listaCompraIaCentralConsentV1";
