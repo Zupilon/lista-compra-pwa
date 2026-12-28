@@ -30,7 +30,9 @@ Sin sesión no se intenta conectar a ningún sitio.
 - Historial de la lista activa desde su menú (tocar el nombre de la lista
   → 🕘 Historial) o desde ⓘ Información, con descarga en Excel (.xlsx) y
   CSV generados en el navegador.
-- Evolución del precio por artículo y tienda.
+- Evolución del precio por artículo y tienda, con histórico de precios
+  (fecha, tienda y dirección) alimentado por las compras confirmadas y por
+  los tickets escaneados, también desde la nube si hay sesión.
 - Frecuentes según tu historial.
 - Crear recetas con lo que tienes en casa (👨‍🍳): marca los ingredientes
   «En casa», elige raciones y tiempo máximo y la app propone 3 recetas con
@@ -39,7 +41,29 @@ Sin sesión no se intenta conectar a ningún sitio.
 - Subir receta pegando el texto: lee los ingredientes en el propio iPhone,
   desmarca lo que ya hay en casa, básicos de despensa y opcional, y apunta
   solo lo que falta tras tu revisión.
-- Ticket y foto de receta: líneas a mano con revisión, o lectura con IA.
+- Escanear ticket (📷): revisión editable de tienda, dirección, fecha,
+  total, líneas, cantidades, precios y emparejado de cada línea con un
+  producto de la lista (automático por nombre normalizado, elegido a mano
+  o solo histórico), a mano o con lectura con IA (que también extrae la
+  dirección de la tienda). El botón final es «Guardar compra y precios»:
+  **no añade productos a la lista ni cambia «En casa» o «Comprar»** ni
+  genera movimientos de inventario; deja el ticket consultable en el
+  historial de la lista (tienda, dirección si la hay, fecha, total y
+  líneas) y cada línea alimenta el histórico de precios de su producto
+  (€/ud, €/kg o €/bolsa según la unidad). Un producto que aún no está en
+  la lista guarda su histórico y se encuentra al buscarlo («🕘 Precios») o
+  al crearlo después, sin sumar en «En casa» hasta que se añada. Si se
+  reescanea el mismo ticket (misma tienda, fecha y total) la app avisa y
+  deja guardar igualmente o cancelar. Con sesión, los tickets se guardan
+  en la **nube** (Supabase, tablas `tickets` y `ticket_lines` del archivo
+  aparte `supabase-tickets.sql`, con RLS: cada usuario ve los suyos y los
+  de las listas compartidas de las que es miembro) para crear la base de
+  datos de precios, y el histórico por producto se consulta también desde
+  la nube; sin sesión o con fallo de red, el ticket queda en una cola
+  persistente en el teléfono, con aviso visible y reintento, y se sube al
+  iniciar sesión sin perderse. En una lista compartida, sus tickets se
+  sincronizan entre los miembros.
+- Foto de receta: líneas a mano con revisión, o lectura con IA.
   Con sesión iniciada se usa la **IA central gratuita**: la foto pasa por
   el servidor de la app (Supabase, Edge Function `analizar-foto`, con la
   clave de Gemini como secreto del servidor) camino de Google Gemini, con
@@ -52,7 +76,9 @@ Sin sesión no se intenta conectar a ningún sitio.
   o con la clave propia (nunca cambia de vía en silencio). Sin sesión ni
   clave, ninguna foto sale del iPhone.
 - Copia de seguridad (descargar/restaurar JSON) desde Historial con todas
-  las listas locales; también importa copias antiguas de una sola lista.
+  las listas locales, incluidos tickets, histórico de precios y la cola de
+  tickets por subir; también importa copias antiguas de una sola lista
+  (sin tickets).
 - Círculo de cuenta arriba a la derecha: sin sesión muestra una persona y
   abre iniciar sesión/registrarse; con sesión muestra las iniciales del
   usuario y abre su cuenta (nombre de usuario único, invitaciones,
@@ -86,9 +112,11 @@ Sin sesión no se intenta conectar a ningún sitio.
   su clave pública; solo ese cambio deliberado manda sobre el servidor por
   defecto (una configuración pegada antes de esta versión se ignora) y se
   puede volver al de por defecto desde ahí. El esquema y la guía de puesta en
-  marcha van aparte (`supabase-lista-compartida.sql` y
-  `guia-lista-compartida-nube.md`); el mismo esquema sirve para la PWA, iOS y
-  Android.
+  marcha van aparte (`supabase-lista-compartida.sql`,
+  `guia-lista-compartida-nube.md` y, para los tickets en la nube,
+  `supabase-tickets.sql`, que hay que ejecutar una vez en el SQL Editor de
+  Supabase tras el de la lista compartida); el mismo esquema sirve para la
+  PWA, iOS y Android.
 - Sin zoom; modo oscuro automático; aviso cuando hay una versión nueva.
 
 ## Publicar gratis en GitHub Pages

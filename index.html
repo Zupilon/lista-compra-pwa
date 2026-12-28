@@ -255,6 +255,11 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 .recipe-line input,.recipe-line select{padding:10px;background:var(--card);min-width:0}
 .reason{color:var(--muted);font-size:13px;margin:0 0 8px 30px}
 .hist .sub{color:var(--muted);font-size:13px}
+.queuebar{color:var(--orange,#ff9500);font-size:13px;font-weight:600;margin:-4px 2px 10px;cursor:pointer}
+.hist details{margin-top:6px}.hist summary{cursor:pointer;color:var(--blue);font-size:14px}
+.hist .ticketlines{margin:8px 0 2px;padding-left:18px}.hist .ticketlines li{background:none;border-radius:0;padding:2px 0;margin:0;box-shadow:none;font-size:14px}
+.ticketmatch{margin:0 0 12px 30px}.ticketmatch select{padding:9px;background:var(--card);width:100%;min-width:0}
+.pendingbadge{color:var(--orange,#ff9500);font-weight:600}
 .muted{color:var(--muted);font-size:13px;line-height:1.45}
 .hidden{display:none!important}
 .updatebar{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 10px);z-index:90;background:var(--toast-bg);color:var(--toast-ink);border-radius:16px;padding:12px 14px;display:none;align-items:center;gap:10px;box-shadow:0 8px 30px rgba(0,0,0,.28);font-size:15px}
@@ -347,7 +352,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 <header>
   <div class="hrow">
     <h1>🧺 Lista de la compra</h1>
-    <button class="iconbtn" title="Añadir ticket" onclick="openScan()">📷</button>
+    <button class="iconbtn" title="Escanear ticket (solo guarda compra y precios)" onclick="openScan()">📷</button>
     <button class="iconbtn" title="Subir receta" onclick="openRecipe()">🍳</button>
     <button class="iconbtn" title="Crear recetas con lo que tengo en casa" aria-label="Crear recetas con lo que tengo en casa" onclick="openCook()">👨‍🍳</button>
     <button class="iconbtn" title="Información" onclick="openInfo()">ⓘ</button>
@@ -355,6 +360,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   </div>
   <div class="summaryrow"><div class="summary" id="summary"></div><button class="updatebtn" id="manualUpdateBtn" title="Buscar y aplicar la última versión sin cerrar la app" onclick="checkForUpdate()">↻ Actualizar</button></div>
   <div class="syncbar hidden" id="syncBar" title="Lista compartida" onclick="onSyncBar()"></div>
+  <div class="queuebar hidden" id="ticketQueueBar" title="Tickets pendientes de subir a la nube" onclick="retryTicketQueue()"></div>
   <div class="listrow">
     <div class="listtabs" id="listTabs"></div>
   </div>
@@ -423,12 +429,12 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 <input id="recipeGallery" type="file" accept="image/*" class="hidden" onchange="onRecipePhoto(this)">
 
 <div class="modal" id="scanModal"><div class="sheet">
-  <h2>Añadir ticket</h2>
+  <h2>Escanear ticket</h2>
   <p class="muted" id="scanNote"></p>
   <div class="rowbtns">
     <button class="btn primary" onclick="closeModal('scanModal');document.getElementById('ticketFile').click()">📷 Foto del ticket</button>
     <button class="btn" onclick="closeModal('scanModal');document.getElementById('ticketGallery').click()">🖼 Elegir foto</button>
-    <button class="btn" onclick="manualTicket()">✍️ Añadir líneas a mano</button>
+    <button class="btn" onclick="manualTicket()">✍️ Escribir ticket a mano</button>
     <button class="btn" onclick="closeModal('scanModal')">Cancelar</button>
   </div>
   <p class="muted">¿Es una receta y no un ticket?</p>
@@ -523,14 +529,24 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   <h2>Revisar ticket</h2>
   <p class="muted" id="ticketNote"></p>
   <div id="ticketAiRow"></div>
+  <p class="muted">Al guardar <b>no se añade nada a la lista</b> ni cambian «En casa» o «Comprar»: solo se guarda la compra en el historial y el precio de cada línea en el histórico de su producto. Con sesión, el ticket se sube a la nube; sin sesión o sin conexión queda en cola en el teléfono y se subirá al iniciar sesión.</p>
   <div class="panel" style="border:none;padding:0"><div class="cols">
     <div><label>Tienda</label><input id="ticketStore" class="store-input" type="text" autocomplete="off"></div>
     <div><label>Fecha</label><input id="ticketDate" type="date"></div>
+    <div><label>Dirección de la tienda</label><input id="ticketAddress" type="text" autocomplete="off" placeholder="Si viene en el ticket"></div>
+    <div><label>Total del ticket (€)</label><input id="ticketTotal" type="number" step="0.01" min="0" placeholder="Si lo dejas vacío, suma de líneas"></div>
   </div></div>
+  <p class="pricehint" id="ticketSum"></p>
   <div id="ticketLines"></div>
   <button class="btn" onclick="addTicketLine()">＋ Añadir línea</button>
-  <div class="rowbtns"><button class="btn primary" onclick="confirmTicket()">Guardar compra</button>
+  <div class="rowbtns"><button class="btn primary" onclick="confirmTicket()">Guardar compra y precios</button>
   <button class="btn" onclick="closeModal('ticketModal')">Cancelar</button></div>
+</div></div>
+
+<div class="modal" id="priceHistoryModal"><div class="sheet">
+  <h2 id="priceHistoryTitle">🕘 Histórico de precios</h2>
+  <div id="priceHistoryBody"><p class="muted">Cargando…</p></div>
+  <div class="rowbtns"><button class="btn" onclick="closeModal('priceHistoryModal')">Cerrar</button></div>
 </div></div>
 
 <div class="modal" id="infoModal"><div class="sheet">
@@ -545,7 +561,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   • El precio puede darse como <b>total, €/ud, €/kg o €/bolsa</b>; la app calcula el total.<br>
   • «En casa» y «Comprar» pueden quedar a <b>0</b>: escribe 0 o baja con −.<br>
   • Con <b>+</b> y <b>−</b> sumas de <b>1 en 1</b>; <b>deja pulsado</b> el botón para elegir <b>0,5, 1, 2 o 5</b>. Tocando el número puedes escribir la cantidad que quieras.<br>
-  • Con 📷 añades un ticket a mano o la IA lee la foto del ticket o de la receta y tú revisas el resultado antes de guardar: con sesión iniciada se usa la <b>IA central gratuita</b> (sin clave tuya); sin sesión, puedes guardar aquí abajo tu propia clave gratuita de Gemini como alternativa.<br>
+  • Con 📷 escaneas un ticket (o lo escribes a mano) y revisas tienda, dirección, fecha, total y líneas antes de guardar. Guardar el ticket <b>no añade productos a la lista ni cambia «En casa» o «Comprar»</b>: deja la compra en el historial y alimenta el histórico de precios de cada producto (también de productos que aún no están en la lista: al buscarlos o crearlos después verás sus precios). Con sesión, los tickets se guardan en la <b>nube</b> para crear la base de datos de precios; sin sesión o sin conexión quedan en cola en el teléfono y se suben al iniciar sesión, con aviso visible. Para leer la foto con IA: con sesión se usa la <b>IA central gratuita</b> (sin clave tuya); sin sesión, puedes guardar aquí abajo tu propia clave gratuita de Gemini como alternativa.<br>
   • Añade esta página a la <b>pantalla de inicio</b> desde Safari (Compartir → Añadir a pantalla de inicio) y se abrirá como una app.<br>
   • Con <b>↻ Actualizar</b>, junto al resumen, buscas y aplicas la última versión sin cerrar la app.<br>
   • Arriba, donde antes ponía «Productos», están tus <b>listas</b> (Casa, Trabajo…): toca una para cambiar, el <b>+</b> crea otra. Junto al nombre ves los <b>círculos de quienes participan</b> y tocando la lista activa (o dejándola pulsada) se abre su menú: renombrar, <b>compartir</b>, <b>historial</b> o borrar. Cada lista tiene sus productos y su historial.<br>
@@ -683,12 +699,173 @@ function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block"
 // primera lista por si hubiera que volver atrás.
 const DB_KEY="listaCompraPwaV1";
 const LISTS_KEY="listaCompraListasV2";
-function emptyDb(){return{products:[],movements:[],nextProductId:1,nextMovementId:1}}
+// Tickets escaneados: registro de compra + histórico de precios. Guardar un
+// ticket NUNCA crea productos ni toca «En casa»/«Comprar» ni genera
+// movimientos de inventario: vive en db.tickets (por lista) y, con sesión,
+// se sube a la nube (tablas tickets/ticket_lines) como base de datos de
+// precios. Sin sesión o sin red queda en una cola persistente aparte.
+function ticketFingerprint(store,date,total){
+  const cents=total==null||isNaN(total)?"":String(Math.round(Number(total)*100));
+  return normName(store)+"|"+String(date||"").slice(0,10)+"|"+cents;
+}
+// Precio comparable de una línea según su unidad: €/kg (kg y g), €/bolsa
+// (bolsa) o €/<unidad> en el resto (ud, paquete, lata…).
+function unitPriceFor(total,quantity,unit){
+  const qty=Math.max(0,numOr(quantity,0));
+  if(total==null||isNaN(total)||qty<=0)return{value:null,unit:unit==="g"?"kg":(unit||"ud")};
+  if(unit==="kg")return{value:Math.round(total/qty*10000)/10000,unit:"kg"};
+  if(unit==="g")return{value:Math.round(total/(qty/1000)*10000)/10000,unit:"kg"};
+  if(unit==="bolsa")return{value:Math.round(total/qty*10000)/10000,unit:"bolsa"};
+  return{value:Math.round(total/qty*10000)/10000,unit:unit||"ud"};
+}
+function sanitizeTicketLine(l){
+  if(!l||typeof l!=="object")return null;
+  const name=String(l.productName||l.name||"").trim();
+  if(!name)return null;
+  const unit=String(l.unit||"ud");
+  const quantity=Math.max(0,numOr(l.quantity,0));
+  const priceTotalValue=(l.priceTotal??l.price)==null||(l.priceTotal??l.price)===""
+    ?null:Math.max(0,numOr(l.priceTotal??l.price,null));
+  const derived=unitPriceFor(priceTotalValue,quantity,unit);
+  return{
+    id:String(l.id||l.remoteId||("tl"+Math.random().toString(36).slice(2,10))),
+    productId:l.productId!=null?l.productId:null,
+    remoteProductId:l.remoteProductId||null,
+    productName:name,
+    originalName:String(l.originalName||name),
+    normalizedName:String(l.normalizedName||normName(name)),
+    quantity,unit,
+    category:String(l.category||"Despensa"),
+    priceTotal:priceTotalValue,
+    priceMode:["total","per_unit","per_kg","per_bag"].includes(l.priceMode)?l.priceMode:"total",
+    priceValue:l.priceValue==null||l.priceValue===""?null:numOr(l.priceValue,null),
+    priceBags:l.priceBags==null||l.priceBags===""?null:numOr(l.priceBags,null),
+    unitPrice:l.unitPrice==null||l.unitPrice===""?derived.value:numOr(l.unitPrice,null),
+    unitPriceUnit:String(l.unitPriceUnit||derived.unit)};
+}
+function sanitizeTicket(tk){
+  if(!tk||typeof tk!=="object")return null;
+  const lines=(Array.isArray(tk.lines)?tk.lines:[]).map(sanitizeTicketLine).filter(Boolean);
+  const date=/^\d{4}-\d{2}-\d{2}$/.test(String(tk.date||"").slice(0,10))
+    ?String(tk.date).slice(0,10):"";
+  const total=tk.total==null||tk.total===""?null:Math.max(0,numOr(tk.total,null));
+  const store=String(tk.store||"").trim();
+  const remoteId=String(tk.remoteId||tk.id||("t"+Math.random().toString(36).slice(2,12)));
+  return{id:remoteId,remoteId,store,
+    address:String(tk.address||"").trim(),date,total,
+    fingerprint:String(tk.fingerprint||ticketFingerprint(store,date,total)),
+    lines,source:String(tk.source||"scan"),
+    listId:tk.listId||null,ownerId:tk.ownerId||tk.createdBy||null,
+    createdBy:tk.createdBy||tk.ownerId||null,
+    createdAt:String(tk.createdAt||nowIso()),
+    updatedAt:String(tk.updatedAt||tk.createdAt||nowIso()),
+    synced:!!tk.synced};
+}
+function emptyDb(){return{products:[],movements:[],tickets:[],nextProductId:1,nextMovementId:1}}
 function normalizeDb(d){
   if(!d||!Array.isArray(d.products)||!Array.isArray(d.movements))return emptyDb();
   return{products:d.products,movements:d.movements,
+    tickets:(Array.isArray(d.tickets)?d.tickets:[]).map(sanitizeTicket).filter(Boolean),
     nextProductId:d.nextProductId||(Math.max(0,...d.products.map(p=>p.id||0))+1),
     nextMovementId:d.nextMovementId||(Math.max(0,...d.movements.map(m=>m.id||0))+1)};
+}
+// Construye el registro de ticket desde la revisión editable. No toca la
+// lista de productos: solo lee el emparejado (automático por nombre
+// normalizado, producto elegido a mano o solo histórico).
+function buildTicketRecord(input,db){
+  const store=String(input.store||"").trim();
+  const address=String(input.address||"").trim();
+  const date=/^\d{4}-\d{2}-\d{2}$/.test(String(input.date||""))
+    ?String(input.date):new Date().toISOString().slice(0,10);
+  const lines=[];
+  for(const l of input.lines||[]){
+    if(!l||l.checked===false||!String(l.name||"").trim())continue;
+    const name=String(l.name).trim();
+    const quantity=Math.max(0,numOr(l.quantity,0));
+    const unit=l.unit||"ud";
+    const total=priceTotal(l.priceValue,l.priceMode||"total",quantity,unit,l.priceBags);
+    let match=null;
+    if(l.matchMode==="product"&&l.productId!=null)
+      match=(db.products||[]).find(x=>x.id===Number(l.productId))||null;
+    else if(l.matchMode!=="none")
+      match=matchRecipe(db,name);
+    const productName=match?match.name:name;
+    const derived=unitPriceFor(total,quantity,unit);
+    lines.push(sanitizeTicketLine({
+      id:typeof sbUuid==="function"?sbUuid():undefined,
+      productId:match?match.id:null,
+      remoteProductId:match?(match.remoteId||null):null,
+      productName,originalName:String(l.originalName||name),
+      normalizedName:normName(productName),
+      quantity,unit,category:l.category||(match?match.category:"Despensa"),
+      priceTotal:total,priceMode:l.priceMode||"total",
+      priceValue:l.priceValue==null?null:numOr(l.priceValue,null),
+      priceBags:l.priceBags==null?null:numOr(l.priceBags,null),
+      unitPrice:derived.value,unitPriceUnit:derived.unit}));
+  }
+  const linesSum=Math.round(lines.reduce((a,l)=>a+(l.priceTotal||0),0)*100)/100;
+  const total=input.total==null||input.total===""
+    ?(lines.length&&linesSum>0?linesSum:null)
+    :Math.max(0,numOr(input.total,null));
+  const remoteId=typeof sbUuid==="function"?sbUuid()
+    :("t"+Date.now().toString(36)+Math.random().toString(36).slice(2,10));
+  return sanitizeTicket({id:remoteId,remoteId,store,address,date,total,
+    fingerprint:ticketFingerprint(store,date,total),lines,
+    source:input.source||"scan",listId:input.listId||null,
+    ownerId:input.ownerId||null,createdBy:input.ownerId||null,
+    createdAt:nowIso(),updatedAt:nowIso(),synced:false});
+}
+function findDuplicateTicket(tickets,fingerprint,excludeId){
+  if(!fingerprint||fingerprint.endsWith("||")||fingerprint.split("|")[2]==="")return null;
+  return (tickets||[]).find(tk=>tk&&tk.fingerprint===fingerprint
+    &&tk.remoteId!==excludeId&&tk.id!==excludeId)||null;
+}
+// Punto de histórico/evolución desde una línea de ticket. pricePerUnit va
+// en la unidad del producto (kg↔g, L↔ml o misma unidad); si la unidad no
+// es convertible queda null para el gráfico, pero la línea sigue en el
+// histórico con su €/ud, €/kg o €/bolsa.
+function ticketLinePoint(ticket,line,product){
+  let perUnit=null;
+  if(line.priceTotal!=null&&line.quantity>0){
+    if(!product)perUnit=line.unitPrice;
+    else{
+      const conv={"kg>g":1000,"g>kg":0.001,"L>ml":1000,"ml>L":0.001};
+      let qtyInProductUnit=null;
+      if(line.unit===product.unit)qtyInProductUnit=line.quantity;
+      else if(conv[line.unit+">"+product.unit])
+        qtyInProductUnit=line.quantity*conv[line.unit+">"+product.unit];
+      if(qtyInProductUnit)perUnit=line.priceTotal/qtyInProductUnit;
+    }
+  }
+  return{source:"ticket",ticketId:ticket.remoteId,lineId:line.id,
+    productId:line.productId,productName:line.productName,
+    normalizedName:line.normalizedName,
+    createdAt:(ticket.date||String(ticket.createdAt||"").slice(0,10))+"T12:00:00.000Z",
+    date:ticket.date,store:ticket.store||"",address:ticket.address||"",
+    quantity:line.quantity,unit:line.unit,price:line.priceTotal,
+    priceMode:line.priceMode,priceValue:line.priceValue,priceBags:line.priceBags,
+    priceLabel:priceLabel(line.priceMode,line.priceValue,line.priceBags),
+    unitPrice:line.unitPrice,unitPriceUnit:line.unitPriceUnit,
+    pricePerUnit:perUnit,synced:!!ticket.synced};
+}
+// Histórico local de un producto: compras confirmadas con la flecha
+// (movements) + líneas de tickets emparejadas por id o por nombre
+// normalizado (así un producto creado después hereda su histórico).
+function localPricePoints(db,product){
+  const points=[];
+  for(const m of db.movements||[]){
+    if(m.productId!==product.id||m.type!=="compra"||m.price==null)continue;
+    points.push({...movementOut(m),source:"movement",date:String(m.createdAt||"").slice(0,10),
+      address:m.address||"",unitPrice:unitPriceFor(m.price,m.quantity,m.unit).value,
+      unitPriceUnit:unitPriceFor(m.price,m.quantity,m.unit).unit,
+      pricePerUnit:m.quantity?m.price/m.quantity:null});
+  }
+  const target=normName(product.name);
+  for(const tk of db.tickets||[])
+    for(const line of tk.lines||[])
+      if(line.productId===product.id||line.normalizedName===target)
+        points.push(ticketLinePoint(tk,line,product));
+  return points.sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt)));
 }
 function newListId(){return "l"+Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
 function loadListsStore(){
@@ -768,7 +945,7 @@ function createProductLocal(db,data){
 }
 const PANTRY=new Set(["sal","pimienta","especias","pimenton","comino","oregano","canela","laurel","azucar","vinagre","bicarbonato","levadura"]);
 const SPOON=new Set(["cucharada","cucharadas","cucharadita","cucharaditas","pizca","pizcas","chorro","diente","dientes"]);
-function normName(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g,"").trim()}
+function normName(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim()}
 function matchRecipe(db,name){
   const t=normName(name);if(!t)return null;
   let m=db.products.find(p=>normName(p.name)===t);if(m)return m;
@@ -870,13 +1047,11 @@ async function api(path,opts={}){
       addMovement(db,p,"gasto",spent,p.purchasePlace,null,null);
       touchProduct(p);saveActiveDb(db);result={product:productOut(p)};
     }else if(action==="price-history"&&method==="GET"){
-      result={points:db.movements.filter(m=>m.productId===p.id&&m.type==="compra"&&m.price!=null)
-        .sort((a,b)=>a.createdAt.localeCompare(b.createdAt))
-        .map(m=>({...movementOut(m),pricePerUnit:m.quantity?m.price/m.quantity:null}))};
+      result={points:localPricePoints(db,p)};
     }else throw new Error("Ruta no encontrada");
   }else if(path==="/api/stores"&&method==="GET"){
     const counts={};
-    for(const s of[...db.products.map(p=>p.purchasePlace),...db.movements.map(m=>m.store)]){
+    for(const s of[...db.products.map(p=>p.purchasePlace),...db.movements.map(m=>m.store),...(db.tickets||[]).map(tk=>tk.store)]){
       const n=String(s||"").trim();if(n)counts[n]=(counts[n]||0)+1;
     }
     result={stores:Object.keys(counts).sort((a,b)=>counts[b]-counts[a]||a.localeCompare(b,"es"))};
@@ -1292,17 +1467,41 @@ async function deleteProduct(){
 <script>
 "use strict";
 const STORE_COLORS=["#34c759","#ff9500","#007aff","#af52de","#ff2d55","#5ac8fa","#ffcc00","#8e8e93"];
+function pricePointLine(x,productUnit){
+  const when=x.date?new Date(x.date+"T12:00:00").toLocaleDateString("es-ES")
+    :new Date(x.createdAt).toLocaleDateString("es-ES");
+  const where=[x.store||"Sin tienda",x.address||""].filter(Boolean).join(" · ");
+  const unitPrice=x.unitPrice!=null
+    ?eur(x.unitPrice)+"/"+esc(x.unitPriceUnit||x.unit)
+    :(x.pricePerUnit!=null?eur(x.pricePerUnit)+"/"+esc(productUnit||x.unit):"");
+  return `<li>${when} · ${esc(where)} · ${fmt(x.quantity)} ${esc(x.unit)}`
+    +(x.price!=null?" · "+eur(x.price):"")
+    +(unitPrice?" · <b>"+unitPrice+"</b>":"")
+    +(x.priceLabel?`<br><span class="muted">Precio dado como ${esc(x.priceLabel)}</span>`:"")
+    +(x.source==="ticket"?` <span class="muted">(ticket${x.synced===false?", por subir a la nube":""})</span>`:"")
+    +"</li>";
+}
 async function loadEvolution(id){
   const box=document.getElementById("evo-"+id);if(!box)return;
   try{
-    if(!priceCache[id])priceCache[id]=(await api(`/api/products/${id}/price-history`)).points;
-    const pts=priceCache[id].filter(p=>p.pricePerUnit!=null);
     const p=byId(id);
+    if(!priceCache[id]){
+      const local=(await api(`/api/products/${id}/price-history`)).points;
+      let cloud=[];
+      try{cloud=await fetchCloudPriceHistory(normName(p.name),p)}catch(e){cloud=[]}
+      priceCache[id]=mergePricePoints(local,cloud);
+    }
+    const all=priceCache[id];
+    const pts=all.filter(x=>x.pricePerUnit!=null);
+    if(!all.length){
+      box.innerHTML=`<h3>Evolución e histórico de precios</h3><p class="muted">Aún no hay precios registrados para este artículo. Al escanear un ticket con este producto, su precio aparecerá aquí sin tocar «En casa» ni «Comprar».</p>`;
+      centerAfterEvolution(id);return;
+    }
+    const historyHtml=`<h3 style="margin-top:12px">Histórico de precios</h3><ul>${all.slice(-20).reverse().map(x=>pricePointLine(x,p.unit)).join("")}</ul>`;
     if(pts.length<2){
-      const one=pts.length===1?pts[0]:null;
-      box.innerHTML=`<h3>Evolución del precio</h3><p class="muted">${one
-        ?`Un precio registrado: ${eur(one.price)}${one.priceLabel?` (${esc(one.priceLabel)})`:""} · ${eur(one.pricePerUnit)}/${esc(one.unit)}. Con la próxima compra verás la evolución.`
-        :"Aún no hay precios registrados para este artículo."}</p>`;
+      box.innerHTML=`<h3>Evolución del precio</h3><p class="muted">${pts.length===1
+        ?"Un precio comparable registrado; con la próxima compra o ticket verás la evolución por tienda."
+        :"Hay precios en el histórico, pero aún no dos comparables en la misma unidad para dibujar la evolución."}</p>`+historyHtml;
       centerAfterEvolution(id);return;
     }
     const stores=[...new Set(pts.map(x=>x.store||"Sin tienda"))];
@@ -1316,11 +1515,11 @@ async function loadEvolution(id){
     box.innerHTML=`<h3>Evolución del precio (€/${esc(p.unit)})</h3>
       <canvas id="chart-${id}" width="640" height="280"></canvas>
       <p>${stores.map(s=>`<span style="color:${colorOf(s)}">●</span> ${esc(s)}`).join(" &nbsp; ")}</p>
-      <p>Más barato en <b>${esc(cheapest.store||"sin tienda")}</b>: ${eur(cheapest.pricePerUnit)}/${esc(p.unit)}<br>${trend} respecto a la compra anterior.</p>
-      <ul>${pts.slice(-6).reverse().map(x=>`<li>${new Date(x.createdAt).toLocaleDateString("es-ES")} · ${esc(x.store||"—")} · ${fmt(x.quantity)} ${esc(x.unit)} · ${eur(x.price)}${x.priceLabel?`<br><span class="muted">${esc(x.priceLabel)} · </span>`:" ("}${eur(x.pricePerUnit)}/${esc(x.unit)}${x.priceLabel?"":")"}</li>`).join("")}</ul>`;
+      <p>Más barato en <b>${esc(cheapest.store||"sin tienda")}</b>${cheapest.address?" ("+esc(cheapest.address)+")":""}: ${eur(cheapest.pricePerUnit)}/${esc(p.unit)}<br>${trend} respecto a la compra anterior.</p>`
+      +historyHtml;
     drawChart(document.getElementById("chart-"+id),pts,colorOf);
     centerAfterEvolution(id);
-  }catch(e){box.innerHTML=`<h3>Evolución del precio</h3><p class="muted">${esc(e.message)}</p>`;
+  }catch(e){box.innerHTML=`<h3>Evolución e histórico de precios</h3><p class="muted">${esc(e.message)}</p>`;
     centerAfterEvolution(id)}
 }
 function drawChart(cv,pts,colorOf){
@@ -1344,21 +1543,67 @@ async function loadHistory(){
     +(isSharedMode()?sbState().list.name+" 👨‍👩‍👧":activeLocalListName());
   try{
     const d=await api("/api/movements");
-    $("histList").innerHTML=d.movements.map(m=>`<li>
-      <div class="d">${new Date(m.createdAt).toLocaleString("es-ES",{dateStyle:"medium",timeStyle:"short"})}</div>
-      ${m.type==="compra"?"🛒 Compra":"📦 Gastado"} · <b>${esc(m.productName)}</b> · ${fmt(m.quantity)} ${esc(m.unit)}
-      ${m.store?"· "+esc(m.store):""} ${m.price!=null?"· "+eur(m.price):""}
-      ${m.priceLabel?`<div class="sub">${esc(m.priceLabel)}</div>`:""}</li>`).join("")
-      ||'<li class="muted">Todavía no hay movimientos.</li>';
+    const db=loadActiveDb();
+    const entries=[
+      ...d.movements.map(m=>({kind:"movement",when:m.createdAt,m})),
+      ...(db.tickets||[]).map(tk=>({kind:"ticket",
+        when:(tk.date||String(tk.createdAt||"").slice(0,10))+"T12:00:00.000Z",tk}))
+    ].sort((a,b)=>String(b.when).localeCompare(String(a.when)));
+    const queue=loadTicketQueue();
+    const queueHtml=queue.length
+      ?`<li>🧾 <b>${queue.length} ticket${queue.length===1?"":"s"} por subir a la nube</b>
+        <div class="sub">${hasCentralSession()
+          ?"Están guardados en el teléfono y no se perderán. Toca el aviso naranja de arriba para reintentar."
+          :"Están guardados en el teléfono y se subirán al iniciar sesión. Toca el aviso naranja de arriba para registrarte o iniciar sesión."}</div></li>`
+      :"";
+    $("histList").innerHTML=queueHtml+entries.map(e=>{
+      if(e.kind==="movement"){
+        const m=e.m;
+        return `<li>
+        <div class="d">${new Date(m.createdAt).toLocaleString("es-ES",{dateStyle:"medium",timeStyle:"short"})}</div>
+        ${m.type==="compra"?"🛒 Compra":"📦 Gastado"} · <b>${esc(m.productName)}</b> · ${fmt(m.quantity)} ${esc(m.unit)}
+        ${m.store?"· "+esc(m.store):""} ${m.price!=null?"· "+eur(m.price):""}
+        ${m.priceLabel?`<div class="sub">${esc(m.priceLabel)}</div>`:""}</li>`;
+      }
+      const tk=e.tk;
+      const when=tk.date?new Date(tk.date+"T12:00:00").toLocaleDateString("es-ES",{dateStyle:"medium"})
+        :new Date(tk.createdAt).toLocaleString("es-ES",{dateStyle:"medium",timeStyle:"short"});
+      const where=[tk.store||"Sin tienda",tk.address||""].filter(Boolean).join(" · ");
+      return `<li>
+        <div class="d">${when}</div>
+        🧾 Ticket · <b>${esc(where)}</b>${tk.total!=null?" · "+eur(tk.total):""}
+        ${tk.synced?'<div class="sub">Guardado en la nube · no cambió «En casa» ni «Comprar»</div>'
+          :'<div class="sub pendingbadge">⏳ Por subir a la nube · no cambió «En casa» ni «Comprar»</div>'}
+        <details><summary>Ver ${tk.lines.length} línea${tk.lines.length===1?"":"s"}</summary>
+        <ul class="ticketlines">${tk.lines.map(l=>`<li><b>${esc(l.productName)}</b>`
+          +(l.originalName&&l.originalName!==l.productName?` <span class="muted">(en el ticket: ${esc(l.originalName)})</span>`:"")
+          +` · ${fmt(l.quantity)} ${esc(l.unit)}`
+          +(l.priceTotal!=null?" · "+eur(l.priceTotal):"")
+          +(l.unitPrice!=null?" · "+eur(l.unitPrice)+"/"+esc(l.unitPriceUnit):"")
+          +"</li>").join("")}</ul></details></li>`;
+    }).join("")
+      ||'<li class="muted">Todavía no hay movimientos ni tickets.</li>';
   }catch(e){toast(e.message)}
 }
 // ---------- Exportación local: Excel, CSV y copia de datos ----------
 function historyRows(){
   const db=loadActiveDb();
-  const rows=[["Fecha","Producto","Tipo","Tienda","Cantidad","Unidad","Precio total (€)","Precio dado como","Bolsas"]];
-  for(const m of[...db.movements].sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.id-b.id))
-    rows.push([m.createdAt,m.productName,m.type,m.store||"",m.quantity,m.unit,
-      m.price??"",priceLabel(m.priceMode,m.priceValue),m.priceBags??""]);
+  const rows=[["Fecha","Producto","Tipo","Tienda","Dirección","Cantidad","Unidad","Precio total (€)","Precio dado como","Bolsas","Precio por unidad (€)","Unidad del precio"]];
+  const entries=[];
+  for(const m of db.movements||[])
+    entries.push({when:m.createdAt,row:[m.createdAt,m.productName,m.type,m.store||"",m.address||"",m.quantity,m.unit,
+      m.price??"",priceLabel(m.priceMode,m.priceValue),m.priceBags??"",
+      unitPriceFor(m.price,m.quantity,m.unit).value??"",unitPriceFor(m.price,m.quantity,m.unit).unit]});
+  for(const tk of db.tickets||[]){
+    if(!tk.lines.length)
+      entries.push({when:tk.date||tk.createdAt,row:[tk.date||tk.createdAt,"","ticket",tk.store||"",tk.address||"","","",tk.total??"","","",""]});
+    for(const l of tk.lines)
+      entries.push({when:tk.date||tk.createdAt,row:[tk.date||tk.createdAt,l.productName,"ticket",tk.store||"",tk.address||"",
+        l.quantity,l.unit,l.priceTotal??"",priceLabel(l.priceMode,l.priceValue),l.priceBags??"",
+        l.unitPrice??"",l.unitPriceUnit||""]});
+  }
+  entries.sort((a,b)=>String(a.when).localeCompare(String(b.when)));
+  for(const e of entries)rows.push(e.row);
   return rows;
 }
 function saveBlob(blob,name){
@@ -1416,21 +1661,25 @@ async function downloadExport(path,name){
   }catch(e){toast("No se pudo descargar: "+e.message)}
 }
 function exportBackup(){
-  // Todas las listas locales (+ la compartida si la hay, como copia).
-  // La clave de Gemini nunca va en la copia. En la raíz va también la lista
-  // activa en el formato antiguo, por si se restaura en una versión vieja.
+  // Todas las listas locales (+ la compartida si la hay, como copia),
+  // incluidos tickets e histórico de precios y la cola de tickets por
+  // subir. La clave de Gemini nunca va en la copia. En la raíz va también
+  // la lista activa en el formato antiguo, por si se restaura en una
+  // versión vieja (que ignorará los tickets).
   const store=loadListsStore(),active=activeLocalList(store);
-  const payload={app:"lista-compra-pwa",version:2,exportedAt:nowIso(),
+  const payload={app:"lista-compra-pwa",version:3,exportedAt:nowIso(),
     activeListId:store.activeListId,activeListName:active.name,
-    lists:store.lists.map(l=>({id:l.id,name:l.name,...l.db})),
+    lists:store.lists.map(l=>({id:l.id,name:l.name,...normalizeDb(l.db)})),
     products:active.db.products,movements:active.db.movements,
-    nextProductId:active.db.nextProductId,nextMovementId:active.db.nextMovementId};
+    tickets:(active.db.tickets||[]),
+    nextProductId:active.db.nextProductId,nextMovementId:active.db.nextMovementId,
+    ticketQueue:loadTicketQueue()};
   if(sbState().list&&sbUser())
-    payload.sharedList={name:sbState().list.name,...loadSharedDb()};
+    payload.sharedList={name:sbState().list.name,...normalizeDb(loadSharedDb())};
   saveBlob(new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),
     "copia-lista-compra.json");
   toast("Copia descargada con "+store.lists.length
-    +(store.lists.length===1?" lista":" listas"));
+    +(store.lists.length===1?" lista":" listas")+" (con tickets e histórico de precios)");
 }
 async function importBackup(input){
   const file=input.files[0];input.value="";if(!file)return;
@@ -1451,6 +1700,7 @@ async function importBackup(input){
       const active=lists.find(l=>l.id===d.activeListId)
         ||lists.find(l=>l.name===d.activeListName)||lists[0];
       saveListsStore({version:2,lists,activeListId:active.id});
+      restoreTicketQueueFromBackup(d.ticketQueue);
       try{localStorage.setItem(DB_KEY,JSON.stringify(lists[0].db))}catch(e){}
     }else if(Array.isArray(d.products)&&Array.isArray(d.movements)){
       // Copia antigua de una sola lista: sustituye la lista local activa.
@@ -1458,9 +1708,11 @@ async function importBackup(input){
         +activeLocalListName()+"» y pasarás a modo local. "
         +"Tus demás listas y la compartida de la nube no se tocan. ¿Seguir?"))return;
       saveDb(normalizeDb(d));
+      restoreTicketQueueFromBackup(d.ticketQueue);
     }else throw new Error("Ese archivo no es una copia válida");
     const st=sbState();st.mode="local";saveSbState(st);
-    expandedId=null;updateSyncBar();await refresh();
+    expandedId=null;updateSyncBar();updateTicketQueueBar();await refresh();
+    if(hasCentralSession())processTicketQueue({force:true});
     toast("Copia restaurada en tus listas locales");
   }catch(e){toast(e.message)}
 }
@@ -1492,6 +1744,65 @@ function ensureSearchDraft(q,unit){
     searchDraft={name:q,unit,buy:0,home:0};
   return searchDraft;
 }
+// Histórico de precios encontrable al buscar un producto que aún no está
+// en la lista (solo histórico de tickets): botón en la barra de búsqueda
+// y hoja con fecha/tienda/dirección/precio, local + nube si hay sesión.
+let searchPriceTimer=null,searchPriceToken=0;
+function localTicketPriceMatches(query){
+  const q=normName(query);if(q.length<2)return[];
+  const db=loadActiveDb(),out=[];
+  for(const tk of db.tickets||[])
+    for(const line of tk.lines||[])
+      if(line.normalizedName===q||line.normalizedName.includes(q)
+          ||normName(line.originalName).includes(q)
+          ||(q.length>=3&&q.includes(line.normalizedName)))
+        out.push(ticketLinePoint(tk,line,null));
+  return out.sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
+}
+function priceHistoryButtonHtml(name,count){
+  return `<button class="confirmbtn" title="Ver precios anteriores de este producto (de tickets guardados)" onclick="openPriceHistory(decodeURIComponent('${encodeURIComponent(name)}'))">🕘 Precios${count?" ("+count+")":""}</button>`;
+}
+function scheduleCloudPriceLookup(query){
+  clearTimeout(searchPriceTimer);
+  const token=++searchPriceToken;
+  if(!hasCentralSession()||normName(query).length<2)return;
+  searchPriceTimer=setTimeout(async()=>{
+    try{
+      const cloud=await fetchCloudPriceHistory(normName(query),null,false);
+      if(token!==searchPriceToken||!cloud.length)return;
+      if($("search").value.trim()!==query)return;
+      if(products.some(p=>p.name.toLowerCase()===query.toLowerCase()))return;
+      const box=$("searchAction");
+      if(box&&!box.querySelector("[data-price-history]")){
+        const span=document.createElement("span");
+        span.dataset.priceHistory="1";
+        span.innerHTML=priceHistoryButtonHtml(query,cloud.length);
+        box.appendChild(span);
+      }
+    }catch(e){/* sin nube: queda el histórico local */}
+  },600);
+}
+async function openPriceHistory(name){
+  $("priceHistoryTitle").textContent="🕘 Precios de «"+name+"»";
+  $("priceHistoryBody").innerHTML='<p class="muted">Cargando…</p>';
+  openModal("priceHistoryModal");
+  const local=localTicketPriceMatches(name);
+  let cloud=[],cloudError="";
+  if(hasCentralSession()){
+    try{cloud=await fetchCloudPriceHistory(normName(name),null,false)}
+    catch(e){cloudError=ticketCloudErrorMessage(e)}
+  }
+  const points=mergePricePoints(local,cloud)
+    .sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
+  $("priceHistoryBody").innerHTML=
+    (points.length
+      ?`<p class="muted">De tickets guardados${hasCentralSession()?" (este teléfono y la nube)":" en este teléfono"}. Este producto no está en la lista: no suma en «En casa» hasta que lo añadas.</p><ul>${points.map(x=>pricePointLine(x,x.unit)).join("")}</ul>`
+      :'<p class="muted">No hay precios guardados de este producto todavía.</p>')
+    +(cloudError?`<p class="muted">⚠️ ${esc(cloudError)}</p>`:"")
+    +(!hasCentralSession()&&loadTicketQueue().length
+      ?'<p class="muted">Hay tickets en cola en este teléfono: al iniciar sesión se subirán a la nube y este histórico se podrá consultar desde cualquier dispositivo.</p>'
+      :"");
+}
 function onSearch(){
   render();
   const q=$("search").value.trim();
@@ -1505,8 +1816,12 @@ function onSearch(){
     const miniNew=(label,field,val)=>`<span class="ministep">${label}
       <button class="stepbtn" data-dir="-1" data-field="${field}" data-label="${label}"${lp} ${val<=0?"disabled":""} onclick="draftAdjust('${field}',-1,event)">−</button>${fmt(val)} ${esc(unit)}
       <button class="stepbtn" data-dir="1" data-field="${field}" data-label="${label}"${lp} title="Sumar a ${label}" onclick="draftAdjust('${field}',1,event)">+</button></span>`;
+    const priceMatches=localTicketPriceMatches(q);
     box.innerHTML=miniNew("Comprar","buy",d.buy)+miniNew("En casa","home",d.home)
-      +`<button class="confirmbtn" onclick="confirmSearch()">✓ Añadir</button>`;return}
+      +(priceMatches.length
+        ?`<span data-price-history="1">${priceHistoryButtonHtml(q,priceMatches.length)}</span>`:"")
+      +`<button class="confirmbtn" onclick="confirmSearch()">✓ Añadir</button>`;
+    scheduleCloudPriceLookup(q);return}
   const lp=hasStepPicker(exact.unit)?` data-lp="1" data-id="${exact.id}" data-name="${esc(exact.name)}" data-unit="${esc(exact.unit)}"`:"";
   const mini=(label,field,val)=>`<span class="ministep">${label}
     <button class="stepbtn" data-dir="-1" data-field="${field}" data-label="${label}"${lp} onclick="adjust(${exact.id},'${field}',-1,event)">−</button>${fmt(val)} ${esc(exact.unit)}
@@ -1560,7 +1875,9 @@ async function confirmSearch(){
     searchDraft={name:"",unit:"ud",buy:0,home:0};
     $("addPanel").classList.add("hidden");
     $("search").blur();
-    toast(name+(home>0&&buy>0?" añadido":home>0?" añadido en casa":" añadido para comprar"));
+    const hadPrices=localTicketPriceMatches(name).length>0;
+    toast(name+(home>0&&buy>0?" añadido":home>0?" añadido en casa":" añadido para comprar")
+      +(hadPrices?" · con su histórico de precios de tickets":""));
     await refresh();
     showProduct(res.product.id);
   }catch(e){toast(e.message)}
@@ -1607,11 +1924,12 @@ function refreshGeminiUi(){
       ?"Sin clave propia guardada: no la necesitas, con tu sesión usas la IA central gratuita. La clave propia es solo una alternativa para usar la IA sin registro."
       :"Sin clave propia guardada. Regístrate desde el círculo de cuenta para usar la IA central gratuita, o guarda aquí tu clave para usar la IA sin registro.";
   if($("geminiDeleteBtn"))$("geminiDeleteBtn").style.display=k?"":"none";
-  if($("scanNote"))$("scanNote").textContent=session
-    ?"Haz o elige la foto del ticket y pulsa «Analizar con IA» en la revisión: la leerá la IA central gratuita de tu sesión (la foto pasa por el servidor de la app camino de Google Gemini) y revisarás las líneas antes de guardar. También puedes añadirlas a mano."
+  if($("scanNote"))$("scanNote").textContent=(session
+    ?"Haz o elige la foto del ticket y pulsa «Analizar con IA» en la revisión: la leerá la IA central gratuita de tu sesión (la foto pasa por el servidor de la app camino de Google Gemini) y revisarás tienda, dirección, fecha, total y líneas antes de guardar. También puedes escribirlo a mano."
     :k
-      ?"Haz o elige la foto del ticket y pulsa «Analizar con IA» en la revisión: la foto se enviará a Google Gemini con tu clave y revisarás las líneas antes de guardar. También puedes añadirlas a mano."
-      :"Añade las líneas a mano en la revisión, o deja que la IA lea la foto: regístrate desde el círculo de cuenta para la IA central gratuita, o guarda tu clave gratuita de Gemini en ⓘ Información. Sin sesión ni clave, la foto no sale del iPhone.";
+      ?"Haz o elige la foto del ticket y pulsa «Analizar con IA» en la revisión: la foto se enviará a Google Gemini con tu clave y revisarás tienda, dirección, fecha, total y líneas antes de guardar. También puedes escribirlo a mano."
+      :"Escribe el ticket a mano en la revisión, o deja que la IA lea la foto: regístrate desde el círculo de cuenta para la IA central gratuita, o guarda tu clave gratuita de Gemini en ⓘ Información. Sin sesión ni clave, la foto no sale del iPhone.")
+    +" Guardar el ticket no añade productos a la lista ni cambia «En casa» o «Comprar»: solo guarda la compra y los precios"+(session?" en la nube.":" en el teléfono, en cola para subirlos a la nube al iniciar sesión.");
   if($("recipeNote"))$("recipeNote").textContent=session
     ?"Pega el texto de la receta o sube una foto y pulsa «Analizar con IA»: la leerá la IA central gratuita de tu sesión (la foto pasa por el servidor de la app camino de Google Gemini). Siempre revisas antes de añadir nada: lo que ya hay en casa, los básicos de despensa y lo opcional vienen desmarcados."
     :k
@@ -1760,14 +2078,15 @@ function normalizeTicketAi(d){
     const name=String(l.name||"").trim();
     const match=name?matchRecipe(db,name):null;
     const price=l.price==null||l.price===""?null:Math.max(0,numOr(l.price,null));
-    return{name:match?match.name:name,
+    return{name,originalName:name,
       quantity:Math.max(0,numOr(l.quantity,1))||1,
       unit:valid.has(l.unit)?l.unit:"ud",
       category:cats.includes(l.category)?l.category:"Despensa",
-      productId:match?match.id:null,checked:!!name,
+      productId:match?match.id:null,matchMode:"auto",checked:!!name,
       price:"",priceMode:"total",priceValue:price,priceBags:null};
   }).filter(l=>l.name);
   return{store:String((d&&d.store)||"").trim(),
+    address:String((d&&(d.address||d.storeAddress||d.direccion))||"").trim(),
     date:/^\d{4}-\d{2}-\d{2}$/.test(String((d&&d.date)||""))?d.date:"",
     total:d&&d.total!=null?Math.max(0,numOr(d.total,null)):null,lines};
 }
@@ -1785,10 +2104,292 @@ function aiNoRouteButtons(){
     +'<button class="btn primary" onclick="openAccount()">👤 Registrarme / iniciar sesión</button>'
     +'<button class="btn" onclick="openInfo()">ⓘ Poner mi clave de Gemini</button></div>';
 }
+// ---------- Tickets en la nube: cola persistente + histórico ----------
+// Con sesión, cada ticket guardado se sube a Supabase (tickets +
+// ticket_lines, ver supabase-tickets.sql) para crear la base de datos de
+// precios. Sin sesión o con fallo de red/servidor, el ticket queda en
+// esta cola guardada en el teléfono (nunca se pierde) y se sube al
+// iniciar sesión o al tocar el aviso naranja para reintentar.
+const TICKET_QUEUE_KEY="listaCompraTicketQueueV1";
+let ticketQueueProcessing=false,ticketQueueAgain=false,ticketQueueLastAttempt=0;
+let cloudPriceCache={};
+function loadTicketQueue(){
+  try{
+    const q=JSON.parse(localStorage.getItem(TICKET_QUEUE_KEY)||"[]");
+    if(!Array.isArray(q))return[];
+    return q.map(e=>{
+      const ticket=sanitizeTicket(e&&e.ticket?e.ticket:e);
+      return ticket?{ticket,queuedAt:e.queuedAt||ticket.createdAt,
+        attempts:Number(e.attempts||0),lastError:String(e.lastError||"")}:null;
+    }).filter(Boolean);
+  }catch(e){return[]}
+}
+function saveTicketQueue(queue){
+  try{localStorage.setItem(TICKET_QUEUE_KEY,JSON.stringify(queue))}catch(e){}
+  updateTicketQueueBar();
+}
+function enqueueTicket(ticket){
+  const queue=loadTicketQueue();
+  const i=queue.findIndex(e=>e.ticket.remoteId===ticket.remoteId);
+  const entry={ticket:sanitizeTicket(ticket),queuedAt:nowIso(),attempts:0,lastError:""};
+  if(i>=0)queue[i]={...queue[i],ticket:entry.ticket};
+  else queue.push(entry);
+  saveTicketQueue(queue);
+  return queue;
+}
+function restoreTicketQueueFromBackup(saved){
+  if(!Array.isArray(saved)||!saved.length)return;
+  const queue=loadTicketQueue();
+  const known=new Set(queue.map(e=>e.ticket.remoteId));
+  for(const e of saved){
+    const ticket=sanitizeTicket(e&&e.ticket?e.ticket:e);
+    if(ticket&&!known.has(ticket.remoteId)){
+      queue.push({ticket,queuedAt:(e&&e.queuedAt)||ticket.createdAt,
+        attempts:Number((e&&e.attempts)||0),lastError:String((e&&e.lastError)||"")});
+      known.add(ticket.remoteId);
+    }
+  }
+  saveTicketQueue(queue);
+}
+function updateTicketQueueBar(){
+  const bar=$("ticketQueueBar");if(!bar)return;
+  const queue=loadTicketQueue();
+  if(!queue.length){bar.classList.add("hidden");bar.textContent="";return}
+  bar.classList.remove("hidden");
+  const n=queue.length,plural=n===1?"":"s";
+  const lastError=(queue.find(e=>e.lastError)||{}).lastError||"";
+  bar.textContent=!hasCentralSession()
+    ?`🧾 ${n} ticket${plural} guardado${plural} en el teléfono · se subirán a la nube al iniciar sesión · toca para entrar`
+    :lastError
+      ?`⚠️ ${n} ticket${plural} por subir a la nube: ${lastError} · toca para reintentar`
+      :`⏳ ${n} ticket${plural} por subir a la nube · toca para subir ahora`;
+}
+async function retryTicketQueue(){
+  if(!loadTicketQueue().length){updateTicketQueueBar();return}
+  if(!hasCentralSession()){
+    toast("Inicia sesión o regístrate y tus tickets guardados se subirán a la nube");
+    openAccount();return;
+  }
+  const r=await processTicketQueue({force:true});
+  if(r.pending===0)toast("✓ Tickets subidos a la nube");
+  else toast("⚠️ Siguen sin subir: "+(r.error||"inténtalo otra vez en un rato"));
+  if(tab==="history")loadHistory();
+}
+function isTicketTableMissing(e){
+  const code=String((e&&e.data&&e.data.code)||"");
+  const msg=String((e&&e.message)||e||"").toLowerCase();
+  return code==="PGRST205"||code==="42P01"
+    ||((e&&e.status===404||/does not exist|schema cache|could not find/.test(msg))
+      &&/ticket/.test(msg));
+}
+function ticketCloudErrorMessage(e){
+  if(e&&e.offline)return "Sin conexión a internet. El ticket queda guardado en el teléfono y se subirá cuando vuelva la conexión.";
+  if(isTicketTableMissing(e))
+    return "En Supabase aún no existen las tablas de tickets: ejecuta el archivo supabase-tickets.sql en SQL Editor y luego toca el aviso naranja para reintentar. El ticket queda guardado en el teléfono.";
+  if(typeof sbFriendlyError==="function")return sbFriendlyError(e);
+  return String((e&&e.message)||e||"No se pudo subir el ticket a la nube.");
+}
+function ticketCloudRow(tk,ownerId){
+  return{id:tk.remoteId,owner_id:ownerId,list_id:tk.listId||null,
+    store:tk.store||"",store_normalized:normName(tk.store),
+    address:tk.address||"",purchase_date:tk.date||null,
+    total:tk.total,fingerprint:tk.fingerprint||ticketFingerprint(tk.store,tk.date,tk.total),
+    source:tk.source||"scan",client_created_at:tk.createdAt||null,
+    updated_at:nowIso(),deleted:false};
+}
+function ticketLineCloudRow(tk,line,index){
+  return{id:line.id,ticket_id:tk.remoteId,
+    product_id:line.remoteProductId||null,
+    product_name:line.productName,normalized_name:line.normalizedName,
+    original_name:line.originalName||line.productName,
+    quantity:line.quantity,unit:line.unit,category:line.category||"Despensa",
+    price_total:line.priceTotal,price_mode:line.priceMode,
+    price_value:line.priceValue,price_bags:line.priceBags,
+    unit_price:line.unitPrice,unit_price_unit:line.unitPriceUnit,
+    sort_order:index};
+}
+async function uploadTicketToCloud(tk,ownerId){
+  let listIdDropped=false;
+  const postTicket=async(ticket)=>{
+    await sbFetch("/rest/v1/tickets?on_conflict=id",{method:"POST",
+      headers:{"Prefer":"resolution=merge-duplicates,return=minimal"},
+      body:ticketCloudRow(ticket,ownerId)});
+  };
+  try{await postTicket(tk)}
+  catch(e){
+    const code=String((e&&e.data&&e.data.code)||"");
+    // La lista compartida ya no existe o ya no eres miembro: el ticket
+    // se guarda igualmente como tuyo en la nube (list_id null), nunca se pierde.
+    if(tk.listId&&(code==="23503"||code==="42501"||e.status===403)){
+      tk={...tk,listId:null};listIdDropped=true;
+      await postTicket(tk);
+    }else throw e;
+  }
+  if(tk.lines.length){
+    const rows=tk.lines.map((l,i)=>ticketLineCloudRow(tk,l,i));
+    try{
+      await sbFetch("/rest/v1/ticket_lines?on_conflict=id",{method:"POST",
+        headers:{"Prefer":"resolution=merge-duplicates,return=minimal"},body:rows});
+    }catch(e){
+      const code=String((e&&e.data&&e.data.code)||"");
+      if(code!=="23503")throw e;
+      // Algún producto emparejado aún no está en la nube: se guarda el
+      // histórico sin ese enlace (queda el nombre normalizado).
+      await sbFetch("/rest/v1/ticket_lines?on_conflict=id",{method:"POST",
+        headers:{"Prefer":"resolution=merge-duplicates,return=minimal"},
+        body:rows.map(r=>({...r,product_id:null}))});
+    }
+  }
+  return{listIdDropped};
+}
+function markTicketSynced(remoteId,listIdDropped){
+  const apply=db=>{
+    let changed=false;
+    for(const tk of db.tickets||[])
+      if(tk.remoteId===remoteId){
+        tk.synced=true;if(listIdDropped)tk.listId=null;changed=true;
+      }
+    return changed;
+  };
+  try{
+    const store=loadListsStore();let changed=false;
+    for(const l of store.lists)if(apply(l.db))changed=true;
+    if(changed)saveListsStore(store);
+  }catch(e){}
+  try{
+    const shared=loadSharedDb();
+    if(apply(shared))sbWrite(SB_DB_KEY,shared);
+  }catch(e){}
+  priceCache={};cloudPriceCache={};
+}
+async function processTicketQueue(opts){
+  let queue=loadTicketQueue();
+  updateTicketQueueBar();
+  if(!queue.length)return{uploaded:0,pending:0,error:""};
+  if(!hasCentralSession()||!sbUser())
+    return{uploaded:0,pending:queue.length,error:"sin sesión"};
+  if(ticketQueueProcessing){ticketQueueAgain=true;
+    return{uploaded:0,pending:queue.length,error:""}}
+  if(!(opts&&opts.force)&&Date.now()-ticketQueueLastAttempt<60000)
+    return{uploaded:0,pending:queue.length,
+      error:(queue.find(e=>e.lastError)||{}).lastError||""};
+  ticketQueueLastAttempt=Date.now();
+  ticketQueueProcessing=true;
+  let uploaded=0,lastError="";
+  try{
+    await sbEnsureSession();
+    const user=sbUser();
+    if(!user)throw new Error("Tu sesión ha caducado. Cierra sesión y vuelve a entrar.");
+    for(const snapshot of [...queue]){
+      queue=loadTicketQueue();
+      const entry=queue.find(e=>e.ticket.remoteId===snapshot.ticket.remoteId);
+      if(!entry)continue;
+      if(entry.ticket.ownerId&&entry.ticket.ownerId!==user.id){
+        entry.lastError="Este ticket se guardó con otra cuenta en este teléfono: inicia sesión con esa cuenta para subirlo.";
+        saveTicketQueue(queue);lastError=entry.lastError;continue;
+      }
+      try{
+        const ticket={...entry.ticket,ownerId:user.id,createdBy:user.id};
+        const r=await uploadTicketToCloud(ticket,user.id);
+        queue=loadTicketQueue()
+          .filter(e=>e.ticket.remoteId!==ticket.remoteId);
+        saveTicketQueue(queue);
+        markTicketSynced(ticket.remoteId,r.listIdDropped);
+        uploaded++;
+      }catch(e){
+        queue=loadTicketQueue();
+        const failed=queue.find(x=>x.ticket.remoteId===snapshot.ticket.remoteId);
+        if(failed){
+          failed.attempts=(failed.attempts||0)+1;
+          failed.lastError=ticketCloudErrorMessage(e);
+          saveTicketQueue(queue);
+          lastError=failed.lastError;
+        }
+        break;
+      }
+    }
+  }catch(e){
+    lastError=ticketCloudErrorMessage(e);
+  }finally{
+    ticketQueueProcessing=false;
+    updateTicketQueueBar();
+    if(ticketQueueAgain){ticketQueueAgain=false;processTicketQueue({force:true})}
+  }
+  return{uploaded,pending:loadTicketQueue().length,error:lastError};
+}
+function mergePricePoints(local,cloud){
+  const seen=new Set(),out=[];
+  for(const point of [...(local||[]),...(cloud||[])]){
+    const key=point.lineId
+      ?"line:"+point.lineId
+      :[point.date||String(point.createdAt||"").slice(0,10),normName(point.store),
+        point.normalizedName||normName(point.productName),point.price,
+        point.quantity,point.unit].join("|");
+    if(seen.has(key))continue;
+    seen.add(key);out.push(point);
+  }
+  return out.sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt)));
+}
+// Histórico de precios desde la nube (tus tickets y los de las listas
+// compartidas de las que eres miembro, según RLS), por nombre normalizado.
+async function fetchCloudPriceHistory(normalized,product,exact){
+  if(!normalized||!hasCentralSession()||!sbUser())return[];
+  const cacheKey=normalized+"|"+(product?product.unit:"")+"|"+(exact===false?"partial":"exact");
+  const cached=cloudPriceCache[cacheKey];
+  if(cached&&Date.now()-cached.at<60000){
+    if(cached.error)throw cached.error;
+    return cached.points;
+  }
+  const select="id,ticket_id,product_id,product_name,normalized_name,original_name,"
+    +"quantity,unit,category,price_total,price_mode,price_value,price_bags,"
+    +"unit_price,unit_price_unit,sort_order,"
+    +"tickets!inner(id,store,address,purchase_date,total,list_id,owner_id,created_at)";
+  let rows;
+  try{
+    const filter=exact===false
+      ?"normalized_name=ilike.*"+encodeURIComponent(normalized)+"*"
+      :"normalized_name=eq."+encodeURIComponent(normalized);
+    rows=await sbFetch("/rest/v1/ticket_lines?"+filter
+      +"&select="+select+"&limit=200");
+  }catch(e){
+    cloudPriceCache[cacheKey]={at:Date.now(),error:e};
+    throw e;
+  }
+  const points=(rows||[]).map(row=>{
+    const rawTicket=row.tickets||{};
+    const ticket=sanitizeTicket({id:rawTicket.id,remoteId:rawTicket.id,
+      store:rawTicket.store,address:rawTicket.address,
+      date:rawTicket.purchase_date,total:rawTicket.total,
+      listId:rawTicket.list_id,ownerId:rawTicket.owner_id,
+      createdAt:rawTicket.created_at,synced:true,lines:[]});
+    const line=sanitizeTicketLine({id:row.id,productId:product?product.id:null,
+      remoteProductId:row.product_id,productName:row.product_name,
+      originalName:row.original_name,normalizedName:row.normalized_name,
+      quantity:Number(row.quantity||0),unit:row.unit,category:row.category,
+      priceTotal:row.price_total==null?null:Number(row.price_total),
+      priceMode:row.price_mode,
+      priceValue:row.price_value==null?null:Number(row.price_value),
+      priceBags:row.price_bags==null?null:Number(row.price_bags),
+      unitPrice:row.unit_price==null?null:Number(row.unit_price),
+      unitPriceUnit:row.unit_price_unit});
+    return ticket&&line?ticketLinePoint(ticket,line,product||null):null;
+  }).filter(Boolean);
+  cloudPriceCache[cacheKey]={at:Date.now(),points};
+  return points;
+}
+async function cloudDuplicateTicket(fingerprint,excludeId){
+  if(!fingerprint||!hasCentralSession()||!sbUser())return null;
+  const rows=await sbFetch("/rest/v1/tickets?fingerprint=eq."
+    +encodeURIComponent(fingerprint)
+    +"&select=id,store,address,purchase_date,total&limit=5");
+  return (rows||[]).find(r=>r.id!==excludeId)||null;
+}
+
 // ---------- Ticket ----------
 let ticketLines=[];
 let pendingTicketFile=null;
 let ticketCentralFailed=false;
+let ticketSource="manual";
 function renderTicketAiRow(){
   const row=$("ticketAiRow");if(!row)return;
   if(!pendingTicketFile){row.innerHTML="";return}
@@ -1801,15 +2402,17 @@ function renderTicketAiRow(){
 }
 function manualTicket(note){
   ticketCentralFailed=false;
+  if(!pendingTicketFile)ticketSource="manual";
   closeModal("scanModal");
-  $("ticketStore").value="";$("ticketDate").value=new Date().toISOString().slice(0,10);
-  ticketLines=[{name:"",quantity:1,price:"",priceMode:"total",priceValue:null,priceBags:null,unit:"ud",category:"Despensa",productId:null,checked:true}];
-  $("ticketNote").textContent=note||"Añade las líneas del ticket a mano: producto, cantidad, unidad y precio (total, €/ud, €/kg o €/bolsa). Revisa antes de guardar.";
+  $("ticketStore").value="";$("ticketAddress").value="";$("ticketTotal").value="";
+  $("ticketDate").value=new Date().toISOString().slice(0,10);
+  ticketLines=[{name:"",originalName:"",quantity:1,price:"",priceMode:"total",priceValue:null,priceBags:null,unit:"ud",category:"Despensa",productId:null,matchMode:"auto",checked:true}];
+  $("ticketNote").textContent=note||"Escribe el ticket a mano: tienda, dirección, fecha, total y líneas (producto, cantidad, unidad y precio). Revisa el emparejado de cada línea antes de guardar: guardar no añade nada a la lista.";
   renderTicketAiRow();renderTicketLines();openModal("ticketModal");
 }
 async function onTicketPhoto(input){
   const file=input.files[0];input.value="";if(!file)return;
-  pendingTicketFile=file;
+  pendingTicketFile=file;ticketSource="scan";
   const route=aiPhotoRoute();
   manualTicket(route==="central"
     ?"Foto lista. Pulsa «Analizar con IA» para que la IA central gratuita de tu sesión lea el ticket, o añade las líneas a mano. Revisa siempre antes de guardar."
@@ -1833,7 +2436,8 @@ async function analyzeTicketAi(via){
       d=normalizeTicketAi(await callCentralAi("ticket",b64));
     }else{
       const prompt="Lee este ticket de compra español y devuelve SOLO JSON con esta forma: "
-        +'{"store":"nombre de la tienda o \"\"","date":"AAAA-MM-DD o \"\"","total":0.00,"lines":[{"name":"producto con nombre claro en español","quantity":1,"unit":"ud","price":0.00,"category":"Despensa"}]}. '
+        +'{"store":"nombre de la tienda o \"\"","address":"dirección de la tienda tal como se lea en el ticket o \"\"","date":"AAAA-MM-DD o \"\"","total":0.00,"lines":[{"name":"producto con nombre claro en español","quantity":1,"unit":"ud","price":0.00,"category":"Despensa"}]}. '
+        +"address es la dirección postal de la tienda (calle, número, código postal y localidad) solo si se lee en el ticket; si no se lee, \"\" sin inventarla. "
         +"Unidades permitidas: ud, kg, g, L, ml, paquete, botella, lata, bote, caja, docena, bolsa. "
         +"Categorías permitidas: Despensa, Fruta y verdura, Carne y pescado, Lácteos, Bebidas, Limpieza, Higiene, Otros. "
         +"price es el precio total pagado por esa línea en euros (número, con punto decimal). "
@@ -1845,13 +2449,16 @@ async function analyzeTicketAi(via){
     if(!d.lines.length)throw new Error("La IA no ha encontrado productos en esa foto. Prueba con una foto más clara o añade las líneas a mano.");
     ticketLines=d.lines;
     if(d.store)$("ticketStore").value=d.store;
+    if(d.address)$("ticketAddress").value=d.address;
     if(d.date)$("ticketDate").value=d.date;
+    if(d.total!=null)$("ticketTotal").value=d.total;
     const sum=d.lines.reduce((a,l)=>a+(l.priceValue||0),0);
     $("ticketNote").textContent=(route==="central"
         ?"🤖 Leído con la IA central: revisa y corrige antes de guardar."
         :"🤖 Leído con IA (tu clave): revisa y corrige antes de guardar.")
       +(d.total!=null?" Total del ticket: "+eur(d.total)+".":"")
-      +(sum?" Suma de líneas: "+eur(Math.round(sum*100)/100)+".":"");
+      +(sum?" Suma de líneas: "+eur(Math.round(sum*100)/100)+".":"")
+      +" Revisa el emparejado de cada línea: al guardar no se añadirá nada a la lista.";
     pendingTicketFile=null;ticketCentralFailed=false;
     renderTicketAiRow();renderTicketLines();
   }catch(e){
@@ -1882,13 +2489,43 @@ function downscale(file,maxPx){
     img.src=url;
   });
 }
+function ticketMatchLabel(l){
+  if(l.matchMode==="none")
+    return "Solo histórico: no se empareja con ningún producto de la lista.";
+  if(l.matchMode==="product"&&l.productId!=null){
+    const chosen=products.find(p=>p.id===Number(l.productId));
+    if(chosen)return "Precio para el producto «"+chosen.name+"» de la lista.";
+  }
+  const match=l.name.trim()?matchRecipe(loadActiveDb(),l.name.trim()):null;
+  return match
+    ?"Coincide con «"+match.name+"» de la lista: su precio irá a su histórico."
+    :"Sin producto en la lista: solo histórico (al buscarlo o crearlo después verás este precio).";
+}
+function setTicketMatch(i,value){
+  const l=ticketLines[i];if(!l)return;
+  if(value==="auto"){l.matchMode="auto";l.productId=null}
+  else if(value==="none"){l.matchMode="none";l.productId=null}
+  else{l.matchMode="product";l.productId=Number(value.slice("product:".length))}
+  const label=document.getElementById("ticketMatch-"+i);
+  if(label)label.textContent=ticketMatchLabel(l);
+}
 function renderTicketLines(){
+  const sum=ticketLines.filter(l=>l.checked&&l.name.trim())
+    .reduce((a,l)=>a+(priceTotal(l.priceValue,l.priceMode,l.quantity,l.unit,l.priceBags)||0),0);
+  if($("ticketSum"))$("ticketSum").textContent=sum
+    ?"Suma de líneas marcadas: "+eur(Math.round(sum*100)/100)
+      +($("ticketTotal").value===""?" (será el total si no escribes otro)":"")
+    :"";
+  const productOptions=[...products]
+    .sort((a,b)=>a.name.localeCompare(b.name,"es"));
   $("ticketLines").innerHTML=ticketLines.map((l,i)=>{
     const total=priceTotal(l.priceValue,l.priceMode,l.quantity,l.unit,l.priceBags);
     const needBags=l.priceMode==="per_bag"&&l.unit!=="bolsa";
+    const matchValue=l.matchMode==="none"?"none"
+      :l.matchMode==="product"&&l.productId!=null?"product:"+l.productId:"auto";
     return `<div class="line2">
-    <input type="checkbox" ${l.checked?"checked":""} onchange="ticketLines[${i}].checked=this.checked" style="width:22px;height:22px">
-    <input type="text" value="${esc(l.name)}" placeholder="Producto" oninput="ticketLines[${i}].name=this.value">
+    <input type="checkbox" ${l.checked?"checked":""} onchange="ticketLines[${i}].checked=this.checked;renderTicketLines()" style="width:22px;height:22px">
+    <input type="text" value="${esc(l.name)}" placeholder="Producto" oninput="ticketLines[${i}].name=this.value;document.getElementById('ticketMatch-${i}').textContent=ticketMatchLabel(ticketLines[${i}])">
     <input type="number" step="0.5" min="0" value="${l.quantity}" title="Cantidad" onchange="ticketLines[${i}].quantity=Math.max(0,numOr(this.value,0));renderTicketLines()">
     <select title="Unidad" onchange="ticketLines[${i}].unit=this.value;renderTicketLines()">
       ${UNITS.map(([v,t])=>`<option value="${v}"${v===l.unit?" selected":""}>${v}</option>`).join("")}
@@ -1903,30 +2540,78 @@ function renderTicketLines(){
       onchange="ticketLines[${i}].priceBags=this.value===''?null:numOr(this.value,null);renderTicketLines()">`
       :`<span class="pricehint" style="align-self:center">${total!=null?"Total "+eur(total):""}</span>`}
   </div>
-  ${needBags?`<p class="reason">${total!=null?"Total "+eur(total):"¿Cuántas bolsas son? Pon el nº de bolsas."}</p>`:""}`;
+  ${needBags?`<p class="reason">${total!=null?"Total "+eur(total):"¿Cuántas bolsas son? Pon el nº de bolsas."}</p>`:""}
+  <div class="ticketmatch">
+    <select title="Producto al que va este precio" onchange="setTicketMatch(${i},this.value)">
+      <option value="auto"${matchValue==="auto"?" selected":""}>Emparejar por nombre (automático)</option>
+      <option value="none"${matchValue==="none"?" selected":""}>Solo histórico (sin producto)</option>
+      ${productOptions.map(p=>`<option value="product:${p.id}"${matchValue==="product:"+p.id?" selected":""}>Precio para: ${esc(p.name)}</option>`).join("")}
+    </select>
+    <p class="reason" id="ticketMatch-${i}" style="margin:4px 0 0">${esc(ticketMatchLabel(l))}</p>
+  </div>`;
   }).join("");
 }
-function addTicketLine(){ticketLines.push({name:"",quantity:1,price:"",priceMode:"total",priceValue:null,priceBags:null,unit:"ud",productId:null,checked:true});renderTicketLines()}
+function addTicketLine(){ticketLines.push({name:"",originalName:"",quantity:1,price:"",priceMode:"total",priceValue:null,priceBags:null,unit:"ud",category:"Despensa",productId:null,matchMode:"auto",checked:true});renderTicketLines()}
 async function confirmTicket(){
-  const store=$("ticketStore").value.trim();
-  const date=$("ticketDate").value?new Date($("ticketDate").value+"T12:00:00").toISOString():null;
-  let saved=0;
+  const checked=ticketLines.filter(l=>l.checked&&l.name.trim());
+  if(!checked.length){toast("Marca al menos una línea con producto");return}
+  if(checked.some(l=>!(Math.max(0,numOr(l.quantity,0))>0))){
+    toast("Pon una cantidad mayor que 0 en cada línea marcada");return}
+  if(checked.some(l=>l.priceMode==="per_bag"&&l.unit!=="bolsa"
+      &&l.priceValue!=null&&l.priceBags==null)){
+    toast("Pon el nº de bolsas en las líneas con precio €/bolsa");return}
   try{
-    for(const l of ticketLines){
-      if(!l.checked||!l.name.trim())continue;
-      let id=l.productId;
-      const existing=products.find(p=>p.name.toLowerCase()===l.name.trim().toLowerCase());
-      if(existing)id=existing.id;
-      if(!id){
-        const d=await api("/api/products",{method:"POST",body:{name:l.name.trim(),icon:iconFor(l.name),unit:l.unit||"ud",category:l.category||"Despensa",toBuyQty:0,purchasePlace:store}});
-        id=d.product.id;
-      }
-      const total=priceTotal(l.priceValue,l.priceMode,l.quantity,l.unit,l.priceBags);
-      await api(`/api/products/${id}/buy`,{method:"POST",body:{quantity:Math.max(0,numOr(l.quantity,0)),store,price:total,priceMode:l.priceMode,priceValue:l.priceValue,priceBags:l.priceBags,date}});
-      saved++;
+    const db=loadActiveDb();
+    if(!Array.isArray(db.tickets))db.tickets=[];
+    const user=typeof sbUser==="function"?sbUser():null;
+    const ticket=buildTicketRecord({
+      store:$("ticketStore").value,address:$("ticketAddress").value,
+      date:$("ticketDate").value,
+      total:$("ticketTotal").value===""?null:numOr($("ticketTotal").value,null),
+      lines:ticketLines,source:ticketSource,
+      listId:isSharedMode()?sbState().list.id:null,
+      ownerId:user?user.id:null},db);
+    // Reescaneo del mismo ticket (misma tienda, fecha y total): avisar y
+    // dejar guardar igualmente o cancelar. La huella no bloquea en duro.
+    const allLocalTickets=[...db.tickets,
+      ...loadListsStore().lists.flatMap(l=>l.db.tickets||[]),
+      ...(loadSharedDb().tickets||[]),
+      ...loadTicketQueue().map(e=>e.ticket)];
+    let duplicate=findDuplicateTicket(allLocalTickets,
+      ticket.fingerprint,ticket.remoteId);
+    if(!duplicate&&ticket.total!=null&&hasCentralSession()){
+      try{duplicate=await cloudDuplicateTicket(ticket.fingerprint,ticket.remoteId)}
+      catch(e){/* sin nube se decide con lo local; la cola avisará al subir */}
     }
-    closeModal("ticketModal");toast(saved?`Compra guardada (${saved} artículos)`:"Nada que guardar");
-    await refresh();
+    if(duplicate){
+      const when=ticket.date
+        ?new Date(ticket.date+"T12:00:00").toLocaleDateString("es-ES"):"esa fecha";
+      if(!confirm("Ya hay un ticket guardado de «"+(ticket.store||"esa tienda")
+          +"» del "+when+" por "+eur(ticket.total)
+          +". ¿Es el mismo ticket escaneado otra vez?\n\n"
+          +"Pulsa Aceptar para guardarlo igualmente, o Cancelar para no guardarlo."))
+        return;
+    }
+    // Solo registro de compra + histórico de precios: no se crean
+    // productos, no cambian «En casa»/«Comprar» y no hay movimientos.
+    db.tickets.push(ticket);
+    saveActiveDb(db);
+    enqueueTicket(ticket);
+    priceCache={};cloudPriceCache={};
+    pendingTicketFile=null;ticketCentralFailed=false;
+    closeModal("ticketModal");
+    const result=await processTicketQueue({force:true});
+    await refresh().catch(()=>{});
+    const stillQueued=loadTicketQueue()
+      .some(e=>e.ticket.remoteId===ticket.remoteId);
+    if(!stillQueued)
+      toast("Compra y precios guardados en la nube. No se ha añadido nada a la lista.");
+    else if(!hasCentralSession())
+      toast("Compra y precios guardados en el teléfono: se subirán a la nube al iniciar sesión. No se ha añadido nada a la lista.");
+    else
+      toast("Compra y precios guardados en el teléfono, pendientes de subir a la nube: "
+        +(result.error||"toca el aviso naranja para reintentar"));
+    if(isSharedMode())scheduleSync();
   }catch(e){toast(e.message)}
 }
 
@@ -2594,6 +3279,7 @@ const SB_SESSION_KEY="listaCompraSupabaseSessionV1";
 const SB_STATE_KEY="listaCompraSharedStateV1";
 const SB_DB_KEY="listaCompraSharedDbV1";
 let sbSyncing=false,sbSyncQueued=false,sbSyncTimer=null,sbUiDirty=false,sbGen=0;
+let ticketTableMissingUntil=0;
 let sbStatus={kind:"ok",msg:""};
 function sbRead(key,fallback){
   try{const v=JSON.parse(localStorage.getItem(key)||"null");return v==null?fallback:v}
@@ -2631,7 +3317,7 @@ function saveSbState(s){sbWrite(SB_STATE_KEY,s)}
 function isSharedMode(){const s=sbState();return s.mode==="shared"&&!!s.list}
 function loadSharedDb(){
   const d=sbRead(SB_DB_KEY,null);
-  if(d&&Array.isArray(d.products)&&Array.isArray(d.movements))return d;
+  if(d&&Array.isArray(d.products)&&Array.isArray(d.movements))return normalizeDb(d);
   return emptyDb();
 }
 function loadActiveDb(){return isSharedMode()?loadSharedDb():loadDb()}
@@ -2702,6 +3388,7 @@ function sbPendingCount(){
   const db=loadSharedDb(),s=sbState();
   return db.products.filter(p=>!p.remoteId||!sbSameInstant(p.updatedAt,p.syncedAt)).length
     +db.movements.filter(m=>!m.remoteId||!m.synced).length
+    +(db.tickets||[]).filter(tk=>!tk.synced).length
     +(s.pendingDeletes||[]).length;
 }
 function sbMyRole(){
@@ -2857,6 +3544,12 @@ async function sbAfterLogin(){
   await sbApplyPendingUsername();
   renderSharedSection();updateSyncBar();refreshAiUi();
   await refresh().catch(()=>{});
+  // Tickets guardados sin sesión o sin red: se suben ahora a la nube.
+  const queued=await processTicketQueue({force:true});
+  if(queued.uploaded)toast("✓ "+queued.uploaded+" ticket"
+    +(queued.uploaded===1?"":"s")+" subido"+(queued.uploaded===1?"":"s")+" a la nube");
+  else if(queued.pending&&queued.error)
+    toast("⚠️ Tickets pendientes de subir a la nube: "+queued.error);
   if(isSharedMode())syncShared(false);
   sbLoadAccountExtras();
   sbMaybePromptInvite();
@@ -3018,6 +3711,13 @@ async function sbCreateList(nameOverride){
     db.movements=local.movements.map(m=>({...m,remoteId:sbUuid(),
       remoteProductId:remoteByLocalId[m.productId]||null,
       createdBy:u.id,synced:false}));
+    // Los tickets de la lista también pasan a la compartida y se suben
+    // (o se actualizan en la nube con su list_id) para que los vean los demás.
+    db.tickets=(local.tickets||[]).map(tk=>({...tk,listId:list.id,
+      ownerId:tk.ownerId||u.id,createdBy:tk.createdBy||u.id,synced:false,
+      lines:(tk.lines||[]).map(l=>({...l,
+        remoteProductId:l.productId?remoteByLocalId[l.productId]||l.remoteProductId||null
+          :l.remoteProductId||null}))}));
     db.nextProductId=local.nextProductId;db.nextMovementId=local.nextMovementId;
     sbWrite(SB_DB_KEY,db);
     saveSbState({mode:"shared",list,
@@ -3026,8 +3726,10 @@ async function sbCreateList(nameOverride){
           ||(u.user_metadata||{}).full_name||String(u.email||"").split("@")[0]}],
       pendingDeletes:[],userId:u.id,originLocalListId:origin.id});
     expandedId=null;renderSharedSection();updateSyncBar();
+    for(const tk of db.tickets)enqueueTicket(tk);
     await refresh().catch(()=>{});
     await syncShared(false);
+    await processTicketQueue({force:true});
     sbMsg("✓ Lista compartida creada. Código de invitación: "+list.invite_code,false);
     toast("Lista compartida creada · código "+list.invite_code);
     return true;
@@ -3068,14 +3770,15 @@ function sbMaterializeLocalCopy(snap){
       const{remoteId,syncedAt,updatedBy,...rest}=x;return rest;}),
     movements:(shared.movements||[]).map(x=>{
       const{remoteId,remoteProductId,createdBy,synced,...rest}=x;return rest;}),
+    tickets:shared.tickets||[],
     nextProductId:shared.nextProductId,nextMovementId:shared.nextMovementId});
   let list=snap.originId
     ?store.lists.find(l=>l.id===snap.originId):null;
   if(list){
-    if(db.products.length||db.movements.length)list.db=db;
+    if(db.products.length||db.movements.length||db.tickets.length)list.db=db;
     list.name=snap.name;
   }else{
-    if(!db.products.length&&!db.movements.length)return null;
+    if(!db.products.length&&!db.movements.length&&!db.tickets.length)return null;
     let name=snap.name;
     if(store.lists.some(l=>l.name.trim().toLowerCase()
         ===name.trim().toLowerCase()))name=name+" (mi copia)";
@@ -3251,6 +3954,55 @@ async function sbPull(tok){
       priceBags:null,createdAt:row.created_at,
       createdBy:row.created_by||null,synced:true});
   }
+  // Tickets de la lista compartida (compra + histórico de precios).
+  // Si aún no se ejecutó supabase-tickets.sql, la sincronización de
+  // productos sigue igual y la cola de tickets avisará del error exacto.
+  try{
+    if(Date.now()<(ticketTableMissingUntil||0))throw Object.assign(
+      new Error("tickets table missing (cached)"),{data:{code:"PGRST205"}});
+    const ticketRows=await sbFetch("/rest/v1/tickets?list_id=eq."+listId
+      +"&deleted=eq.false&select=id,owner_id,list_id,store,address,purchase_date,total,fingerprint,source,client_created_at,created_at,updated_at,"
+      +"ticket_lines(id,product_id,product_name,normalized_name,original_name,quantity,unit,category,price_total,price_mode,price_value,price_bags,unit_price,unit_price_unit,sort_order)"
+      +"&order=purchase_date.desc&limit=500");
+    for(const row of ticketRows||[]){
+      const remoteTicket=sanitizeTicket({id:row.id,remoteId:row.id,
+        store:row.store,address:row.address,date:row.purchase_date,
+        total:row.total==null?null:Number(row.total),
+        fingerprint:row.fingerprint,source:row.source,
+        listId:row.list_id,ownerId:row.owner_id,createdBy:row.owner_id,
+        createdAt:row.client_created_at||row.created_at,
+        updatedAt:row.updated_at,synced:true,
+        lines:(row.ticket_lines||[])
+          .sort((a,b)=>(a.sort_order||0)-(b.sort_order||0))
+          .map(l=>{
+            const prod=db.products.find(x=>x.remoteId===l.product_id);
+            return{id:l.id,productId:prod?prod.id:null,
+              remoteProductId:l.product_id,productName:l.product_name,
+              originalName:l.original_name,normalizedName:l.normalized_name,
+              quantity:Number(l.quantity||0),unit:l.unit,category:l.category,
+              priceTotal:l.price_total==null?null:Number(l.price_total),
+              priceMode:l.price_mode,
+              priceValue:l.price_value==null?null:Number(l.price_value),
+              priceBags:l.price_bags==null?null:Number(l.price_bags),
+              unitPrice:l.unit_price==null?null:Number(l.unit_price),
+              unitPriceUnit:l.unit_price_unit};
+          })});
+      if(!remoteTicket)continue;
+      const i=db.tickets.findIndex(x=>x.remoteId===remoteTicket.remoteId);
+      if(i<0)db.tickets.push(remoteTicket);
+      else if(!loadTicketQueue().some(e=>e.ticket.remoteId===remoteTicket.remoteId))
+        db.tickets[i]=remoteTicket;
+      else db.tickets[i]={...db.tickets[i],synced:true};
+    }
+  }catch(e){
+    if(isTicketTableMissing(e))
+      ticketTableMissingUntil=Date.now()+5*60*1000;
+    else if(!e.offline){
+      // Error real al bajar tickets: se deja constancia en la cola/aviso
+      // sin bloquear productos ni movimientos.
+      console.warn("tickets pull",ticketCloudErrorMessage(e));
+    }
+  }
   let profiles=[];
   const ids=(members||[]).map(m=>m.user_id);
   if(ids.length){
@@ -3329,6 +4081,8 @@ async function syncShared(manual){
       if(sbSyncValid(tok))changed=(await sbPull(tok))||changed;
     }
     sbStatus={kind:"ok",msg:""};
+    const queuedTickets=await processTicketQueue();
+    if(queuedTickets.uploaded)changed=true;
     if(changed&&isSharedMode()){
       const ae=document.activeElement;
       if(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)&&!$("infoModal").classList.contains("open"))
@@ -3360,7 +4114,7 @@ function sbStatusText(){
   return "✓ Sincronizado";
 }
 function updateSyncBar(){
-  renderListTabs();updateAccountAvatar();
+  renderListTabs();updateAccountAvatar();updateTicketQueueBar();
   const bar=$("syncBar");if(!bar)return;
   const s=sbState();
   if(s.mode!=="shared"||!s.list){bar.classList.add("hidden");bar.textContent="";return}
@@ -3408,6 +4162,14 @@ function renderSharedSection(){
       }).join("")+"</div>"
     :'<p class="muted">Todavía no se han cargado los miembros.</p>';
   let html='<h3>👨‍👩‍👧 Cuenta y lista compartida</h3>';
+  const pendingTickets=loadTicketQueue();
+  if(pendingTickets.length){
+    const lastError=(pendingTickets.find(e=>e.lastError)||{}).lastError||"";
+    html+=`<p>🧾 <b>${pendingTickets.length} ticket${pendingTickets.length===1?"":"s"} por subir a la nube</b> `
+      +(u?"(guardados en este teléfono, no se perderán).":"(guardados en este teléfono: se subirán al iniciar sesión).")
+      +(lastError?`<br><span class="muted">⚠️ ${esc(lastError)}</span>`:"")
+      +`</p><div class="rowbtns"><button class="btn" onclick="retryTicketQueue()">↻ Subir tickets ahora</button></div>`;
+  }
   const inviteCode=pendingInviteCode();
   if(inviteCode){
     html+=u
@@ -4104,7 +4866,9 @@ sbCaptureInviteParam();
 sbMigrateLegacyConfig();
 renderSharedSection();updateSyncBar();
 refresh().catch(e=>toast(e.message));
-sbHandleAuthReturn().then(()=>{
+sbHandleAuthReturn().then(async()=>{
+  updateTicketQueueBar();
+  if(hasCentralSession())await processTicketQueue({force:true});
   if(isSharedMode())syncShared(false);
   sbMaybePromptInvite();
 }).catch(()=>{});
