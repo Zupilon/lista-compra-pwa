@@ -68,6 +68,7 @@ h1{font-size:28px;font-weight:700;letter-spacing:-.02em;margin:0;flex:1;min-widt
 .updatebtn{flex:none;border:none;background:var(--fill);color:var(--blue);border-radius:999px;
   padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:6px}
 .updatebtn:disabled{opacity:.55}
+.appver{flex:none;font-size:12px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;margin-bottom:6px}
 .tabs{display:flex;background:var(--fill);border-radius:10px;padding:2px;gap:2px}
 .tabs button{flex:1;border:none;background:transparent;border-radius:8px;padding:7px 12px;
   font-size:14px;font-weight:500;cursor:pointer;color:var(--ink)}
@@ -381,7 +382,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
     <button class="iconbtn" title="Información" onclick="openInfo()">ⓘ</button>
     <button class="avatar account-avatar" id="accountAvatar" title="Cuenta: iniciar sesión o registrarse" aria-label="Cuenta: iniciar sesión o registrarse" onclick="openAccount()"></button>
   </div>
-  <div class="summaryrow"><div class="summary" id="summary"></div><button class="updatebtn" id="manualUpdateBtn" title="Buscar y aplicar la última versión sin cerrar la app" onclick="checkForUpdate()">↻ Actualizar</button></div>
+  <div class="summaryrow"><div class="summary" id="summary"></div><span class="appver" id="appVersion" title="Versión instalada de la app"></span><button class="updatebtn" id="manualUpdateBtn" title="Buscar y aplicar la última versión sin cerrar la app" onclick="checkForUpdate()">↻ Actualizar</button></div>
   <div class="syncbar hidden" id="syncBar" title="Lista compartida" onclick="onSyncBar()"></div>
   <div class="queuebar hidden" id="ticketQueueBar" title="Tickets pendientes de subir a la nube" onclick="retryTicketQueue()"></div>
   <div class="listrow">
@@ -608,6 +609,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
     <button class="btn danger" id="geminiDeleteBtn" onclick="deleteGeminiKey()">Borrar clave</button>
   </div>
   <div class="rowbtns"><button class="btn primary" onclick="closeModal('infoModal')">Entendido</button></div>
+  <p class="muted" id="infoVersion" style="text-align:center;margin:10px 0 0;font-size:12px"></p>
 </div></div>
 
 
@@ -646,6 +648,9 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
+const APP_VERSION="v33";
+if($("appVersion"))$("appVersion").textContent=APP_VERSION;
+if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"]];
 const ICONS=[["huevo","🥚"],["leche","🥛"],["queso","🧀"],["yogur","🍦"],["mantequilla","🧈"],["ghee","🧈"],["pan","🍞"],["pasta","🍝"],["arroz","🍚"],["patata","🥔"],["tomate","🍅"],["pimiento","🫑"],["puerro","🥬"],["cebolla","🧅"],["ajo","🧄"],["manzana","🍎"],["plátano","🍌"],["platano","🍌"],["naranja","🍊"],["mandarina","🍊"],["clementina","🍊"],["limón","🍋"],["limon","🍋"],["fresa","🍓"],["uva","🍇"],["pollo","🍗"],["carne","🥩"],["pescado","🐟"],["atún","🐟"],["atun","🐟"],["jamón","🍖"],["jamon","🍖"],["café","☕"],["cafe","☕"],["té","🍵"],["vino","🍷"],["cerveza","🍺"],["agua","💧"],["zumo","🧃"],["aceite","🫒"],["sal","🧂"],["azúcar","🍬"],["azucar","🍬"],["harina","🌾"],["chocolate","🍫"],["galleta","🍪"],["papel","🧻"],["detergente","🧴"],["jabón","🧼"],["jabon","🧼"],["champú","🧴"],["champu","🧴"],["limpieza","🧽"],["bote","🫙"],["fruta","🍎"],["verdura","🥦"]];
 let token="", me=null;
@@ -5597,7 +5602,7 @@ async function checkForUpdate(){
       if(isSharedMode())await syncShared(false);
       else await sbSyncAllCloudLists({autoSelect:true});
     }
-    toast("Ya tienes la última versión (v30) ✓");
+    toast("Ya tienes la última versión ("+APP_VERSION+") ✓");
   }catch(e){toast("No se pudo buscar la actualización. ¿Hay conexión?")}
   btn.disabled=false;btn.textContent="↻ Actualizar";
 }
