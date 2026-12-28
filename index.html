@@ -187,8 +187,9 @@ label{font-size:13px;color:var(--muted);display:block;margin:12px 0 5px;font-wei
 .modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.42);display:none;
   align-items:flex-end;justify-content:center;overscroll-behavior:contain}
 .modal.open{display:flex}
-/* Hojas estilo iPhone: cabecera fija con asa y ✕ siempre visible, contenido
-   con desplazamiento propio y arrastre hacia abajo para cerrar. */
+/* Hojas estilo iPhone: cabecera fija con asa y ✕ siempre visible (salvo en
+   la hoja del nombre de la lista, sin ✕), contenido con desplazamiento
+   propio y arrastre hacia abajo para cerrar. */
 .sheet{background:var(--sheet);width:100%;max-width:560px;max-height:92vh;max-height:92dvh;
   display:flex;flex-direction:column;overflow:hidden;position:relative;
   border-radius:26px 26px 0 0;padding:0;
@@ -197,6 +198,7 @@ label{font-size:13px;color:var(--muted);display:block;margin:12px 0 5px;font-wei
 .sheet-head{flex:none;position:relative;padding:10px 64px 8px 20px;touch-action:none;
   cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .sheet-head:active{cursor:grabbing}
+.sheet-head.no-close{padding-right:20px}
 .sheet-head:before{content:"";display:block;width:38px;height:5px;border-radius:3px;
   background:var(--fill2);margin:0 auto 12px}
 .sheet-head h2{margin:0;font-size:21px;font-weight:700;letter-spacing:-.01em}
@@ -533,7 +535,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   <h2>Cómo se usa</h2>
   <p>• Los artículos <b>ámbar</b> están para comprar y van primero; los <b>blancos</b> están en casa.<br>
   • Toca un artículo para ver su tarjeta grande; toca fuera para que se haga pequeño.<br>
-  • Las ventanas se cierran con la <b>✕</b> de arriba, arrastrando hacia abajo desde su cabecera o tocando fuera.<br>
+  • Las ventanas se cierran con la <b>✕</b> de arriba, arrastrando hacia abajo desde su cabecera o tocando fuera; el menú de la lista no lleva ✕ ni «Cancelar»: se cierra tocando fuera o arrastrando hacia abajo.<br>
   • La <b>flecha</b> pasa la cantidad de «Comprar» a «En casa» confirmando tienda y precio, o marca gastado preguntando cuántos comprar.<br>
   • Abajo tienes los <b>frecuentes</b> (desliza hacia los lados) y la barra para buscar o añadir.<br>
   • Con 🍳 pegas el texto de una receta y solo se apunta lo que falta.<br>
@@ -902,7 +904,9 @@ async function api(path,opts={}){
 
 // Hojas estilo iPhone: ✕ fija arriba a la derecha, arrastre hacia abajo desde
 // la cabecera/asa (o desde el contenido si está arriba del todo) y toque fuera
-// para cerrar. El contenido se desplaza por dentro sin mover el fondo.
+// para cerrar. Excepción: la hoja del nombre de la lista (listModal) no lleva
+// ✕ ni «Cancelar», como en iOS y Android; se cierra tocando fuera o
+// arrastrando hacia abajo. El contenido se desplaza por dentro sin mover el fondo.
 let suppressSheetClickUntil=0;
 function syncSheetOpenClass(){
   document.body.classList.toggle("sheet-open",!!document.querySelector(".modal.open,.steppick.open"));
@@ -930,11 +934,16 @@ function setupSheets(){
     while(sheet.firstChild)body.appendChild(sheet.firstChild);
     const title=body.querySelector(":scope>h2,:scope>h3");
     if(title)head.appendChild(title);
-    const close=document.createElement("button");
-    close.type="button";close.className="sheet-close";close.textContent="✕";
-    close.setAttribute("aria-label","Cerrar");close.title="Cerrar";
-    close.addEventListener("click",e=>{e.stopPropagation();closeOverlay(overlay)});
-    head.appendChild(close);sheet.append(head,body);
+    if(overlay.id==="listModal"){
+      head.classList.add("no-close");
+    }else{
+      const close=document.createElement("button");
+      close.type="button";close.className="sheet-close";close.textContent="✕";
+      close.setAttribute("aria-label","Cerrar");close.title="Cerrar";
+      close.addEventListener("click",e=>{e.stopPropagation();closeOverlay(overlay)});
+      head.appendChild(close);
+    }
+    sheet.append(head,body);
     addSheetDrag(overlay,sheet,head,body);
   });
 }

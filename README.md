@@ -14,8 +14,8 @@ personas; sin configurar nada, no se intenta conectar a ningún sitio.
   desplazables con los círculos de iniciales de quienes participan junto a
   cada nombre y un «+» al final para crear otra; tocando la activa (o
   dejándola pulsada) se abre su menú para compartir, ver el historial,
-  renombrar o borrar (nunca la última), sin botón de cancelar: la hoja se
-  cierra con la ✕, tocando fuera o arrastrando hacia abajo. Cada lista
+  renombrar o borrar (nunca la última), sin botón de cancelar ni ✕: la
+  hoja se cierra tocando fuera o arrastrando hacia abajo. Cada lista
   tiene sus productos e historial separados; los datos anteriores se migran solos a «Casa».
 - Lista unificada, 4 artículos por fila; primero lo de comprar (ámbar).
 - Filtros: Todo / Por comprar / Queda poco / Agotados.
