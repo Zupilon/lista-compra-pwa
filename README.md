@@ -1,11 +1,13 @@
 # Lista de la compra (PWA independiente)
 
 App web instalable (PWA) de lista de la compra e inventario, con diseño
-estilo iPhone. **Por defecto, sin servidor y sin cuentas**: los datos se
-guardan solo en el navegador del iPhone (localStorage) y la app funciona sin
-conexión tras la primera carga. Opcionalmente se puede activar una **lista
-compartida en la nube** (Supabase gratuito) para sincronizarla entre varias
-personas; sin configurar nada, no se intenta conectar a ningún sitio.
+estilo iPhone. **Por defecto, sin cuentas**: los datos se guardan solo en el
+navegador del iPhone (localStorage) y la app funciona sin conexión tras la
+primera carga. Opcionalmente se puede activar una **lista compartida en la
+nube** (Supabase) para sincronizarla entre varias personas: el servidor ya
+viene configurado en la app (URL y clave pública *publishable* incrustadas,
+segura con RLS), así que cada persona solo ve registrarse o iniciar sesión.
+Sin sesión no se intenta conectar a ningún sitio.
 
 ## Funciones
 
@@ -57,16 +59,21 @@ personas; sin configurar nada, no se intenta conectar a ningún sitio.
   días y se puede regenerar/revocar; las invitaciones recibidas se
   aceptan o rechazan desde la cuenta y la lista aceptada aparece en las
   pestañas con las iniciales de sus miembros.
-- 👨‍👩‍👧 Lista compartida opcional (círculo de cuenta): pegando la URL y la clave
-  pública (anon/publishable) de un proyecto Supabase gratuito, cada persona se
-  registra dentro de la app con Google o correo, entra con un código de
-  invitación y la lista se sincroniza entre todos (sondeo cada ~5 s, cola de
-  cambios sin conexión, gana el cambio más reciente, inicial de quién tocó
-  cada artículo). La lista local se conserva aparte y se puede volver a ella.
-  La clave de Gemini de cada usuario no se sincroniza. Nunca se usa la clave
-  `service_role`. El esquema y la guía de puesta en marcha van aparte
-  (`supabase-lista-compartida.sql` y `guia-lista-compartida-nube.md`); el
-  mismo esquema sirve para la PWA, iOS y Android.
+- 👨‍👩‍👧 Lista compartida opcional (círculo de cuenta): el servidor Supabase ya
+  viene configurado (clave pública *publishable* incrustada, segura con RLS;
+  nunca se usa la clave `service_role`), así que cada persona solo se registra
+  dentro de la app con Google o correo, entra con un código de invitación y la
+  lista se sincroniza entre todos (sondeo cada ~5 s, cola de cambios sin
+  conexión, gana el cambio más reciente, inicial de quién tocó cada artículo).
+  La lista local se conserva aparte y se puede volver a ella. La clave de
+  Gemini de cada usuario no se sincroniza. En «Cambiar servidor (avanzado)»,
+  dentro de la cuenta, se puede usar otro proyecto Supabase pegando su URL y
+  su clave pública; solo ese cambio deliberado manda sobre el servidor por
+  defecto (una configuración pegada antes de esta versión se ignora) y se
+  puede volver al de por defecto desde ahí. El esquema y la guía de puesta en
+  marcha van aparte (`supabase-lista-compartida.sql` y
+  `guia-lista-compartida-nube.md`); el mismo esquema sirve para la PWA, iOS y
+  Android.
 - Sin zoom; modo oscuro automático; aviso cuando hay una versión nueva.
 
 ## Publicar gratis en GitHub Pages
@@ -82,8 +89,8 @@ personas; sin configurar nada, no se intenta conectar a ningún sitio.
 
 Solo se publica el código de la app. En modo local, la lista, precios e
 historial de cada persona quedan en su propio iPhone y no se suben a GitHub
-ni a ningún servidor. Solo si una persona activa la lista compartida se
-sincroniza esa lista con su proyecto Supabase.
+ni a ningún servidor. Solo si una persona inicia sesión y activa la lista
+compartida se sincroniza esa lista con el servidor Supabase configurado.
 
 ## Actualizar
 

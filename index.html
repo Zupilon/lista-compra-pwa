@@ -2417,11 +2417,19 @@ async function addCookMissing(idx,btn){
 }
 
 // ---------- Lista compartida en la nube (Supabase, opcional) ----------
-// Sin configuración no se intenta conectar: la app sigue en modo local como
-// siempre. Con URL + clave pública (anon/publishable) guardadas, cada persona
-// se registra dentro de la app (Google o correo) y entra a una lista con un
-// código de invitación. La clave de Gemini de cada usuario NO se sincroniza:
-// sigue solo en su teléfono. Nunca se usa la clave service_role.
+// El servidor viene ya configurado (URL + clave pública publishable
+// incrustadas, segura con RLS): la persona solo ve registrarse o iniciar
+// sesión (Google o correo) y entra a una lista con un código de invitación.
+// Sin sesión no se intenta conectar y la app sigue en modo local como
+// siempre. En «Cambiar servidor (avanzado)» se puede usar otro proyecto
+// Supabase; solo ese cambio deliberado (marcado custom) manda sobre el de
+// por defecto, una configuración pegada antes de esta versión se ignora.
+// La clave de Gemini de cada usuario NO se sincroniza: sigue solo en su
+// teléfono. Nunca se usa la clave service_role.
+const SB_DEFAULT_CONFIG={
+  url:"https://rdeqknlogundscqtmuob.supabase.co",
+  anonKey:"sb_publishable_4Iru8EVD55wIV_wUInm40w_E4CqJPs7"
+};
 const SB_CONFIG_KEY="listaCompraSupabaseConfigV1";
 const SB_SESSION_KEY="listaCompraSupabaseSessionV1";
 const SB_STATE_KEY="listaCompraSharedStateV1";
@@ -2434,7 +2442,25 @@ function sbRead(key,fallback){
 }
 function sbWrite(key,v){try{localStorage.setItem(key,JSON.stringify(v))}catch(e){}}
 function sbRemove(key){try{localStorage.removeItem(key)}catch(e){}}
-function sbConfig(){const c=sbRead(SB_CONFIG_KEY,null);return c&&c.url&&c.anonKey?c:null}
+function sbCustomConfig(){
+  const c=sbRead(SB_CONFIG_KEY,null);
+  return c&&c.custom&&c.url&&c.anonKey?{url:c.url,anonKey:c.anonKey}:null;
+}
+function sbConfig(){return sbCustomConfig()||SB_DEFAULT_CONFIG}
+// Migración al arrancar: una configuración pegada antes de esta versión
+// (sin marca custom) no manda sobre la fija. Si era otro servidor, su
+// sesión y su lista compartida ya no valen aquí y se vuelve a modo local
+// (las listas locales no se tocan); si era el mismo, solo se limpia el
+// resto guardado y la sesión sigue valiendo.
+function sbMigrateLegacyConfig(){
+  const c=sbRead(SB_CONFIG_KEY,null);
+  if(!c||c.custom)return;
+  sbRemove(SB_CONFIG_KEY);
+  if(c.url===SB_DEFAULT_CONFIG.url&&c.anonKey===SB_DEFAULT_CONFIG.anonKey)return;
+  sbGen++;sbRemove(SB_SESSION_KEY);sbRemove(SB_DB_KEY);
+  saveSbState({mode:"local",list:null,members:[],pendingDeletes:[],userId:null});
+  expandedId=null;
+}
 function sbSession(){return sbRead(SB_SESSION_KEY,null)}
 function sbUser(){const s=sbSession();return s&&s.user?s.user:null}
 function sbState(){
@@ -2525,7 +2551,7 @@ function sbFriendlyError(err){
 }
 async function sbFetch(path,opts={},retry=true){
   const cfg=sbConfig();
-  if(!cfg)throw new Error("Falta guardar la URL y la clave pública de Supabase en tu cuenta (círculo de arriba a la derecha).");
+  if(!cfg)throw new Error("No hay servidor configurado.");
   const session=sbSession();
   const headers={"apikey":cfg.anonKey,"Content-Type":"application/json",
     "Authorization":"Bearer "+((session&&session.access_token)||cfg.anonKey),
@@ -2628,7 +2654,10 @@ function sbSaveConfig(){
   const v=sbValidateConfig($("sbUrlInput").value,$("sbKeyInput").value);
   if(v.error){sbMsg(v.error,true);return false}
   const prev=sbConfig();
-  sbWrite(SB_CONFIG_KEY,{url:v.url,anonKey:v.anonKey});
+  if(v.url===SB_DEFAULT_CONFIG.url&&v.anonKey===SB_DEFAULT_CONFIG.anonKey)
+    sbRemove(SB_CONFIG_KEY);
+  else
+    sbWrite(SB_CONFIG_KEY,{url:v.url,anonKey:v.anonKey,custom:true});
   if(prev&&(prev.url!==v.url||prev.anonKey!==v.anonKey)){
     // Proyecto distinto: la sesión y la lista anterior ya no valen aquí.
     sbRemove(SB_SESSION_KEY);
@@ -2636,7 +2665,7 @@ function sbSaveConfig(){
     sbRemove(SB_DB_KEY);expandedId=null;refresh().catch(()=>{});
   }
   renderSharedSection();updateSyncBar();
-  sbMsg("Configuración guardada en este teléfono. Ya puedes iniciar sesión o registrarte.",false);
+  sbMsg(sbCustomConfig()?"Servidor cambiado en este teléfono. Ya puedes iniciar sesión o registrarte.":"Estás usando el servidor por defecto. Ya puedes iniciar sesión o registrarte.",false);
   return true;
 }
 async function sbTestConfig(){
@@ -2648,24 +2677,24 @@ async function sbTestConfig(){
     if(res.status===401||res.status===403)
       throw new Error("Invalid API key");
     if(!res.ok)throw new Error("Error "+res.status);
-    sbMsg("✓ Conexión correcta con tu proyecto de Supabase.",false);
+    sbMsg("✓ Conexión correcta con el servidor.",false);
   }catch(e){
     sbMsg(sbFriendlyError(e&&e.offline?e:
       (e instanceof TypeError?Object.assign(new Error("Sin conexión"),{offline:true}):e)),true);
   }
 }
 function sbDeleteConfig(){
-  if(!confirm("¿Borrar la configuración de la nube de este teléfono? Se cerrará la sesión y volverás a tu lista local. Tu lista local y la compartida en la nube no se borran."))return;
+  if(!confirm("¿Volver al servidor por defecto? Se cerrará la sesión de este servidor y volverás a tu lista local. Tu lista local y la compartida en la nube no se borran."))return;
   sbGen++;sbRemove(SB_CONFIG_KEY);sbRemove(SB_SESSION_KEY);sbRemove(SB_DB_KEY);
   sbProfileCache=null;sbMyInvitations=null;sbListInvitations=null;
   saveSbState({mode:"local",list:null,members:[],pendingDeletes:[],userId:null});
   expandedId=null;renderSharedSection();updateSyncBar();
   refresh().catch(()=>{});
-  sbMsg("Configuración borrada. Estás en modo local, como siempre.",false);
+  sbMsg("Servidor por defecto restablecido. Inicia sesión o regístrate cuando quieras; mientras, estás en modo local.",false);
 }
 // --- Cuenta dentro de la app (correo o Google) ---
 async function sbSignUp(){
-  if(!sbConfig()){sbMsg("Guarda primero la URL y la clave pública.",true);return}
+  if(!sbConfig()){sbMsg("No hay servidor configurado.",true);return}
   const email=$("sbEmailInput").value.trim();
   const password=$("sbPasswordInput").value;
   const name=$("sbNameInput").value.trim();
@@ -2687,7 +2716,7 @@ async function sbSignUp(){
   }catch(e){sbMsg(sbFriendlyError(e),true)}
 }
 async function sbSignIn(){
-  if(!sbConfig()){sbMsg("Guarda primero la URL y la clave pública.",true);return}
+  if(!sbConfig()){sbMsg("No hay servidor configurado.",true);return}
   const email=$("sbEmailInput").value.trim();
   const password=$("sbPasswordInput").value;
   if(!email||!password){sbMsg("Escribe tu correo y tu contraseña.",true);return}
@@ -2702,7 +2731,7 @@ async function sbSignIn(){
 }
 function sbGoogle(){
   const cfg=sbConfig();
-  if(!cfg){sbMsg("Guarda primero la URL y la clave pública.",true);return}
+  if(!cfg){sbMsg("No hay servidor configurado.",true);return}
   const back=location.origin+location.pathname;
   location.href=cfg.url+"/auth/v1/authorize?provider=google&redirect_to="
     +encodeURIComponent(back);
@@ -3096,9 +3125,10 @@ function renderSharedSection(){
           <button class="btn danger" onclick="sbLeaveList()">Salir de la lista</button>
         </div>`;
   }else{
-    html+='<p class="muted">Opcional: comparte una lista con tu familia mediante '
-      +"un servidor gratuito en la nube (Supabase). Sin configurar nada, la app "
-      +"sigue en modo local como siempre y ningún dato sale del teléfono.</p>";
+    html+='<p class="muted">Opcional: comparte una lista con tu familia en la '
+      +"nube. El servidor ya viene configurado: solo tienes que iniciar sesión "
+      +"o registrarte. Sin sesión, la app sigue en modo local como siempre y "
+      +"ningún dato sale del teléfono.</p>";
     if(cfg&&u){
       html+=`<label>Nombre de la lista compartida nueva</label>
         <input id="sbListNameInput" type="text" placeholder="Ej.: Casa" autocomplete="off" value="${esc(activeLocalListName())}">
@@ -3120,7 +3150,7 @@ function renderSharedSection(){
         <div class="rowbtns"><button class="btn" onclick="sbSetUsername()">Guardar nombre de usuario</button></div>`
       +myInvitationsHtml()
       +'<div class="rowbtns"><button class="btn" onclick="sbSignOut()">Cerrar sesión</button></div>';
-  }else if(cfg){
+  }else{
     html+=`<p><b>Inicia sesión o regístrate</b> para compartir listas. Sin sesión, la app sigue en modo local como siempre.</p>
       <div class="rowbtns"><button class="btn primary" onclick="sbGoogle()">Continuar con Google</button></div>
       <label>Tu nombre (para que te reconozcan en la lista)</label>
@@ -3136,27 +3166,22 @@ function renderSharedSection(){
         <button class="btn" onclick="sbSignUp()">Crear cuenta</button>
       </div>
       <p class="muted">«Continuar con Apple» llegará cuando haya cuenta de Apple Developer de pago; mientras, en iPhone se entra con Google o con correo.</p>`;
-  }else{
-    html+=`<p><b>El servidor aún no está configurado</b>, así que todavía no se puede iniciar sesión ni compartir. `
-      +"Para activarlo hace falta un proyecto gratuito de Supabase: pega aquí su URL y su clave pública "
-      +"(una sola vez en este teléfono) y luego podrás registrarte con Google o con correo. "
-      +"Mientras tanto, tus listas locales funcionan como siempre, sin registro.</p>";
   }
   const configFields=`<label>URL del proyecto Supabase</label>
     <input id="sbUrlInput" type="text" placeholder="https://tu-proyecto.supabase.co" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(cfg?cfg.url:"")}">
     <label>Clave pública (anon / publishable)</label>
     <input id="sbKeyInput" type="password" placeholder="Pega aquí la clave pública" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(cfg?cfg.anonKey:"")}">
     <p class="muted">Solo la clave pública: nunca pegues la clave <b>service_role</b>. `
-    +(cfg?"Configuración guardada en este teléfono.":"Sin configuración, la app no intenta conectar y sigue en modo local.")
+    +(sbCustomConfig()
+      ?"Estás usando un servidor distinto del de por defecto, guardado en este teléfono."
+      :"El servidor por defecto ya viene configurado: no necesitas pegar nada. Cambia esto solo si quieres usar otro servidor.")
     +`</p>
     <div class="rowbtns">
       <button class="btn primary" onclick="sbSaveConfig()">Guardar configuración</button>
       <button class="btn" onclick="sbTestConfig()">Probar conexión</button>`
-    +(cfg?'<button class="btn danger" onclick="sbDeleteConfig()">Borrar configuración</button>':"")
+    +(sbCustomConfig()?'<button class="btn danger" onclick="sbDeleteConfig()">Volver al servidor por defecto</button>':"")
     +`</div>`;
-  html+=cfg
-    ?`<details><summary>Configuración del servidor</summary>${configFields}</details>`
-    :configFields;
+  html+=`<details><summary>Cambiar servidor (avanzado)</summary>${configFields}</details>`;
   html+=`<p class="muted" id="sharedMsg"></p>`;
   box.innerHTML=html;
   updateAccountAvatar();renderListTabs();
@@ -3550,9 +3575,7 @@ function inviteLink(){
 function openShare(){
   if(!sbConfig()||!sbUser()){
     pendingShareListId=isSharedMode()?null:loadListsStore().activeListId;
-    toast(sbConfig()
-      ?"Para compartir hay que iniciar sesión o registrarse"
-      :"Para compartir hay que configurar el servidor e iniciar sesión");
+    toast("Para compartir hay que iniciar sesión o registrarse");
     openAccount();
     return;
   }
@@ -3741,6 +3764,7 @@ if("serviceWorker" in navigator){
   navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!reloading){reloading=true;location.reload()}});
 }
 sbCaptureInviteParam();
+sbMigrateLegacyConfig();
 renderSharedSection();updateSyncBar();
 refresh().catch(e=>toast(e.message));
 sbHandleAuthReturn().then(()=>{
