@@ -85,6 +85,10 @@ h1{font-size:28px;font-weight:700;letter-spacing:-.02em;margin:0;flex:1;min-widt
   -webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .listchip .lname{font-size:14px;font-weight:600;white-space:nowrap}
 .listchip.on{background:var(--blue);color:#fff;box-shadow:0 2px 8px rgba(0,122,255,.35)}
+.listtabs.reordering{overflow-x:hidden}
+.listchip.drag-ready{transform:scale(1.03);box-shadow:0 6px 16px rgba(0,0,0,.18);transition:transform .12s ease,box-shadow .12s ease}
+.listchip.dragging{position:relative;z-index:10;opacity:.95;cursor:grabbing;
+  box-shadow:0 10px 24px rgba(0,0,0,.24);touch-action:none;transition:none}
 .parts{display:flex;gap:3px;align-items:center;flex:none;margin-left:auto}
 .pcirc{width:19px;height:19px;border-radius:50%;color:#fff;font-size:9.5px;font-weight:700;
   display:inline-flex;align-items:center;justify-content:center;flex:none;
@@ -360,7 +364,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   .stepper .unitlab{font-size:12px}
 }
 @media (min-width:700px){
-  main,header .hrow,header .summaryrow,header .listrow,header .filters{max-width:720px;margin-left:auto;margin-right:auto}
+  main,header .hrow,header .summaryrow,header .syncbar,header .queuebar,header .listrow,header .filters{max-width:720px;margin-left:auto;margin-right:auto}
   .bottombar{padding-left:max(16px,calc(50vw - 360px));padding-right:max(16px,calc(50vw - 360px))}
 }
 </style>
@@ -724,13 +728,18 @@ function swapQuantities(stock,toBuyQty,unit){
   const step=stepFor(unit);
   return{stock:0,toBuyQty:step,dest:"buy",moved:step};
 }
-// Dentífrico (con las grafías que usa Alvaro: «dentrifico»…) y cepillo de
-// dientes se reconocen por el nombre, sin acentos y en singular o plural.
+// Dentífrico (con las grafías que usa Alvaro: «dentrifico»…), cepillo de
+// dientes, papel de horno y papel film transparente se reconocen por el
+// nombre, sin acentos y en singular o plural.
 function normIconName(name){return (name||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")}
 const TOOTHPASTE_RE=/\b(?:dentifricos?|dentrificos?|dentrifricos?|pastas?\s+(?:de\s+)?dientes|pastas?\s+dental(?:es)?)\b/;
 const TOOTHBRUSH_RE=/\bcepillos?\s+(?:de\s+)?(?:dientes|dental(?:es)?)\b/;
+const BAKING_PAPER_RE=/\bpapel\s+(?:de\s+)?(?:horno|vegetal|manteca|sulfurizad[oa]|parafinad[oa]|pergamino)\b/;
+const CLING_FILM_RE=/\b(?:papel\s+(?:de\s+)?film|plastico\s+film|film\s+(?:transparente|de\s+cocina|alimentario|plastico|cocina)|papel\s+transparente)\b|\balbal\s+film\b/;
 function isToothpaste(name){return TOOTHPASTE_RE.test(normIconName(name))}
 function isToothbrush(name){return TOOTHBRUSH_RE.test(normIconName(name))}
+function isBakingPaper(name){return BAKING_PAPER_RE.test(normIconName(name))}
+function isClingFilm(name){return CLING_FILM_RE.test(normIconName(name))}
 // Tubo de dentífrico dibujado (no hay emoji): blanco/azul, tapón abajo y
 // franja ondulada, sin texto. El icono GUARDADO sigue siendo 🪥 (compatible
 // con la nube y las demás apps); el tubo se pinta por el nombre, así un
@@ -748,14 +757,70 @@ const TOOTHPASTE_SVG='<svg class="tp-icon" viewBox="0 0 64 64" aria-hidden="true
   +'<rect x="22.5" y="53" width="19" height="8" rx="2.5" fill="#007aff" stroke="#005ecb" stroke-width="1.4"/>'
   +'<path d="M27.5 54.8v4.4M32 54.8v4.4M36.5 54.8v4.4" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" opacity=".55"/>'
   +'</svg>';
-function iconFor(name,fallback){if(isToothpaste(name)||isToothbrush(name))return"🪥";const n=(name||"").toLowerCase();for(const[k,v]of ICONS)if(n.includes(k))return v;return fallback||"🧺"}
+// Rollo de papel de horno (kraft/crema) desenrollándose sobre una bandeja
+// oscura de horno con ondas de calor naranjas, sin <defs> para evitar colisiones.
+const BAKING_PAPER_SVG='<svg class="tp-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false">'
+  +'<path d="M21 12.5c-1.6-1.8 1.6-3.8 0-5.8M30 11.5c-1.6-1.8 1.6-3.8 0-5.8M39 12.5c-1.6-1.8 1.6-3.8 0-5.8" fill="none" stroke="#f97316" stroke-width="2.1" stroke-linecap="round"/>'
+  +'<path d="M10 35h44a3 3 0 0 1 2.9 2.3l2.4 13.5A4 4 0 0 1 55.4 56H8.6a4 4 0 0 1-3.9-5.2l2.4-13.5A3 3 0 0 1 10 35z" fill="#475569" stroke="#334155" stroke-width="1.6" stroke-linejoin="round"/>'
+  +'<path d="M12.5 38h39l2.1 12.2a1.8 1.8 0 0 1-1.8 2.1H12.2a1.8 1.8 0 0 1-1.8-2.1L12.5 38z" fill="#334155" opacity=".45"/>'
+  +'<path d="M14.5 41h34.2l1.6 11.5c-10 1.4-27.4 1.4-37.4 0z" fill="#0f172a" opacity=".28"/>'
+  +'<path d="M15.5 29h30.5l3.2 21.5c.2 1.2-.6 2.2-1.8 2.3-9.5.8-22.3.8-31.8 0-1.2-.1-2-1.1-1.8-2.3L15.5 29z" fill="#f7e6c4" stroke="#a46e32" stroke-width="1.6" stroke-linejoin="round"/>'
+  +'<path d="M17.5 34.5h26.5l.8 4H16.7z" fill="#fff8e7" opacity=".72"/>'
+  +'<path d="M15 31.2h30.7v3.6H14.6z" fill="#c89657" opacity=".42"/>'
+  +'<path d="M14.2 48.2c10.5.9 23.1.9 33.6 0l.4 2.3c.1.9-.6 1.7-1.6 1.8-9.8.8-22 .8-31.8 0-1-.1-1.7-.9-1.6-1.8z" fill="#e5c38b" opacity=".88"/>'
+  +'<path d="M13.9 50.8q3.5-2.6 6.2 1.1-3.4.3-6.2-1.1z" fill="#d9b070" stroke="#a46e32" stroke-width="1.1" stroke-linejoin="round"/>'
+  +'<path d="M17 16h31a7 9 0 0 1 0 18H17a7 9 0 0 1 0-18z" fill="#efd4a3"/>'
+  +'<path d="M17.5 17.6h29a5 3.4 0 0 1 0 5.4h-29a5 3.4 0 0 1 0-5.4z" fill="#fff9eb" opacity=".82"/>'
+  +'<path d="M17.5 28.5h29.5c2 0 3.2 2.2 2 4.3-.4.6-1.2 1-2.2 1H17.5c-2 0-3-2.5-2-4.3.4-.6 1.2-1 2-1z" fill="#d4a668" opacity=".75"/>'
+  +'<path d="M17 16h31a7 9 0 0 1 0 18H17a7 9 0 0 1 0-18z" fill="none" stroke="#9f682d" stroke-width="1.7"/>'
+  +'<ellipse cx="48" cy="25" rx="7" ry="9" fill="#e5c186" stroke="#9f682d" stroke-width="1.7"/>'
+  +'<ellipse cx="48" cy="25" rx="5" ry="6.7" fill="none" stroke="#be8e52" stroke-width="1"/>'
+  +'<ellipse cx="48" cy="25" rx="3.4" ry="4.6" fill="#7c4d25" stroke="#5c3718" stroke-width="1.1"/>'
+  +'<ellipse cx="48.5" cy="25" rx="2.1" ry="3.1" fill="#42250e"/>'
+  +'</svg>';
+// Dispensador azul de papel film con rollo transparente (se ve el tubo de
+// cartón interior), cuchilla dentada y lámina brillante con reflejos blancos.
+const CLING_FILM_SVG='<svg class="tp-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false">'
+  +'<path d="M9 22h46a2.5 2.5 0 0 1 2.5 2.5V40a2.5 2.5 0 0 1-2.5 2.5H9A2.5 2.5 0 0 1 6.5 40V24.5A2.5 2.5 0 0 1 9 22z" fill="#0284c7" stroke="#0369a1" stroke-width="1.6"/>'
+  +'<rect x="8.5" y="23.5" width="47" height="10" rx="1.5" fill="#0c4a6e" opacity=".45"/>'
+  +'<rect x="13" y="15.5" width="35" height="8.5" rx="2" fill="#b08354" opacity=".78"/>'
+  +'<rect x="14" y="16.5" width="33" height="2" fill="#d6b287" opacity=".72"/>'
+  +'<rect x="14" y="21.4" width="33" height="1.8" fill="#7c512a" opacity=".6"/>'
+  +'<path d="M16 10h31a7 9.5 0 0 1 0 19H16a7 9.5 0 0 1 0-19z" fill="#e0f2fe" opacity=".66"/>'
+  +'<path d="M15 22h32a6 5 0 0 1 0 6.5H15a6 5 0 0 1 0-6.5z" fill="#7dd3fc" opacity=".42"/>'
+  +'<path d="M16.5 11.8h29a2.5 2.2 0 0 1 0 4.2h-29a2.5 2.2 0 0 1 0-4.2z" fill="#ffffff" opacity=".88"/>'
+  +'<path d="M16 10h31a7 9.5 0 0 1 0 19H16a7 9.5 0 0 1 0-19z" fill="none" stroke="#0284c7" stroke-width="1.6"/>'
+  +'<ellipse cx="47" cy="19.5" rx="7" ry="9.5" fill="#bae6fd" fill-opacity=".86" stroke="#0284c7" stroke-width="1.6"/>'
+  +'<ellipse cx="47" cy="19.5" rx="5.1" ry="7.1" fill="none" stroke="#0284c7" stroke-width=".95" opacity=".55"/>'
+  +'<ellipse cx="47" cy="19.5" rx="3.4" ry="4.9" fill="#926238" stroke="#5c3919" stroke-width="1.1"/>'
+  +'<ellipse cx="47.4" cy="19.5" rx="2" ry="3.2" fill="#42250e"/>'
+  +'<path d="M6.5 31h51v9.5a3 3 0 0 1-3 3H9.5a3 3 0 0 1-3-3V31z" fill="#0ea5e9" stroke="#0369a1" stroke-width="1.6" stroke-linejoin="round"/>'
+  +'<rect x="8" y="34.5" width="48" height="3.2" rx="1" fill="#38bdf8" opacity=".75"/>'
+  +'<rect x="13" y="39" width="38" height="1.8" rx=".9" fill="#ffffff" opacity=".55"/>'
+  +'<path d="M7 31.6l2.5-2.6 2.5 2.6 2.5-2.6 2.5 2.6 2.5-2.6 2.5 2.6 2.5-2.6 2.5 2.6 2.5-2.6 2.5 2.6 2.5-2.6 2.5 2.6 2.5-2.6 2.5 2.6 2.5-2.6 2.5 2.6 2.5-2.6 2.5 2.6 2.5-2.6 2.5 2.6v1.8H7z" fill="#e2e8f0" stroke="#64748b" stroke-width="1" stroke-linejoin="miter"/>'
+  +'<path d="M14.5 22h31l4.8 32.5c-4.5 2-9.5-1.5-14.5.8-5 2.2-10-1.2-15.5.8-3.8 1.4-7.2-.2-10.3-1.4L14.5 22z" fill="#e0f2fe" fill-opacity=".46" stroke="#0284c7" stroke-width="1.35" stroke-linejoin="round"/>'
+  +'<path d="M20 24.5h6.5L19.5 52.8H13z" fill="#ffffff" opacity=".62"/>'
+  +'<path d="M30.5 24.5h2.8L26.3 52.6h-2.8z" fill="#ffffff" opacity=".58"/>'
+  +'<path d="M40 24.5h2.4l3 27.2h-2.4z" fill="#ffffff" opacity=".45"/>'
+  +'<path d="M10.4 53.6c3.2 1.1 6.4 2.5 9.8 1.3 5.5-2 10.5 1.4 15.5-.8 5-2.3 10 1.2 14.3-.6" fill="none" stroke="#ffffff" stroke-width="1.4" opacity=".9" stroke-linecap="round"/>'
+  +'<path d="M55 6.5l.8 2.4 2.4.8-2.4.8-.8 2.4-.8-2.4-2.4-.8 2.4-.8z" fill="#38bdf8"/>'
+  +'</svg>';
+function iconFor(name,fallback){
+  if(isToothpaste(name)||isToothbrush(name))return"🪥";
+  if(isBakingPaper(name))return"📜";
+  if(isClingFilm(name))return"🫧";
+  const n=(name||"").toLowerCase();for(const[k,v]of ICONS)if(n.includes(k))return v;return fallback||"🧺"}
 function productIcon(name,fallback){
   if(isToothpaste(name)){if(!fallback||["🪥","🧺","🍝"].includes(fallback))return"🪥";return fallback}
   if(isToothbrush(name)){if(!fallback||fallback==="🧺"||fallback==="🍝")return"🪥";return fallback}
+  if(isBakingPaper(name)){if(!fallback||["🧻","🧺","📜","🧾"].includes(fallback))return"📜";return fallback}
+  if(isClingFilm(name)){if(!fallback||["🧻","🧺","🎞️","🫧","🧾"].includes(fallback))return"🫧";return fallback}
   return iconFor(name,fallback)}
-// Para pintar: tubo SVG en dentífrico; el resto, su emoji escapado.
+// Para pintar: SVGs propios en dentífrico, papel de horno y film transparente; el resto, su emoji escapado.
 function productIconHtml(name,fallback){
   if(isToothpaste(name)&&(!fallback||["🪥","🧺","🍝"].includes(fallback)))return TOOTHPASTE_SVG;
+  if(isBakingPaper(name)&&(!fallback||["🧻","🧺","📜","🧾"].includes(fallback)))return BAKING_PAPER_SVG;
+  if(isClingFilm(name)&&(!fallback||["🧻","🧺","🎞️","🫧","🧾"].includes(fallback)))return CLING_FILM_SVG;
   return esc(productIcon(name,fallback))}
 function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",3200)}
 // ---------- Datos locales (solo en este iPhone) ----------
@@ -4911,25 +4976,136 @@ function onListChip(id){
   if(store.activeListId===id)openManageList(id);
   else selectLocalList(id);
 }
-// Pulsación larga en una pestaña local: renombrar / borrar / compartir.
+// Pulsar y arrastrar pestañas de listas para reordenarlas (ratón y táctil).
+// Un toque corto cambia/abre menú; mantener quieto 550 ms abre su menú.
+let listDrag=null;
+function listDragReset(){
+  clearTimeout(lpListTimer);lpListTimer=null;lpListStart=null;
+  if(!listDrag)return;
+  const {chip,box}=listDrag;
+  clearTimeout(listDrag.armTimer);
+  if(chip){
+    chip.classList.remove("dragging","drag-ready");
+    chip.style.transform="";
+  }
+  if(box)box.classList.remove("reordering");
+  listDrag=null;
+}
+function listDragCommit(box){
+  const ids=[...box.querySelectorAll(".listchip[data-list-id]")]
+    .map(el=>el.dataset.listId);
+  if(ids.length<2)return false;
+  const store=loadListsStore();
+  const prevIds=store.lists.map(l=>l.id);
+  const byId=new Map(store.lists.map(l=>[l.id,l]));
+  const nextLists=[];
+  for(const id of ids)if(byId.has(id)){nextLists.push(byId.get(id));byId.delete(id)}
+  for(const l of byId.values())nextLists.push(l);
+  const changed=nextLists.length===prevIds.length
+    &&nextLists.some((l,i)=>l.id!==prevIds[i]);
+  if(changed){
+    store.lists=nextLists;
+    saveListsStore(store);
+  }
+  return changed;
+}
 document.addEventListener("pointerdown",e=>{
+  if(e.button&&e.button!==0)return;
   const chip=e.target.closest&&e.target.closest(".listchip[data-list-id]");
-  if(!chip)return;
+  const box=$("listTabs");
+  if(!chip||!box)return;
+  const count=box.querySelectorAll(".listchip[data-list-id]").length;
   lpListStart={x:e.clientX,y:e.clientY};
   clearTimeout(lpListTimer);
   lpListTimer=setTimeout(()=>{
-    lpListTimer=null;lpListFiredAt=Date.now();
+    lpListTimer=null;
+    if(listDrag&&listDrag.active)return;
+    lpListFiredAt=Date.now();
     if(navigator.vibrate)navigator.vibrate(10);
-    openManageList(chip.dataset.listId);
+    const id=chip.dataset.listId;
+    listDragReset();
+    openManageList(id);
   },550);
-});
-document.addEventListener("pointermove",e=>{
-  if(lpListStart&&Math.hypot(e.clientX-lpListStart.x,e.clientY-lpListStart.y)>10){
-    clearTimeout(lpListTimer);lpListTimer=null;lpListStart=null;
+  if(count<2)return;
+  const isTouch=e.pointerType==="touch";
+  listDrag={
+    chip,box,pointerId:e.pointerId,
+    startX:e.clientX,startY:e.clientY,lastX:e.clientX,
+    armed:!isTouch,active:false,moved:false,
+    originLeft:chip.getBoundingClientRect().left,
+    armTimer:null
+  };
+  if(isTouch){
+    listDrag.armTimer=setTimeout(()=>{
+      if(!listDrag||listDrag.chip!==chip)return;
+      listDrag.armed=true;
+      chip.classList.add("drag-ready");
+      if(navigator.vibrate)navigator.vibrate(8);
+    },220);
   }
 });
-["pointerup","pointercancel"].forEach(t=>document.addEventListener(t,()=>{
-  clearTimeout(lpListTimer);lpListTimer=null;lpListStart=null;
+document.addEventListener("pointermove",e=>{
+  if(!listDrag||e.pointerId!==listDrag.pointerId)return;
+  const dx=e.clientX-listDrag.startX,dy=e.clientY-listDrag.startY;
+  const dist=Math.hypot(dx,dy);
+  if(!listDrag.active){
+    if(dist>8){
+      clearTimeout(lpListTimer);lpListTimer=null;
+      if(!listDrag.armed){
+        // En táctil, mover antes de armar permite el scroll horizontal normal.
+        listDragReset();
+        return;
+      }
+      if(Math.abs(dy)>Math.abs(dx)*1.4&&Math.abs(dy)>12){
+        listDragReset();
+        return;
+      }
+      listDrag.active=true;
+      listDrag.moved=true;
+      listDrag.chip.classList.remove("drag-ready");
+      listDrag.chip.classList.add("dragging");
+      listDrag.box.classList.add("reordering");
+      listDrag.originLeft=listDrag.chip.getBoundingClientRect().left;
+      try{listDrag.chip.setPointerCapture(e.pointerId)}catch(_){}
+    }else return;
+  }
+  e.preventDefault();
+  listDrag.lastX=e.clientX;
+  const {chip,box}=listDrag;
+  // Reordena en vivo cuando el puntero cruza el centro de otra pestaña.
+  const siblings=[...box.querySelectorAll(".listchip[data-list-id]")]
+    .filter(el=>el!==chip);
+  for(const sib of siblings){
+    const r=sib.getBoundingClientRect();
+    const mid=r.left+r.width/2;
+    const chipIdx=[...box.children].indexOf(chip);
+    const sibIdx=[...box.children].indexOf(sib);
+    if(chipIdx<sibIdx&&e.clientX>mid){
+      box.insertBefore(sib,chip);
+      listDrag.startX+=(sib.offsetWidth+8);
+      break;
+    }else if(chipIdx>sibIdx&&e.clientX<mid){
+      box.insertBefore(chip,sib);
+      listDrag.startX-=(sib.offsetWidth+8);
+      break;
+    }
+  }
+  const offset=e.clientX-listDrag.startX;
+  chip.style.transform=`scale(1.04) translateX(${offset}px)`;
+},{passive:false});
+["pointerup","pointercancel"].forEach(t=>document.addEventListener(t,e=>{
+  if(listDrag&&e.pointerId===listDrag.pointerId&&listDrag.active){
+    const {box}=listDrag;
+    const changed=listDragCommit(box);
+    lpListFiredAt=Date.now();
+    listDragReset();
+    if(changed){
+      renderListTabs();
+      toast("Orden de listas guardado");
+    }
+    return;
+  }
+  listDragReset();
 }));
 document.addEventListener("contextmenu",e=>{
   if(e.target.closest&&e.target.closest(".listchip"))e.preventDefault();
