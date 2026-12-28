@@ -4933,7 +4933,7 @@ $("addQty").addEventListener("input",()=>updatePriceHint("add"));
 $("addUnit").addEventListener("change",()=>{updatePriceHint("add");onSearch()});
 $("editUnit").addEventListener("change",()=>updatePriceHint("edit"));
 let waitingWorker=null,swReg=null;
-function applyUpdate(){if(waitingWorker)waitingWorker.postMessage({type:"SKIP_WAITING"})}
+function applyUpdate(){try{sessionStorage.setItem("listaCompraUpdateReload","1")}catch(e){}if(waitingWorker)waitingWorker.postMessage({type:"SKIP_WAITING"});else location.reload()}
 async function checkForUpdate(){
   const btn=$("manualUpdateBtn");
   if(waitingWorker){applyUpdate();return}
@@ -4962,7 +4962,14 @@ if("serviceWorker" in navigator){
     });
   }).catch(()=>{});
   let reloading=false;
-  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!reloading){reloading=true;location.reload()}});
+  // Solo recargar si la persona pidió actualizar: un cambio de service
+  // worker al abrir no debe provocar recargas en bucle en iOS.
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{
+    let wanted=false;
+    try{wanted=sessionStorage.getItem("listaCompraUpdateReload")==="1";
+      sessionStorage.removeItem("listaCompraUpdateReload")}catch(e){}
+    if(wanted&&!reloading){reloading=true;location.reload()}
+  });
 }
 sbCaptureInviteParam();
 sbMigrateLegacyConfig();

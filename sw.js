@@ -1,6 +1,6 @@
 // Lista de la compra PWA: carcasa en caché para funcionar sin conexión.
 // Los datos NO pasan por aquí: viven en localStorage del iPhone.
-const VERSION = "lista-compra-pwa-v25";
+const VERSION = "lista-compra-pwa-v26";
 const ASSETS = [
   "./",
   "index.html",
@@ -8,10 +8,15 @@ const ASSETS = [
 ];
 
 self.addEventListener("install", (event) => {
+  // Activación inmediata: si una versión anterior quedó atascada en el
+  // iPhone, esta la sustituye en cuanto se descarga, sin esperar a que
+  // se cierren todas las ventanas. Cachear es best-effort: un fallo al
+  // guardar un archivo no debe impedir que el service worker nuevo entre.
   event.waitUntil(
-    caches.open(VERSION).then((cache) => cache.addAll(ASSETS))
+    caches.open(VERSION)
+      .then((cache) => Promise.allSettled(ASSETS.map((a) => cache.add(a))))
+      .then(() => self.skipWaiting())
   );
-  // No skipWaiting automático: la app avisa y la persona pulsa «Actualizar».
 });
 
 self.addEventListener("activate", (event) => {
