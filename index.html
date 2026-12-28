@@ -648,11 +648,11 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v34";
+const APP_VERSION="v35";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"]];
-const ICONS=[["huevo","🥚"],["leche","🥛"],["queso","🧀"],["yogur","🍦"],["mantequilla","🧈"],["ghee","🧈"],["pan","🍞"],["pasta","🍝"],["arroz","🍚"],["patata","🥔"],["tomate","🍅"],["pimiento","🫑"],["puerro","🥬"],["cebolla","🧅"],["ajo","🧄"],["manzana","🍎"],["plátano","🍌"],["platano","🍌"],["naranja","🍊"],["mandarina","🍊"],["clementina","🍊"],["limón","🍋"],["limon","🍋"],["fresa","🍓"],["uva","🍇"],["pollo","🍗"],["carne","🥩"],["pescado","🐟"],["atún","🐟"],["atun","🐟"],["jamón","🍖"],["jamon","🍖"],["café","☕"],["cafe","☕"],["té","🍵"],["vino","🍷"],["cerveza","🍺"],["agua","💧"],["zumo","🧃"],["aceite","🫒"],["sal","🧂"],["azúcar","🍬"],["azucar","🍬"],["harina","🌾"],["chocolate","🍫"],["galleta","🍪"],["papel","🧻"],["detergente","🧴"],["jabón","🧼"],["jabon","🧼"],["champú","🧴"],["champu","🧴"],["limpieza","🧽"],["bote","🫙"],["fruta","🍎"],["verdura","🥦"]];
+const ICONS=[["huevo","🥚"],["leche","🥛"],["queso","🧀"],["yogur","🍦"],["mantequilla","🧈"],["ghee","🧈"],["pan","🍞"],["pasta","🍝"],["arroz","🍚"],["patata","🥔"],["tomate","🍅"],["zanahoria","🥕"],["pimiento","🫑"],["puerro","🥬"],["cebolla","🧅"],["ajo","🧄"],["manzana","🍎"],["plátano","🍌"],["platano","🍌"],["naranja","🍊"],["mandarina","🍊"],["clementina","🍊"],["limón","🍋"],["limon","🍋"],["fresa","🍓"],["uva","🍇"],["pollo","🍗"],["carne","🥩"],["pescado","🐟"],["atún","🐟"],["atun","🐟"],["jamón","🍖"],["jamon","🍖"],["café","☕"],["cafe","☕"],["té","🍵"],["vino","🍷"],["cerveza","🍺"],["agua","💧"],["zumo","🧃"],["aceite","🫒"],["sal","🧂"],["azúcar","🍬"],["azucar","🍬"],["harina","🌾"],["chocolate","🍫"],["galleta","🍪"],["papel","🧻"],["detergente","🧴"],["jabón","🧼"],["jabon","🧼"],["champú","🧴"],["champu","🧴"],["limpieza","🧽"],["bote","🫙"],["fruta","🍎"],["verdura","🥦"]];
 let token="", me=null;
 let products=[], frequent=[], expandedId=null, filter="all", tab="products", dest="buy";
 let currentId=null, priceCache={}, knownStores=[];
@@ -741,10 +741,18 @@ const TOOTHPASTE_RE=/\b(?:dentifricos?|dentrificos?|dentrifricos?|pastas?\s+(?:d
 const TOOTHBRUSH_RE=/\bcepillos?\s+(?:de\s+)?(?:dientes|dental(?:es)?)\b/;
 const BAKING_PAPER_RE=/\bpapel\s+(?:de\s+)?(?:horno|vegetal|manteca|sulfurizad[oa]|parafinad[oa]|pergamino)\b/;
 const CLING_FILM_RE=/\b(?:papel\s+(?:de\s+)?film|plastico\s+film|film\s+(?:transparente|de\s+cocina|alimentario|plastico|cocina)|papel\s+transparente)\b|\balbal\s+film\b/;
+const RASPBERRY_RE=/\bframbuesas?\b/;
+const KEFIR_RE=/\bkefir(?:es)?\b/;
+const QUIMBO_RE=/\b(?:quimbos?|kimbos?)\b/;
+const CHIRIMOYA_RE=/\bchirimoyas?\b/;
 function isToothpaste(name){return TOOTHPASTE_RE.test(normIconName(name))}
 function isToothbrush(name){return TOOTHBRUSH_RE.test(normIconName(name))}
 function isBakingPaper(name){return BAKING_PAPER_RE.test(normIconName(name))}
 function isClingFilm(name){return CLING_FILM_RE.test(normIconName(name))}
+function isRaspberry(name){return RASPBERRY_RE.test(normIconName(name))}
+function isKefir(name){return KEFIR_RE.test(normIconName(name))}
+function isQuimbo(name){return QUIMBO_RE.test(normIconName(name))}
+function isChirimoya(name){return CHIRIMOYA_RE.test(normIconName(name))}
 // Tubo de dentífrico dibujado (no hay emoji): blanco/azul, tapón abajo y
 // franja ondulada, sin texto. El icono GUARDADO sigue siendo 🪥 (compatible
 // con la nube y las demás apps); el tubo se pinta por el nombre, así un
@@ -810,22 +818,102 @@ const CLING_FILM_SVG='<svg class="tp-icon" viewBox="0 0 64 64" aria-hidden="true
   +'<path d="M10.4 53.6c3.2 1.1 6.4 2.5 9.8 1.3 5.5-2 10.5 1.4 15.5-.8 5-2.3 10 1.2 14.3-.6" fill="none" stroke="#ffffff" stroke-width="1.4" opacity=".9" stroke-linecap="round"/>'
   +'<path d="M55 6.5l.8 2.4 2.4.8-2.4.8-.8 2.4-.8-2.4-2.4-.8 2.4-.8z" fill="#38bdf8"/>'
   +'</svg>';
+// Frambuesa: racimo de drupas rubí/frambuesa brillantes con hojitas verdes.
+const RASPBERRY_SVG='<svg class="tp-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false">'
+  +'<path d="M32 6c1.8 3.2 2.2 6.8 1 10.5" fill="none" stroke="#15803d" stroke-width="3" stroke-linecap="round"/>'
+  +'<path d="M32 16c-5-6.5-13-7.5-16.5-3.2 4.5 4 10.5 6.2 16.5 3.2z" fill="#22c55e" stroke="#15803d" stroke-width="1.5" stroke-linejoin="round"/>'
+  +'<path d="M32 16c5-6.5 13-7.5 16.5-3.2-4.5 4-10.5 6.2-16.5 3.2z" fill="#16a34a" stroke="#15803d" stroke-width="1.5" stroke-linejoin="round"/>'
+  +'<path d="M32 15c-2.6-3.8 2.6-3.8 0 0z" fill="#15803d"/>'
+  +'<circle cx="23" cy="24" r="7.5" fill="#be123c" stroke="#881337" stroke-width="1.4"/>'
+  +'<circle cx="32" cy="22.5" r="7.5" fill="#e11d48" stroke="#881337" stroke-width="1.4"/>'
+  +'<circle cx="41" cy="24" r="7.5" fill="#be123c" stroke="#881337" stroke-width="1.4"/>'
+  +'<circle cx="17.5" cy="33" r="7.5" fill="#e11d48" stroke="#881337" stroke-width="1.4"/>'
+  +'<circle cx="27" cy="33.5" r="7.8" fill="#f43f5e" stroke="#881337" stroke-width="1.4"/>'
+  +'<circle cx="37" cy="33.5" r="7.8" fill="#e11d48" stroke="#881337" stroke-width="1.4"/>'
+  +'<circle cx="46.5" cy="33" r="7.5" fill="#be123c" stroke="#881337" stroke-width="1.4"/>'
+  +'<circle cx="22.5" cy="43.5" r="7.5" fill="#be123c" stroke="#881337" stroke-width="1.4"/>'
+  +'<circle cx="32" cy="44" r="7.8" fill="#e11d48" stroke="#881337" stroke-width="1.4"/>'
+  +'<circle cx="41.5" cy="43.5" r="7.5" fill="#9f1239" stroke="#881337" stroke-width="1.4"/>'
+  +'<circle cx="27.5" cy="52" r="6.8" fill="#be123c" stroke="#881337" stroke-width="1.4"/>'
+  +'<circle cx="36.5" cy="52" r="6.8" fill="#9f1239" stroke="#881337" stroke-width="1.4"/>'
+  +'<circle cx="21" cy="21.5" r="2" fill="#fda4af" opacity=".9"/>'
+  +'<circle cx="30" cy="20" r="2.2" fill="#ffe4e6" opacity=".95"/>'
+  +'<circle cx="39" cy="21.5" r="1.8" fill="#fda4af" opacity=".85"/>'
+  +'<circle cx="15.5" cy="30.5" r="2" fill="#fda4af" opacity=".9"/>'
+  +'<circle cx="24.8" cy="31" r="2.3" fill="#ffe4e6" opacity=".95"/>'
+  +'<circle cx="34.8" cy="31" r="2" fill="#fda4af" opacity=".9"/>'
+  +'<circle cx="20.5" cy="41" r="1.8" fill="#fda4af" opacity=".8"/>'
+  +'<circle cx="29.8" cy="41.5" r="2" fill="#fda4af" opacity=".88"/>'
+  +'<circle cx="25.8" cy="49.8" r="1.5" fill="#fda4af" opacity=".75"/>'
+  +'</svg>';
+// Botella de kéfir de cristal con tapón azul, leche cremosa y etiqueta turquesa con gota.
+const KEFIR_SVG='<svg class="tp-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false">'
+  +'<path d="M24 14h16l1.2 8.5c4.2 3.2 7.8 8.2 7.8 14.5v16c0 3.3-2.7 6-6 6H21c-3.3 0-6-2.7-6-6V37c0-6.3 3.6-11.3 7.8-14.5L24 14z" fill="#e0f2fe" stroke="#6493b8" stroke-width="1.8" stroke-linejoin="round"/>'
+  +'<path d="M17.2 33c5 1.8 9.8-2 14.8-.2s9.8-1.6 14.8.2V53c0 2.1-1.7 3.8-3.8 3.8H21c-2.1 0-3.8-1.7-3.8-3.8V33z" fill="#fffdf7"/>'
+  +'<path d="M17.2 33c5 1.8 9.8-2 14.8-.2s9.8-1.6 14.8.2v3c-5-1.5-9.8 1.8-14.8.2s-9.8 1.7-14.8.2V33z" fill="#f1f5f9"/>'
+  +'<rect x="17.2" y="38.5" width="29.6" height="12.5" fill="#0d9488"/>'
+  +'<rect x="17.2" y="38.5" width="29.6" height="2.4" fill="#2dd4bf" opacity=".85"/>'
+  +'<path d="M32 40.6c2.6 3.1 4.2 4.8 4.2 6.3a4.2 4.2 0 1 1-8.4 0c0-1.5 1.6-3.2 4.2-6.3z" fill="#ffffff"/>'
+  +'<path d="M29.8 47.4c.6 1 1.6 1.6 2.8 1.4" fill="none" stroke="#0d9488" stroke-width="1.3" stroke-linecap="round"/>'
+  +'<path d="M21.2 26c-2.4 2.8-3.2 6.2-3.2 10v16" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" opacity=".75"/>'
+  +'<rect x="22" y="6" width="20" height="7.5" rx="2.5" fill="#0284c7" stroke="#0369a1" stroke-width="1.6"/>'
+  +'<path d="M26 7.5v4.5M30 7.5v4.5M34 7.5v4.5M38 7.5v4.5" stroke="#7dd3fc" stroke-width="1.2" stroke-linecap="round" opacity=".7"/>'
+  +'<rect x="23" y="13.5" width="18" height="3.2" rx="1" fill="#bae6fd" stroke="#6493b8" stroke-width="1.3"/>'
+  +'</svg>';
+// Quimbo / kimbo: aceituna gordal verde rellena de pepinillo crujiente con palillo.
+const QUIMBO_SVG='<svg class="tp-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false">'
+  +'<path d="M10 53L52 11" stroke="#b08354" stroke-width="3.2" stroke-linecap="round"/>'
+  +'<path d="M10 53L52 11" stroke="#e7cca4" stroke-width="1.2" stroke-linecap="round" opacity=".8"/>'
+  +'<circle cx="53" cy="10" r="3" fill="#dc2626" stroke="#991b1b" stroke-width="1.2"/>'
+  +'<ellipse cx="32" cy="34" rx="20" ry="15" transform="rotate(-32 32 34)" fill="#65a30d" stroke="#365314" stroke-width="1.9"/>'
+  +'<ellipse cx="26" cy="24" rx="10" ry="3.8" transform="rotate(-32 26 24)" fill="#bef264" opacity=".55"/>'
+  +'<ellipse cx="42" cy="27.5" rx="7.2" ry="9" transform="rotate(-32 42 27.5)" fill="#365314"/>'
+  +'<path d="M35.5 29c4-6 11-10.5 16.5-7 3.8 2.4 2.5 9.2-2.5 12.8-5.2 3.7-12 2.4-14-5.8z" fill="#84cc16" stroke="#3f6212" stroke-width="1.6" stroke-linejoin="round"/>'
+  +'<path d="M40 28c3-3 7.5-5 11-3.5" fill="none" stroke="#d9f99d" stroke-width="1.8" stroke-linecap="round" opacity=".85"/>'
+  +'<circle cx="43.5" cy="31.5" r="1.2" fill="#3f6212"/>'
+  +'<circle cx="48.5" cy="28.5" r="1.2" fill="#3f6212"/>'
+  +'<circle cx="46" cy="25.5" r="1" fill="#4d7c0f"/>'
+  +'<path d="M18 43c2.5 2.8 7 4.2 12 3.6" fill="none" stroke="#365314" stroke-width="1.4" stroke-linecap="round" opacity=".35"/>'
+  +'</svg>';
+// Chirimoya: fruto verde en forma de corazón con escamas curvas características.
+const CHIRIMOYA_SVG='<svg class="tp-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false">'
+  +'<path d="M32 13c0-4 2.2-6.8 5.2-8" fill="none" stroke="#78350f" stroke-width="3" stroke-linecap="round"/>'
+  +'<path d="M32 14c-6-6-13-6.5-15.5-2.5 4.2 3.2 9.8 4.8 15.5 2.5z" fill="#16a34a" stroke="#14532d" stroke-width="1.4" stroke-linejoin="round"/>'
+  +'<path d="M32 14C19 11 10 21 12 36c1.6 12 12 21 20 22 8-1 18.4-10 20-22 2-15-7-25-20-22z" fill="#65a30d" stroke="#365314" stroke-width="1.9" stroke-linejoin="round"/>'
+  +'<path d="M22 19c-4 3-6.5 9-5.8 17" fill="none" stroke="#bef264" stroke-width="3" stroke-linecap="round" opacity=".5"/>'
+  +'<path d="M18 27q6 5 12 0M34 27q6 5 12 0M25 20q7 4 14 0" fill="none" stroke="#365314" stroke-width="1.6" stroke-linecap="round" opacity=".65"/>'
+  +'<path d="M14 36q7 5.5 14 0M36 36q7 5.5 14 0M23 34q9 6 18 0" fill="none" stroke="#365314" stroke-width="1.6" stroke-linecap="round" opacity=".65"/>'
+  +'<path d="M17.5 44q6.5 5 13 0M33.5 44q6.5 5 13 0M25 51q7 4 14 0" fill="none" stroke="#365314" stroke-width="1.6" stroke-linecap="round" opacity=".65"/>'
+  +'<path d="M19.5 25q5 3.6 10 0M35.5 25q5 3.6 10 0M25 32.5q7 4.4 14 0" fill="none" stroke="#a3e635" stroke-width="1.1" stroke-linecap="round" opacity=".65"/>'
+  +'</svg>';
 function iconFor(name,fallback){
   if(isToothpaste(name)||isToothbrush(name))return"🪥";
   if(isBakingPaper(name))return"📜";
   if(isClingFilm(name))return"🫧";
-  const n=(name||"").toLowerCase();for(const[k,v]of ICONS)if(n.includes(k))return v;return fallback||"🧺"}
+  if(isRaspberry(name))return"🍓";
+  if(isKefir(name))return"🥛";
+  if(isQuimbo(name))return"🫒";
+  if(isChirimoya(name))return"🍐";
+  const n=normIconName(name);for(const[k,v]of ICONS)if(n.includes(normIconName(k)))return v;return fallback||"🧺"}
 function productIcon(name,fallback){
   if(isToothpaste(name)){if(!fallback||["🪥","🧺","🍝"].includes(fallback))return"🪥";return fallback}
   if(isToothbrush(name)){if(!fallback||fallback==="🧺"||fallback==="🍝")return"🪥";return fallback}
   if(isBakingPaper(name)){if(!fallback||["🧻","🧺","📜","🧾"].includes(fallback))return"📜";return fallback}
   if(isClingFilm(name)){if(!fallback||["🧻","🧺","🎞️","🫧","🧾"].includes(fallback))return"🫧";return fallback}
+  if(isRaspberry(name)){if(!fallback||["🧺","🍓","🍇","🍒"].includes(fallback))return"🍓";return fallback}
+  if(isKefir(name)){if(!fallback||["🧺","🥛","🍦","🍶","🫙"].includes(fallback))return"🥛";return fallback}
+  if(isQuimbo(name)){if(!fallback||["🧺","🫒","🥒"].includes(fallback))return"🫒";return fallback}
+  if(isChirimoya(name)){if(!fallback||["🧺","🍐","🍏","🍈"].includes(fallback))return"🍐";return fallback}
   return iconFor(name,fallback)}
-// Para pintar: SVGs propios en dentífrico, papel de horno y film transparente; el resto, su emoji escapado.
+// Para pintar: SVGs propios en dentífrico, papel de horno, film, frambuesa, kéfir, quimbos y chirimoya; el resto, su emoji escapado.
 function productIconHtml(name,fallback){
   if(isToothpaste(name)&&(!fallback||["🪥","🧺","🍝"].includes(fallback)))return TOOTHPASTE_SVG;
   if(isBakingPaper(name)&&(!fallback||["🧻","🧺","📜","🧾"].includes(fallback)))return BAKING_PAPER_SVG;
   if(isClingFilm(name)&&(!fallback||["🧻","🧺","🎞️","🫧","🧾"].includes(fallback)))return CLING_FILM_SVG;
+  if(isRaspberry(name)&&(!fallback||["🧺","🍓","🍇","🍒"].includes(fallback)))return RASPBERRY_SVG;
+  if(isKefir(name)&&(!fallback||["🧺","🥛","🍦","🍶","🫙"].includes(fallback)))return KEFIR_SVG;
+  if(isQuimbo(name)&&(!fallback||["🧺","🫒","🥒"].includes(fallback)))return QUIMBO_SVG;
+  if(isChirimoya(name)&&(!fallback||["🧺","🍐","🍏","🍈"].includes(fallback)))return CHIRIMOYA_SVG;
   return esc(productIcon(name,fallback))}
 function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",3200)}
 // ---------- Datos locales (solo en este iPhone) ----------
@@ -996,10 +1084,9 @@ function localPricePoints(db,product){
       unitPriceUnit:unitPriceFor(m.price,m.quantity,m.unit).unit,
       pricePerUnit:m.quantity?m.price/m.quantity:null});
   }
-  const target=normName(product.name);
   for(const tk of db.tickets||[])
     for(const line of tk.lines||[])
-      if(line.productId===product.id||line.normalizedName===target)
+      if(line.productId===product.id||ticketLineMatchesProduct(line,product))
         points.push(ticketLinePoint(tk,line,product));
   return points.sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt)));
 }
@@ -1070,7 +1157,7 @@ function findProduct(db,id){const p=db.products.find(x=>x.id===Number(id));
   if(!p)throw new Error("Artículo no encontrado");return p}
 function createProductLocal(db,data){
   const name=String(data.name||"").trim();if(!name)throw new Error("Falta el nombre");
-  const existing=db.products.find(p=>p.name.toLowerCase()===name.toLowerCase());
+  const existing=db.products.find(p=>normName(p.name)===normName(name));
   if(existing)return existing;
   const stock=Math.max(0,numOr(data.stock,0)),toBuy=Math.max(0,numOr(data.toBuyQty,0));
   const unit=data.unit||"ud";
@@ -1086,12 +1173,49 @@ function createProductLocal(db,data){
 const PANTRY=new Set(["sal","pimienta","especias","pimenton","comino","oregano","canela","laurel","azucar","vinagre","bicarbonato","levadura"]);
 const SPOON=new Set(["cucharada","cucharadas","cucharadita","cucharaditas","pizca","pizcas","chorro","diente","dientes"]);
 function normName(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim()}
+const MATCH_STOPWORDS=new Set(["de","del","la","el","los","las","en","con","sin","al","por","para","un","una","y","o","gr","g","kg","ml","l","cl","ud","uds","bandeja","bolsa","paquete","pack","bote","lata","caja","botella","docena","unidad","unidades","tarrina","brick","brik","tarro","malla","pieza","piezas"]);
+function singEs(w){
+  if(w.endsWith("ces")&&w.length>4)return w.slice(0,-3)+"z";
+  if(/(?:ones|anes|enes|unes|ores|ares|ales|eles|iles|oles|ules|ures|ases|ises|oses|uses)$/.test(w)&&w.length>4)return w.slice(0,-2);
+  if(w.endsWith("s")&&w.length>2)return w.slice(0,-1);
+  return w;
+}
+function productTokens(s){
+  return normName(s).split(" ").filter(w=>w&&!MATCH_STOPWORDS.has(w)&&!/^\d+$/.test(w)).map(singEs);
+}
+// Puntuación de coincidencia entre un nombre de producto de la lista y un
+// nombre de línea de ticket (o ingrediente). Evita falsos positivos como
+// «Caldo de pollo» -> «Pollo» exigiendo que la palabra principal coincida.
+function productMatchScore(productName,candidateName){
+  const pn=normName(productName),cn=normName(candidateName);
+  if(!pn||!cn)return 0;
+  if(pn===cn)return 1000;
+  const ps=pn.split(" ").map(singEs).join(" "),cs=cn.split(" ").map(singEs).join(" ");
+  if(ps===cs)return 950;
+  const pt=productTokens(productName),ct=productTokens(candidateName);
+  if(!pt.length||!ct.length)return 0;
+  const pKey=pt.join(" "),cKey=ct.join(" ");
+  if(pKey===cKey)return 900;
+  if(pt.length===1&&pt[0].length<3)return 0;
+  if(ct[0]===pt[0]&&pt.every(tok=>ct.includes(tok))){
+    return 700+pt.length*20-Math.max(0,ct.length-pt.length);
+  }
+  return 0;
+}
+function ticketLineMatchesProduct(line,product){
+  if(!line||!product)return false;
+  if(productMatchScore(product.name,line.productName)>0)return true;
+  if(line.originalName&&productMatchScore(product.name,line.originalName)>0)return true;
+  return false;
+}
 function matchRecipe(db,name){
   const t=normName(name);if(!t)return null;
-  let m=db.products.find(p=>normName(p.name)===t);if(m)return m;
-  const sing=w=>w.endsWith("es")&&w.length>3?w.slice(0,-2):(w.endsWith("s")&&w.length>2?w.slice(0,-1):w);
-  const ts=t.split(" ").map(sing).join(" ");
-  return db.products.find(p=>normName(p.name).split(" ").map(sing).join(" ")===ts)||null;
+  let best=null,bestScore=0;
+  for(const p of db.products||[]){
+    const sc=productMatchScore(p.name,name);
+    if(sc>bestScore){bestScore=sc;best=p}
+  }
+  return best;
 }
 function parseRecipeText(text){
   const unitWords={kg:"kg",kilo:"kg",kilos:"kg",g:"g",gramo:"g",gramos:"g",l:"L",litro:"L",litros:"L",ml:"ml",ud:"ud",unidad:"ud",unidades:"ud",paquete:"paquete",paquetes:"paquete",botella:"botella",botellas:"botella",lata:"lata",latas:"lata",bote:"bote",botes:"bote",caja:"caja",cajas:"caja",docena:"docena",docenas:"docena",bolsa:"bolsa",bolsas:"bolsa",cucharada:"cucharada",cucharadas:"cucharada",cucharadita:"cucharadita",cucharaditas:"cucharadita",pizca:"pizca"};
@@ -1377,9 +1501,9 @@ async function refresh(){
   if(tab==="history")loadHistory();
 }
 function visibleProducts(){
-  const q=$("search").value.trim().toLowerCase();
+  const q=normName($("search").value);
   return products.filter(p=>{
-    if(q&&!p.name.toLowerCase().includes(q))return false;
+    if(q&&!normName(p.name).includes(q))return false;
     if(filter==="buy")return p.toBuyQty>0;
     if(filter==="low")return p.stock>0&&p.stock<=p.minStock;
     if(filter==="out")return p.stock<=0;
@@ -1896,10 +2020,10 @@ async function importBackup(input){
 const BASICS=["Leche","Huevos","Pan","Pasta","Arroz","Papel higiénico","Café","Aceite","Tomate","Patatas","Pollo","Queso","Yogur","Mantequilla","Azúcar","Sal","Harina","Atún","Detergente","Champú"];
 function renderFreq(){
   let items=frequent.filter(p=>p.toBuyQty===0).slice(0,20);
-  const names=new Set(products.map(p=>p.name.toLowerCase()));
+  const names=new Set(products.map(p=>normName(p.name)));
   let html=items.map(p=>`<button class="chip" onclick="quickAdd(${p.id})">${productIconHtml(p.name,p.icon)} ${esc(p.name)}</button>`).join("");
   if(items.length<8){
-    html+=BASICS.filter(b=>!names.has(b.toLowerCase())).slice(0,8-items.length)
+    html+=BASICS.filter(b=>!names.has(normName(b))).slice(0,8-items.length)
       .map(b=>`<button class="chip" onclick="quickCreate('${b}')">${productIconHtml(b)} ${b}</button>`).join("");
   }
   $("freqRow").innerHTML=html?`<span class="muted" style="align-self:center;flex:none">Frecuentes</span>`+html:"";
@@ -1916,7 +2040,7 @@ async function quickCreate(name){
 function togglePanel(){$("addPanel").classList.toggle("hidden")}
 function setDest(d){dest=d;$("segBuy").classList.toggle("on",d==="buy");$("segHome").classList.toggle("on",d==="home")}
 function ensureSearchDraft(q,unit){
-  if(searchDraft.name.toLowerCase()!==q.toLowerCase()||searchDraft.unit!==unit)
+  if(normName(searchDraft.name)!==normName(q)||searchDraft.unit!==unit)
     searchDraft={name:q,unit,buy:0,home:0};
   return searchDraft;
 }
@@ -1931,7 +2055,9 @@ function localTicketPriceMatches(query){
     for(const line of tk.lines||[])
       if(line.normalizedName===q||line.normalizedName.includes(q)
           ||normName(line.originalName).includes(q)
-          ||(q.length>=3&&q.includes(line.normalizedName)))
+          ||(q.length>=3&&q.includes(line.normalizedName))
+          ||productMatchScore(query,line.productName)>0
+          ||(line.originalName&&productMatchScore(query,line.originalName)>0))
         out.push(ticketLinePoint(tk,line,null));
   return out.sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
 }
@@ -1947,7 +2073,7 @@ function scheduleCloudPriceLookup(query){
       const cloud=await fetchCloudPriceHistory(normName(query),null,false);
       if(token!==searchPriceToken||!cloud.length)return;
       if($("search").value.trim()!==query)return;
-      if(products.some(p=>p.name.toLowerCase()===query.toLowerCase()))return;
+      if(products.some(p=>normName(p.name)===normName(query)))return;
       const box=$("searchAction");
       if(box&&!box.querySelector("[data-price-history]")){
         const span=document.createElement("span");
@@ -1984,7 +2110,7 @@ function onSearch(){
   const q=$("search").value.trim();
   const box=$("searchAction");
   if(!q){box.innerHTML="";searchDraft={name:"",unit:"ud",buy:0,home:0};return}
-  const exact=products.find(p=>p.name.toLowerCase()===q.toLowerCase());
+  const exact=products.find(p=>normName(p.name)===normName(q));
   if(!exact){
     const unit=$("addUnit").value||"ud";
     const d=ensureSearchDraft(q,unit);
@@ -2025,7 +2151,7 @@ function showProduct(id){
 }
 async function confirmSearch(){
   const name=$("search").value.trim();if(!name)return;
-  const exact=products.find(p=>p.name.toLowerCase()===name.toLowerCase());
+  const exact=products.find(p=>normName(p.name)===normName(name));
   if(exact){
     $("search").value="";$("searchAction").innerHTML="";
     searchDraft={name:"",unit:"ud",buy:0,home:0};
@@ -2528,7 +2654,8 @@ function mergePricePoints(local,cloud){
 // compartidas de las que eres miembro, según RLS), por nombre normalizado.
 async function fetchCloudPriceHistory(normalized,product,exact){
   if(!normalized||!hasCentralSession()||!sbUser())return[];
-  const cacheKey=normalized+"|"+(product?product.unit:"")+"|"+(exact===false?"partial":"exact");
+  const stem=(product?productTokens(product.name)[0]:productTokens(normalized)[0])||normalized;
+  const cacheKey=normalized+"|"+stem+"|"+(product?product.unit:"")+"|"+(exact===false?"partial":product?"matched":"exact");
   const cached=cloudPriceCache[cacheKey];
   if(cached&&Date.now()-cached.at<60000){
     if(cached.error)throw cached.error;
@@ -2540,8 +2667,9 @@ async function fetchCloudPriceHistory(normalized,product,exact){
     +"tickets!inner(id,store,address,purchase_date,total,list_id,owner_id,created_at)";
   let rows;
   try{
-    const filter=exact===false
-      ?"normalized_name=ilike.*"+encodeURIComponent(normalized)+"*"
+    const usePartial=exact===false||!!product;
+    const filter=usePartial
+      ?"normalized_name=ilike.*"+encodeURIComponent(stem)+"*"
       :"normalized_name=eq."+encodeURIComponent(normalized);
     rows=await sbFetch("/rest/v1/ticket_lines?"+filter
       +"&select="+select+"&limit=200");
@@ -2549,7 +2677,11 @@ async function fetchCloudPriceHistory(normalized,product,exact){
     cloudPriceCache[cacheKey]={at:Date.now(),error:e};
     throw e;
   }
-  const points=(rows||[]).map(row=>{
+  const points=(rows||[]).filter(row=>{
+    if(!product)return true;
+    if(product.remoteId&&row.product_id===product.remoteId)return true;
+    return ticketLineMatchesProduct({productName:row.product_name,originalName:row.original_name},product);
+  }).map(row=>{
     const rawTicket=row.tickets||{};
     const ticket=sanitizeTicket({id:rawTicket.id,remoteId:rawTicket.id,
       store:rawTicket.store,address:rawTicket.address,
@@ -2960,7 +3092,7 @@ async function confirmRecipe(){
   const actions=recipeLines
     .filter(l=>l.checked&&l.name.trim()&&l.quantity>0)
     .map(l=>({type:"add_to_buy",name:l.name.trim(),
-      productId:(l.existingName&&l.name.trim().toLowerCase()===l.existingName.toLowerCase())?l.productId:null,
+      productId:(l.existingName&&normName(l.name)===normName(l.existingName))?l.productId:null,
       quantity:l.quantity,unit:l.unit,category:l.category,icon:iconFor(l.name)}));
   if(!actions.length){toast("Nada marcado para añadir");return}
   try{
