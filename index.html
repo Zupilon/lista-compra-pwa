@@ -648,11 +648,252 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v35";
+const APP_VERSION="v37";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
-const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"]];
-const ICONS=[["huevo","🥚"],["leche","🥛"],["queso","🧀"],["yogur","🍦"],["mantequilla","🧈"],["ghee","🧈"],["pan","🍞"],["pasta","🍝"],["arroz","🍚"],["patata","🥔"],["tomate","🍅"],["zanahoria","🥕"],["pimiento","🫑"],["puerro","🥬"],["cebolla","🧅"],["ajo","🧄"],["manzana","🍎"],["plátano","🍌"],["platano","🍌"],["naranja","🍊"],["mandarina","🍊"],["clementina","🍊"],["limón","🍋"],["limon","🍋"],["fresa","🍓"],["uva","🍇"],["pollo","🍗"],["carne","🥩"],["pescado","🐟"],["atún","🐟"],["atun","🐟"],["jamón","🍖"],["jamon","🍖"],["café","☕"],["cafe","☕"],["té","🍵"],["vino","🍷"],["cerveza","🍺"],["agua","💧"],["zumo","🧃"],["aceite","🫒"],["sal","🧂"],["azúcar","🍬"],["azucar","🍬"],["harina","🌾"],["chocolate","🍫"],["galleta","🍪"],["papel","🧻"],["detergente","🧴"],["jabón","🧼"],["jabon","🧼"],["champú","🧴"],["champu","🧴"],["limpieza","🧽"],["bote","🫙"],["fruta","🍎"],["verdura","🥦"]];
+const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
+// Diccionario amplio de iconos (sin acentos y en singular; el buscador
+// acepta mayúsculas, tildes, plurales -s/-es/-ces y frases de varias palabras,
+// evitando falsas coincidencias como «aguacate»→💧, «salmón»→🧂 o «empanada»→🍞).
+const ICON_PHRASES=[
+  // Frutas y frutos secos (variantes específicas)
+  ["manzana verde","🍏"],["manzana granny","🍏"],["manzana golden","🍏"],
+  ["fruta del dragon","🍈"],["fruta de la pasion","🥭"],["uva pasa","🍇"],
+  ["fruto seco","🥜"],["crema de cacahuete","🥜"],["crema de avellana","🍫"],
+  ["mantequilla de cacahuete","🥜"],["pipa de calabaza","🥜"],["pipa de girasol","🥜"],
+  // Verduras, hortalizas y setas
+  ["judia verde","🫛"],["habichuela verde","🫛"],["col de brusela","🥬"],["coliflor","🥦"],
+  ["col china","🥬"],["col morada","🥬"],["col lombarda","🥬"],["pimiento rojo","🫑"],
+  ["pimiento verde","🫑"],["pimiento amarillo","🫑"],["pimiento padron","🫑"],["pimiento piquillo","🫑"],
+  ["pimiento picante","🌶️"],["cebolla roja","🧅"],["cebolla morada","🧅"],["patata dulce","🍠"],
+  ["patata frita","🍟"],["patatas brava","🥔"],["tomate cherry","🍅"],["tomate frito","🍅"],
+  ["tomate triturado","🍅"],["tomate natural","🍅"],["salsa de tomate","🍅"],
+  ["salsa soja","🫙"],["salsa de soja","🫙"],["aceite de oliva","🫒"],["aceite oliva","🫒"],
+  ["aceite girasol","🌻"],["aceite de girasol","🌻"],["aceite coco","🥥"],["aceite de coco","🥥"],
+  ["vinagre modena","🫙"],["vinagre de modena","🫙"],["vinagre manzana","🫙"],["vinagre de manzana","🫙"],
+  // Lácteos, panes, cereales y masas
+  ["leche condensada","🥛"],["leche vegetal","🥛"],["leche evaporada","🥛"],["leche sin lactosa","🥛"],
+  ["queso fresco","🧀"],["queso crema","🧀"],["queso rallado","🧀"],["queso cabra","🧀"],
+  ["queso azul","🧀"],["queso curado","🧀"],["queso semicurado","🧀"],["queso manchego","🧀"],
+  ["pan molde","🍞"],["pan de molde","🍞"],["pan rallado","🍞"],["pan integral","🍞"],
+  ["pan hamburguesa","🍔"],["pan perrito","🌭"],["pan ajo","🥖"],["pan pita","🫓"],["pan naan","🫓"],
+  ["tortilla trigo","🫓"],["tortilla maiz","🫓"],["tortilla mexicana","🫓"],["tortilla patata","🍳"],
+  ["harina integral","🌾"],["harina trigo","🌾"],["harina avena","🌾"],["harina maiz","🌽"],
+  ["copo avena","🥣"],["copos de avena","🥣"],["crema cacao","🍫"],["crema de cacao","🍫"],
+  // Carnes, pescados y preparados
+  ["carne picada","🥩"],["jamon serrano","🍖"],["jamon iberico","🍖"],["jamon york","🍖"],["jamon cocido","🍖"],
+  ["palito cangrejo","🦀"],["palitos de cangrejo","🦀"],["buey de mar","🦀"],["pez espada","🐟"],
+  ["pulpo cocido","🐙"],["albondiga","🥩"],["hamburguesa vegetal","🍔"],["tortilla francesa","🍳"],
+  ["ensaladilla rusa","🥗"],["ensalada cesar","🥗"],["crema verduras","🥣"],["crema de verduras","🥣"],
+  ["crema calabacin","🥣"],["crema de calabacin","🥣"],["crema calabaza","🥣"],["crema de calabaza","🥣"],
+  ["caldo pollo","🍲"],["caldo de pollo","🍲"],["caldo verdura","🍲"],["caldo de verdura","🍲"],
+  ["caldo carne","🍲"],["caldo de carne","🍲"],["caldo pescado","🍲"],["caldo de pescado","🍲"],
+  ["pure patata","🥔"],["pure de patata","🥔"],["sopa sobre","🍲"],["fideo chino","🍜"],
+  ["pizza margarita","🍕"],["pizza barbacoa","🍕"],["masa pizza","🍕"],["masa de pizza","🍕"],
+  ["masa hojaldre","🥐"],["masa quebrada","🥧"],["chocolate negro","🍫"],["chocolate blanco","🍫"],
+  ["chocolate leche","🍫"],["chocolate polvo","🍫"],["cacao polvo","🍫"],["cacao puro","🍫"],
+  ["galleta maria","🍪"],["galleta chocolate","🍪"],["galleta salada","🍘"],
+  ["agua mineral","💧"],["agua con gas","🫧"],["agua sin gas","💧"],["agua tonica","🫧"],
+  ["vino tinto","🍷"],["vino blanco","🍷"],["vino rosado","🍷"],["vino espumoso","🍾"],
+  ["cerveza sin alcohol","🍺"],["cerveza sin","🍺"],["cafe descafeinado","☕"],["cafe molido","☕"],
+  ["cafe grano","☕"],["cafe soluble","☕"],["cafe capsula","☕"],["cafe con leche","☕"],
+  ["te verde","🍵"],["te negro","🍵"],["te rojo","🍵"],["te blanco","🍵"],["te matcha","🍵"],
+  // Limpieza, hogar e higiene
+  ["papel higienico","🧻"],["papel cocina","🧻"],["papel de cocina","🧻"],["papel aluminio","🧻"],
+  ["papel de aluminio","🧻"],["papel albal","🧻"],["papel absorbente","🧻"],
+  ["bolsa basura","🗑️"],["bolsas de basura","🗑️"],["bolsa congelar","🛍️"],["bolsa conservacion","🛍️"],
+  ["gel ducha","🧴"],["gel de ducha","🧴"],["gel bano","🧴"],["gel de bano","🧴"],
+  ["gel manos","🧴"],["jabon manos","🧼"],["jabon de manos","🧼"],["jabon pastilla","🧼"],
+  ["detergente ropa","🧴"],["detergente lavadora","🧴"],["detergente platos","🫧"],
+  ["pastilla lavavajillas","🫧"],["sal lavavajillas","🧂"],["liquido lentillas","🧴"],
+  ["toallita humeda","🧻"],["toallita bebe","👶"],["toallitas desmaquillantes","🧻"],
+  ["disco algodon","🧻"],["algodon desmaquillante","🧻"],["crema solar","🧴"],["protector solar","🧴"],
+  ["crema hidratante","🧴"],["crema corporal","🧴"],["crema manos","🧴"],["crema facial","🧴"],
+  ["hilo dental","🪥"],["seda dental","🪥"],["enjuague bucal","🪥"],["colutorio","🪥"],
+  ["comida perro","🐶"],["comida gato","🐱"],["pienso perro","🐶"],["pienso gato","🐱"],["arena gato","🐱"],
+  ["polvo hornear","🧁"],["levadura quimica","🧁"],["azucar glass","🍬"],["azucar moreno","🍬"],
+  ["azucar vainillado","🍬"],["extracto vainilla","🌼"],["bicarbonato sodico","🧂"],
+  ["pan integral","🍞"],["frambuesa bandeja","🍓"],["kefir natural","🥛"]
+];
+const ICONS=[
+  // Frutas
+  ["manzana","🍎"],["pera","🍐"],["naranja","🍊"],["mandarina","🍊"],["clementina","🍊"],
+  ["satsuma","🍊"],["pomelo","🍊"],["toronja","🍊"],["kumquat","🍊"],["limon","🍋"],
+  ["lima","🍋"],["citrico","🍋"],["platano","🍌"],["banana","🍌"],["sandia","🍉"],
+  ["melon","🍈"],["uva","🍇"],["fresa","🍓"],["freson","🍓"],["arandano","🫐"],
+  ["mora","🫐"],["grosella","🫐"],["zarzamora","🫐"],["cereza","🍒"],["picota","🍒"],
+  ["guinda","🍒"],["melocoton","🍑"],["paraguayo","🍑"],["paraguaya","🍑"],["nectarina","🍑"],
+  ["albaricoque","🍑"],["ciruela","🍑"],["mango","🥭"],["papaya","🥭"],["maracuya","🥭"],
+  ["guayaba","🥭"],["pina","🍍"],["coco","🥥"],["kiwi","🥝"],["granada","🍎"],
+  ["higo","🍇"],["breva","🍇"],["caqui","🍊"],["kaki","🍊"],["persimon","🍊"],
+  ["nispero","🍑"],["membrillo","🍐"],["lichi","🍓"],["pitaya","🍈"],["pitahaya","🍈"],
+  ["carambola","🍋"],["tamarindo","🫘"],["datil","🌰"],["pasa","🍇"],["orejon","🍑"],
+  ["ciruela pasa","🍇"],["aguacate","🥑"],["palta","🥑"],["tomate","🍅"],["aceituna","🫒"],
+  ["oliva","🫒"],["alcaparra","🫒"],["chirimoya","🍐"],["frambuesa","🍓"],
+  // Frutos secos y semillas
+  ["cacahuete","🥜"],["mani","🥜"],["almendra","🥜"],["pistacho","🥜"],["anacardo","🥜"],
+  ["avellana","🌰"],["nuez","🌰"],["macadamia","🥜"],["pecana","🌰"],["pinon","🥜"],
+  ["castana","🌰"],["bellota","🌰"],["pipa","🥜"],["sesamo","🌾"],["ajonjoli","🌾"],
+  ["chia","🌾"],["lino","🌾"],["linaza","🌾"],["amapola","🌾"],["quinoa","🌾"],["quinua","🌾"],
+  // Verduras, hortalizas, tubérculos y setas
+  ["patata","🥔"],["papa","🥔"],["boniato","🍠"],["batata","🍠"],["camote","🍠"],
+  ["yuca","🥔"],["mandioca","🥔"],["name","🥔"],["zanahoria","🥕"],["nabo","🥕"],
+  ["chirivia","🥕"],["remolacha","🥕"],["rabano","🥕"],["rabanito","🥕"],["cebolla","🧅"],
+  ["cebolleta","🧅"],["chalota","🧅"],["calota","🧅"],["calcot","🧅"],["ajo","🧄"],
+  ["puerro","🥬"],["pimiento","🫑"],["picon","🌶️"],["guindilla","🌶️"],["chile","🌶️"],
+  ["jalapeno","🌶️"],["cayena","🌶️"],["habanero","🌶️"],["ajie","🌶️"],["pepino","🥒"],
+  ["pepinillo","🥒"],["calabacin","🥒"],["calabaza","🎃"],["zapallo","🎃"],["berenjena","🍆"],
+  ["brocoli","🥦"],["brecol","🥦"],["romanesco","🥦"],["coliflor","🥦"],["repollo","🥬"],
+  ["col","🥬"],["berza","🥬"],["kale","🥬"],["lechuga","🥬"],["escarola","🥬"],
+  ["canonigo","🥬"],["rucula","🥬"],["endivia","🥬"],["radicchio","🥬"],["espinaca","🥬"],
+  ["acelga","🥬"],["grelo","🥬"],["berro","🥬"],["bok choy","🥬"],["pak choi","🥬"],
+  ["apio","🥬"],["hinojo","🥬"],["alcachofa","🥬"],["cardo","🥬"],["esparrago","🥬"],
+  ["maiz","🌽"],["mazorca","🌽"],["guisante","🫛"],["haba","🫛"],["edamame","🫛"],
+  ["judia","🫘"],["alubia","🫘"],["frijol","🫘"],["garbanzo","🫘"],["lenteja","🫘"],
+  ["soja","🫘"],["soya","🫘"],["azuki","🫘"],["altramuz","🫘"],["brote","🌱"],
+  ["germinado","🌱"],["jengibre","🫚"],["curcuma","🫚"],["wasabi","🫚"],["rabano picante","🫚"],
+  ["champinon","🍄"],["seta","🍄"],["boletus","🍄"],["shiitake","🍄"],["portobello","🍄"],
+  ["nizcalo","🍄"],["rebozuelo","🍄"],["trufa","🍄"],["hongo","🍄"],
+  ["perejil","🌿"],["cilantro","🌿"],["albahaca","🌿"],["menta","🌿"],["hierbabuena","🌿"],
+  ["romero","🌿"],["tomillo","🌿"],["oregano","🌿"],["laurel","🌿"],["eneldo","🌿"],
+  ["salvia","🌿"],["estragón","🌿"],["estragon","🌿"],["cebollino","🌿"],["lemongrass","🌿"],
+  // Panadería, bollería, cereales y pasta
+  ["pan","🍞"],["barra","🥖"],["baguette","🥖"],["chapata","🥖"],["hogaza","🍞"],
+  ["bollo","🥐"],["croissant","🥐"],["cruasan","🥐"],["napolitana","🥐"],["ensaimada","🥐"],
+  ["palmera","🥐"],["magdalena","🧁"],["muffin","🧁"],["cupcake","🧁"],["donut","🍩"],
+  ["rosquilla","🍩"],["churro","🥨"],["porra","🥨"],["pretzel","🥨"],["bagel","🥯"],
+  ["tostada","🍞"],["biscote","🍞"],["colin","🥖"],["picos","🥖"],["regaña","🍘"],
+  ["regana","🍘"],["tortita","🥞"],["pancake","🥞"],["crepe","🥞"],["gofre","🧇"],
+  ["waffle","🧇"],["brioche","🍞"],["biscocho","🍰"],["bizcocho","🍰"],["galleta","🍪"],
+  ["cookie","🍪"],["barquillo","🍪"],["cracker","🍘"],["torta","🫓"],["piadina","🫓"],
+  ["arepa","🫓"],["pita","🫓"],["fajita","🌯"],["burrito","🌯"],["wrap","🌯"],
+  ["taco","🌮"],["empanada","🥟"],["empanadilla","🥟"],["gyoza","🥟"],["dumpling","🥟"],
+  ["pasta","🍝"],["espagueti","🍝"],["macarron","🍝"],["tallarin","🍝"],["fettuccine","🍝"],
+  ["fusilli","🍝"],["penne","🍝"],["ravioli","🥟"],["tortellini","🥟"],["lasana","🍝"],
+  ["canelon","🍝"],["noqui","🥔"],["gnocchi","🥔"],["fideo","🍜"],["ramen","🍜"],
+  ["udon","🍜"],["soba","🍜"],["couscous","🍚"],["cuscus","🍚"],["bulgur","🌾"],
+  ["arroz","🍚"],["risotto","🍚"],["basmati","🍚"],["avena","🥣"],["muesli","🥣"],
+  ["granola","🥣"],["cereal","🥣"],["cornflakes","🥣"],["harina","🌾"],["semola","🌾"],
+  ["salvado","🌾"],["levadura","🌾"],["trigo","🌾"],["centeno","🌾"],["espelta","🌾"],
+  ["cebada","🌾"],["mijo","🌾"],["maicena","🌽"],["polenta","🌽"],
+  // Lácteos, quesos y huevos
+  ["huevo","🥚"],["clara","🥚"],["yema","🥚"],["huevina","🥚"],["leche","🥛"],
+  ["kefir","🥛"],["suero","🥛"],["nata","🥛"],["crema","🥛"],["bechamel","🥛"],
+  ["yogur","🍦"],["yogurt","🍦"],["petit","🍦"],["cuajada","🍦"],["skyr","🍦"],
+  ["natilla","🍮"],["flan","🍮"],["pudding","🍮"],["pudin","🍮"],["mousse","🍮"],
+  ["arroz con leche","🍮"],["tiramisu","🍰"],["queso","🧀"],["cheddar","🧀"],
+  ["mozzarella","🧀"],["parmesano","🧀"],["brie","🧀"],["camembert","🧀"],["roquefort","🧀"],
+  ["gorgonzola","🧀"],["feta","🧀"],["ricotta","🧀"],["requeson","🧀"],["mascarpone","🧀"],
+  ["burgos","🧀"],["manchego","🧀"],["gouda","🧀"],["edam","🧀"],["emmental","🧀"],
+  ["gruyere","🧀"],["provolone","🧀"],["burrata","🧀"],["havarti","🧀"],["halloumi","🧀"],
+  ["scamorza","🧀"],["tetilla","🧀"],["cabrales","🧀"],["idiazabal","🧀"],["philadelphia","🧀"],
+  ["mantequilla","🧈"],["margarina","🧈"],["ghee","🧈"],["manteca","🧈"],
+  // Carnes, aves y embutidos
+  ["pollo","🍗"],["pavo","🍗"],["pechuga","🍗"],["muslo","🍗"],["contramuslo","🍗"],
+  ["alita","🍗"],["codorniz","🍗"],["perdiz","🍗"],["gallina","🍗"],["capon","🍗"],
+  ["pato","🍗"],["magret","🍗"],["confit","🍗"],["nugget","🍗"],["carne","🥩"],
+  ["ternera","🥩"],["vaca","🥩"],["buey","🥩"],["entrecot","🥩"],["chuleton","🥩"],
+  ["solomillo","🥩"],["chuleta","🥩"],["chuletilla","🥩"],["lomo","🥩"],["secreto","🥩"],
+  ["presa","🥩"],["pluma","🥩"],["carrillera","🥩"],["costilla","🥩"],["costillar","🥩"],
+  ["cerdo","🥩"],["cochinillo","🥩"],["cordero","🥩"],["lechal","🥩"],["cabrito","🥩"],
+  ["conejo","🥩"],["ciervo","🥩"],["jabali","🥩"],["morcilla","🥩"],["chorizo","🥩"],
+  ["fuet","🥩"],["salchichon","🥩"],["salami","🥩"],["chistorra","🥩"],["sobrasada","🥩"],
+  ["cecina","🥩"],["mortadela","🥩"],["butifarra","🌭"],["longaniza","🌭"],["salchicha","🌭"],
+  ["frankfurt","🌭"],["bratwurst","🌭"],["bacon","🥓"],["beicon","🥓"],["panceta","🥓"],
+  ["tocineta","🥓"],["tocino","🥓"],["torrezno","🥓"],["jamon","🍖"],["paleta","🍖"],
+  ["paletilla","🍖"],["lacon","🍖"],["codillo","🍖"],["fiambre","🍖"],["pate","🥫"],
+  ["foie","🥫"],["rillettes","🥫"],["hamburguesa","🍔"],["burger","🍔"],["burguer","🍔"],
+  ["kebab","🥙"],["falafel","🧆"],["higado","🥩"],["callos","🍲"],["rabo","🥩"],
+  // Pescados y mariscos
+  ["pescado","🐟"],["merluza","🐟"],["pescadilla","🐟"],["salmon","🐟"],["bacalao","🐟"],
+  ["lubina","🐟"],["dorada","🐟"],["rodaballo","🐟"],["lenguado","🐟"],["gallo","🐟"],
+  ["rape","🐟"],["besugo","🐟"],["sardina","🐟"],["boqueron","🐟"],["anchoa","🐟"],
+  ["caballa","🐟"],["jurel","🐟"],["chicharro","🐟"],["bonito","🐟"],["atun","🐟"],
+  ["melva","🐟"],["emperador","🐟"],["trucha","🐟"],["salmonete","🐟"],["verdel","🐟"],
+  ["palometa","🐟"],["corvina","🐟"],["pargo","🐟"],["panga","🐟"],["tilapia","🐟"],
+  ["abadejo","🐟"],["arenque","🐟"],["anguila","🐟"],["angula","🐟"],["raya","🐟"],
+  ["cazon","🐟"],["mero","🐟"],["sargo","🐟"],["mojama","🐟"],["surimi","🦀"],
+  ["gamba","🦐"],["langostino","🦐"],["camaron","🦐"],["cigala","🦐"],["quisquilla","🦐"],
+  ["bogavante","🦞"],["langosta","🦞"],["centollo","🦀"],["necora","🦀"],["cangrejo","🦀"],
+  ["buey mar","🦀"],["percebe","🐚"],["almeja","🐚"],["berberecho","🐚"],["navaja","🐚"],
+  ["coquina","🐚"],["chirla","🐚"],["mejillon","🦪"],["ostra","🦪"],["vieira","🦪"],
+  ["zamburina","🦪"],["volandeira","🦪"],["calamar","🦑"],["chipiron","🦑"],["sepia","🦑"],
+  ["choco","🦑"],["pota","🦑"],["pulpo","🐙"],["huevas","🍣"],["caviar","🍣"],
+  // Comida preparada, cocina del mundo y aperitivos
+  ["pizza","🍕"],["sushi","🍣"],["maki","🍣"],["nigiri","🍣"],["sashimi","🍣"],
+  ["onigiri","🍙"],["bento","🍱"],["sandwich","🥪"],["bocadillo","🥖"],["bocata","🥖"],
+  ["croqueta","🥟"],["san jacobo","🥩"],["flamenquin","🥩"],["gazpacho","🥣"],["salmorejo","🥣"],
+  ["ajoblanco","🥣"],["sopa","🍲"],["caldo","🍲"],["crema","🥣"],["puchero","🍲"],
+  ["cocido","🍲"],["fabada","🍲"],["potaje","🍲"],["guiso","🍲"],["estofado","🍲"],
+  ["paella","🥘"],["fideua","🥘"],["curry","🍛"],["ensalada","🥗"],["hummus","🥙"],
+  ["guacamole","🥑"],["tzatziki","🥣"],["baba","🍆"],["fondue","🫕"],["palomita","🍿"],
+  ["nachos","🌮"],["totopos","🌮"],["kikos","🌽"],["gusanito","🍿"],["risqueto","🍿"],
+  ["snaks","🍿"],["snack","🍿"],["aperitivo","🍿"],["quimbo","🫒"],["kimbo","🫒"],
+  // Despensa, salsas, aceites y especias
+  ["aceite","🫒"],["vinagre","🫙"],["sal","🧂"],["pimienta","🧂"],["pimenton","🧂"],
+  ["comino","🧂"],["canela","🧂"],["nuez moscada","🧂"],["clavo","🧂"],["azafran","🧂"],
+  ["curry","🍛"],["especia","🧂"],["condimento","🧂"],["colorante","🧂"],["bicarbonato","🧂"],
+  ["salsa","🥫"],["ketchup","🥫"],["mayonesa","🫙"],["mahonesa","🫙"],["alioli","🫙"],
+  ["mostaza","🫙"],["barbacoa","🫙"],["tabasco","🌶️"],["pesto","🫙"],["tahini","🫙"],
+  ["mojosh","🫙"],["chutney","🫙"],["miso","🫙"],["teriyaki","🫙"],["oyster","🫙"],
+  ["concentrado","🥫"],["escabeche","🥫"],["conserva","🥫"],
+  // Dulces, repostería y desayuno
+  ["azucar","🍬"],["sacarina","🍬"],["edulcorante","🍬"],["stevia","🌿"],["panela","🍬"],
+  ["miel","🍯"],["sirope","🍯"],["jarabe","🍯"],["mermelada","🫙"],["confitura","🫙"],
+  ["compota","🫙"],["membrillo","🫙"],["nutella","🍫"],["nocilla","🍫"],["chocolate","🍫"],
+  ["cacao","🍫"],["bombón","🍫"],["bombon","🍫"],["trufa","🍫"],["turron","🍫"],
+  ["polvoron","🍪"],["mantecado","🍪"],["mazapan","🍬"],["caramelo","🍬"],["piruleta","🍭"],
+  ["chicle","🍬"],["gominola","🍬"],["regaliz","🍬"],["nube","🍬"],["chucheria","🍬"],
+  ["chuche","🍬"],["helado","🍨"],["polo","🍦"],["sorbete","🍧"],["granizado","🍧"],
+  ["tarta","🍰"],["pastel","🍰"],["tiramisu","🍰"],["brownie","🍰"],["cheesecake","🍰"],
+  ["pie","🥧"],["coulant","🍰"],["brazo","🍰"],["roscón","🎂"],["roscon","🎂"],
+  ["gelatina","🍮"],["postre","🍮"],
+  // Bebidas y alcohol
+  ["agua","💧"],["soda","🫧"],["gaseosa","🫧"],["sifon","🫧"],["tonica","🫧"],
+  ["zumo","🧃"],["jugo","🧃"],["nectar","🧃"],["batido","🥤"],["smoothie","🥤"],
+  ["horchata","🥛"],["refresco","🥤"],["cola","🥤"],["cocacola","🥤"],["fanta","🥤"],
+  ["sprite","🥤"],["aquarius","🥤"],["nestea","🧊"],["isotonica","🥤"],["energetica","🥤"],
+  ["limonada","🍋"],["naranjada","🍊"],["cafe","☕"],["espresso","☕"],["capuchino","☕"],
+  ["latte","☕"],["achicoria","☕"],["te","🍵"],["infusion","🍵"],["manzanilla","🍵"],
+  ["tila","🍵"],["poleo","🍵"],["rooibos","🍵"],["hibisco","🍵"],["mate","🧉"],
+  ["cerveza","🍺"],["birra","🍺"],["clara","🍺"],["radler","🍺"],["sidra","🍺"],
+  ["vino","🍷"],["tinto","🍷"],["blanco","🍷"],["rosado","🍷"],["vermut","🍷"],
+  ["vermouth","🍷"],["jerez","🍷"],["oporto","🍷"],["sangria","🍷"],["tinto verano","🍷"],
+  ["cava","🍾"],["champan","🍾"],["champagne","🍾"],["prosecco","🍾"],["spumante","🍾"],
+  ["whisky","🥃"],["whiskey","🥃"],["ron","🥃"],["ginebra","🍸"],["gin","🍸"],
+  ["vodka","🍸"],["tequila","🍸"],["mezcal","🍸"],["brandy","🥃"],["coñac","🥃"],
+  ["conac","🥃"],["orujo","🥃"],["pacharan","🥃"],["anis","🥃"],["licor","🥃"],
+  ["baileys","🥃"],["aperol","🍹"],["campari","🍹"],["mojito","🍹"],["hielo","🧊"],
+  ["kombucha","🧃"],
+  // Limpieza, hogar y papel
+  ["papel","🧻"],["servilleta","🧻"],["panuelo","🧻"],["kleenex","🧻"],["clinex","🧻"],
+  ["detergente","🧴"],["suavizante","🧴"],["quitamanchas","🧴"],["lejia","🧴"],["amoniaco","🧴"],
+  ["desinfectante","🧴"],["limpiacristales","🧴"],["limpiamuebles","🧴"],["limpiador","🧴"],
+  ["fregasuelos","🧴"],["desengrasante","🧴"],["antical","🧴"],["lavavajillas","🫧"],
+  ["fairy","🫧"],["estropajo","🧽"],["esponja","🧽"],["bayeta","🧽"],["gamuza","🧽"],
+  ["trapo","🧽"],["fregona","🧹"],["mopa","🧹"],["escoba","🧹"],["recogedor","🧹"],
+  ["plumero","🧹"],["guante","🧤"],["pinza","📎"],["percha","🧥"],["basura","🗑️"],
+  ["ambientador","🌸"],["vela","🕯️"],["cerilla","🔥"],["mechero","🔥"],["encendedor","🔥"],
+  ["pila","🔋"],["bateria","🔋"],["bombilla","💡"],["cinta","📦"],["pegamento","🧴"],
+  ["insecticida","🦟"],["antimosquito","🦟"],["repelente","🦟"],["limpieza","🧽"],
+  // Higiene personal, farmacia, bebé y mascotas
+  ["jabon","🧼"],["champu","🧴"],["acondicionador","🧴"],["mascarilla","🧴"],["gel","🧴"],
+  ["desodorante","🧴"],["colonia","🧴"],["perfume","🧴"],["locion","🧴"],["crema","🧴"],
+  ["serum","🧴"],["tonico","🧴"],["maquillaje","💄"],["pintalabios","💄"],["rimel","💄"],
+  ["cepillo","🪥"],["peine","🪮"],["chupete","👶"],["biberon","🍼"],["panal","👶"],
+  ["toallita","🧻"],["algodon","🧻"],["bastoncillo","🧻"],["compresa","🩹"],["tampon","🩹"],
+  ["salvaslip","🩹"],["cuchilla","🪒"],["maquinilla","🪒"],["espuma","🧴"],["cera","🧴"],
+  ["preservativo","📦"],["lubricante","🧴"],["tirita","🩹"],["venda","🩹"],["gasa","🩹"],
+  ["esparadrapo","🩹"],["betadine","🩹"],["alcohol","🧴"],["agua oxigenada","🧴"],
+  ["ibuprofeno","💊"],["paracetamol","💊"],["aspirina","💊"],["vitamina","💊"],["pastilla","💊"],
+  ["jarabe","🧴"],["colirio","💧"],["suero fisiologico","💧"],["termometro","🌡️"],
+  ["pienso","🐾"],["golosina perro","🦴"],["hueso","🦴"],["arena","🐱"],["collar","🐾"],
+  ["comida mascota","🐾"]
+];
+const ICON_FALLBACKS=[["fruta","🍎"],["verdura","🥦"],["hortaliza","🥬"],["vegetal","🥦"],["bote","🫙"],["tarro","🫙"],["lata","🥫"],["bebida","🥤"],["postre","🍮"],["dulce","🍬"],["carne","🥩"],["pescado","🐟"],["marisco","🦐"],["lacteo","🥛"],["despensa","🫙"],["comida","🍽️"],["alimento","🧺"]];
+// Antiguo listado de subcadenas: se usa solo para detectar y reparar iconos
+// erróneos guardados por versiones anteriores (p. ej. «aguacate»→💧, «salmón»→🧂).
+const LEGACY_ICONS=[["huevo","🥚"],["leche","🥛"],["queso","🧀"],["yogur","🍦"],["mantequilla","🧈"],["ghee","🧈"],["pan","🍞"],["pasta","🍝"],["arroz","🍚"],["patata","🥔"],["tomate","🍅"],["zanahoria","🥕"],["pimiento","🫑"],["puerro","🥬"],["cebolla","🧅"],["ajo","🧄"],["manzana","🍎"],["platano","🍌"],["naranja","🍊"],["mandarina","🍊"],["clementina","🍊"],["limon","🍋"],["fresa","🍓"],["uva","🍇"],["pollo","🍗"],["carne","🥩"],["pescado","🐟"],["atun","🐟"],["jamon","🍖"],["cafe","☕"],["te","🍵"],["vino","🍷"],["cerveza","🍺"],["agua","💧"],["zumo","🧃"],["aceite","🫒"],["sal","🧂"],["azucar","🍬"],["harina","🌾"],["chocolate","🍫"],["galleta","🍪"],["papel","🧻"],["detergente","🧴"],["jabon","🧼"],["champu","🧴"],["limpieza","🧽"],["bote","🫙"],["fruta","🍎"],["verdura","🥦"]];
 let token="", me=null;
 let products=[], frequent=[], expandedId=null, filter="all", tab="products", dest="buy";
 let currentId=null, priceCache={}, knownStores=[];
@@ -715,7 +956,7 @@ function updatePriceHint(prefix){
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function fmt(n){return Number(n||0).toLocaleString("es-ES",{maximumFractionDigits:2})}
 function eur(n){return n==null?"":Number(n).toLocaleString("es-ES",{style:"currency",currency:"EUR"})}
-const COUNTABLE=new Set(["ud","paquete","botella","lata","bote","caja","bolsa","docena"]);
+const COUNTABLE=new Set(["ud","paquete","botella","lata","bote","caja","bolsa","docena","bandeja"]);
 function isCountable(unit){return COUNTABLE.has(unit)}
 function stepFor(unit){return unit==="g"?50:unit==="ml"?100:unit==="kg"?0.1:unit==="L"?0.5:1}
 function hasStepPicker(unit){return isCountable(unit)||unit==="kg"}
@@ -745,6 +986,7 @@ const RASPBERRY_RE=/\bframbuesas?\b/;
 const KEFIR_RE=/\bkefir(?:es)?\b/;
 const QUIMBO_RE=/\b(?:quimbos?|kimbos?)\b/;
 const CHIRIMOYA_RE=/\bchirimoyas?\b/;
+const AVOCADO_RE=/\baguacates?\b/;
 function isToothpaste(name){return TOOTHPASTE_RE.test(normIconName(name))}
 function isToothbrush(name){return TOOTHBRUSH_RE.test(normIconName(name))}
 function isBakingPaper(name){return BAKING_PAPER_RE.test(normIconName(name))}
@@ -753,6 +995,7 @@ function isRaspberry(name){return RASPBERRY_RE.test(normIconName(name))}
 function isKefir(name){return KEFIR_RE.test(normIconName(name))}
 function isQuimbo(name){return QUIMBO_RE.test(normIconName(name))}
 function isChirimoya(name){return CHIRIMOYA_RE.test(normIconName(name))}
+function isAvocado(name){return AVOCADO_RE.test(normIconName(name))}
 // Tubo de dentífrico dibujado (no hay emoji): blanco/azul, tapón abajo y
 // franja ondulada, sin texto. El icono GUARDADO sigue siendo 🪥 (compatible
 // con la nube y las demás apps); el tubo se pinta por el nombre, así un
@@ -886,6 +1129,82 @@ const CHIRIMOYA_SVG='<svg class="tp-icon" viewBox="0 0 64 64" aria-hidden="true"
   +'<path d="M17.5 44q6.5 5 13 0M33.5 44q6.5 5 13 0M25 51q7 4 14 0" fill="none" stroke="#365314" stroke-width="1.6" stroke-linecap="round" opacity=".65"/>'
   +'<path d="M19.5 25q5 3.6 10 0M35.5 25q5 3.6 10 0M25 32.5q7 4.4 14 0" fill="none" stroke="#a3e635" stroke-width="1.1" stroke-linecap="round" opacity=".65"/>'
   +'</svg>';
+function iconTokens(s){return normIconName(s).replace(/[^a-z0-9]+/g," ").trim().split(" ").filter(Boolean)}
+function iconWordCandidates(w){
+  const out=[w];
+  if(w.length>3&&w.endsWith("ces"))out.push(w.slice(0,-3)+"z");
+  if(w.length>3&&w.endsWith("es"))out.push(w.slice(0,-2));
+  if(w.length>2&&w.endsWith("s"))out.push(w.slice(0,-1));
+  return out;
+}
+function iconWordMatches(tok,key){
+  if(tok===key)return true;
+  if(tok.length>3&&tok.endsWith("ces")&&tok.slice(0,-3)+"z"===key)return true;
+  if(tok.length>3&&tok.endsWith("es")&&tok.slice(0,-2)===key)return true;
+  if(tok.length>2&&tok.endsWith("s")&&tok.slice(0,-1)===key)return true;
+  return false;
+}
+const ICON_WORDS_MAP=new Map();
+const ICON_PHRASE_LIST=[];
+const ICON_FALLBACK_MAP=new Map();
+for(const[k,v]of ICON_PHRASES){
+  const parts=iconTokens(k);
+  if(parts.length>1)ICON_PHRASE_LIST.push({parts,emoji:v,len:parts.length,chars:k.length});
+  else if(parts.length===1&&!ICON_WORDS_MAP.has(parts[0]))ICON_WORDS_MAP.set(parts[0],v);
+}
+for(const[k,v]of ICONS){
+  const parts=iconTokens(k);
+  if(parts.length>1)ICON_PHRASE_LIST.push({parts,emoji:v,len:parts.length,chars:k.length});
+  else if(parts.length===1&&!ICON_WORDS_MAP.has(parts[0]))ICON_WORDS_MAP.set(parts[0],v);
+}
+for(const[k,v]of ICON_FALLBACKS){
+  const parts=iconTokens(k);
+  if(parts.length===1&&!ICON_FALLBACK_MAP.has(parts[0]))ICON_FALLBACK_MAP.set(parts[0],v);
+}
+function lookupIconEmoji(name){
+  const toks=iconTokens(name);
+  if(!toks.length)return "";
+  // 1) Frases de varias palabras (p. ej. «manzana verde», «patatas fritas», «papel higienico»).
+  let bestPhrase=null;
+  for(const p of ICON_PHRASE_LIST){
+    const plen=p.len;
+    if(plen>toks.length)continue;
+    for(let i=0;i<=toks.length-plen;i++){
+      let ok=true;
+      for(let j=0;j<plen;j++){
+        if(!iconWordMatches(toks[i+j],p.parts[j])){ok=false;break}
+      }
+      if(ok){
+        if(!bestPhrase||plen>bestPhrase.len||(plen===bestPhrase.len&&i<bestPhrase.pos)||(plen===bestPhrase.len&&i===bestPhrase.pos&&p.chars>bestPhrase.chars)){
+          bestPhrase={emoji:p.emoji,len:plen,pos:i,chars:p.chars};
+        }
+        break;
+      }
+    }
+  }
+  if(bestPhrase)return bestPhrase.emoji;
+  // 2) Palabra exacta o plural (gana la primera palabra reconocida del nombre,
+  //    así «yogur de fresa»→🍦, «zumo de naranja»→🧃, «galletas de chocolate»→🍪).
+  for(const tok of toks){
+    const cands=iconWordCandidates(tok);
+    for(const c of cands){
+      if(ICON_WORDS_MAP.has(c))return ICON_WORDS_MAP.get(c);
+    }
+  }
+  // 3) Genéricos de último recurso (fruta, verdura, bote, lata, bebida…).
+  for(const tok of toks){
+    const cands=iconWordCandidates(tok);
+    for(const c of cands){
+      if(ICON_FALLBACK_MAP.has(c))return ICON_FALLBACK_MAP.get(c);
+    }
+  }
+  return "";
+}
+function legacyIconFor(name){
+  const n=normIconName(name);
+  for(const[k,v]of LEGACY_ICONS)if(n.includes(k))return v;
+  return "";
+}
 function iconFor(name,fallback){
   if(isToothpaste(name)||isToothbrush(name))return"🪥";
   if(isBakingPaper(name))return"📜";
@@ -894,7 +1213,10 @@ function iconFor(name,fallback){
   if(isKefir(name))return"🥛";
   if(isQuimbo(name))return"🫒";
   if(isChirimoya(name))return"🍐";
-  const n=normIconName(name);for(const[k,v]of ICONS)if(n.includes(normIconName(k)))return v;return fallback||"🧺"}
+  if(isAvocado(name))return"🥑";
+  const found=lookupIconEmoji(name);
+  if(found)return found;
+  return fallback||"🧺"}
 function productIcon(name,fallback){
   if(isToothpaste(name)){if(!fallback||["🪥","🧺","🍝"].includes(fallback))return"🪥";return fallback}
   if(isToothbrush(name)){if(!fallback||fallback==="🧺"||fallback==="🍝")return"🪥";return fallback}
@@ -904,6 +1226,9 @@ function productIcon(name,fallback){
   if(isKefir(name)){if(!fallback||["🧺","🥛","🍦","🍶","🫙"].includes(fallback))return"🥛";return fallback}
   if(isQuimbo(name)){if(!fallback||["🧺","🫒","🥒"].includes(fallback))return"🫒";return fallback}
   if(isChirimoya(name)){if(!fallback||["🧺","🍐","🍏","🍈"].includes(fallback))return"🍐";return fallback}
+  if(isAvocado(name)){if(!fallback||["🧺","💧","🥑"].includes(fallback))return"🥑";return fallback}
+  const found=lookupIconEmoji(name);
+  if(found&&(!fallback||fallback==="🧺"||(fallback!==found&&fallback===legacyIconFor(name))))return found;
   return iconFor(name,fallback)}
 // Para pintar: SVGs propios en dentífrico, papel de horno, film, frambuesa, kéfir, quimbos y chirimoya; el resto, su emoji escapado.
 function productIconHtml(name,fallback){
@@ -1218,7 +1543,7 @@ function matchRecipe(db,name){
   return best;
 }
 function parseRecipeText(text){
-  const unitWords={kg:"kg",kilo:"kg",kilos:"kg",g:"g",gramo:"g",gramos:"g",l:"L",litro:"L",litros:"L",ml:"ml",ud:"ud",unidad:"ud",unidades:"ud",paquete:"paquete",paquetes:"paquete",botella:"botella",botellas:"botella",lata:"lata",latas:"lata",bote:"bote",botes:"bote",caja:"caja",cajas:"caja",docena:"docena",docenas:"docena",bolsa:"bolsa",bolsas:"bolsa",cucharada:"cucharada",cucharadas:"cucharada",cucharadita:"cucharadita",cucharaditas:"cucharadita",pizca:"pizca"};
+  const unitWords={kg:"kg",kilo:"kg",kilos:"kg",g:"g",gramo:"g",gramos:"g",l:"L",litro:"L",litros:"L",ml:"ml",ud:"ud",unidad:"ud",unidades:"ud",paquete:"paquete",paquetes:"paquete",botella:"botella",botellas:"botella",lata:"lata",latas:"lata",bote:"bote",botes:"bote",caja:"caja",cajas:"caja",docena:"docena",docenas:"docena",bolsa:"bolsa",bolsas:"bolsa",bandeja:"bandeja",bandejas:"bandeja",cucharada:"cucharada",cucharadas:"cucharada",cucharadita:"cucharadita",cucharaditas:"cucharadita",pizca:"pizca"};
   const fractions={"½":0.5,"¼":0.25,"¾":0.75};const out=[];
   for(const raw of String(text||"").split(/\r?\n/)){
     let line=raw.replace(/^\s*[-•*·]\s*/,"").trim();
@@ -2764,7 +3089,7 @@ async function analyzeTicketAi(via){
       const prompt="Lee este ticket de compra español y devuelve SOLO JSON con esta forma: "
         +'{"store":"nombre de la tienda o \"\"","address":"dirección de la tienda tal como se lea en el ticket o \"\"","date":"AAAA-MM-DD o \"\"","total":0.00,"lines":[{"name":"producto con nombre claro en español","quantity":1,"unit":"ud","price":0.00,"category":"Despensa"}]}. '
         +"address es la dirección postal de la tienda (calle, número, código postal y localidad) solo si se lee en el ticket; si no se lee, \"\" sin inventarla. "
-        +"Unidades permitidas: ud, kg, g, L, ml, paquete, botella, lata, bote, caja, docena, bolsa. "
+        +"Unidades permitidas: ud, kg, g, L, ml, paquete, botella, lata, bote, caja, docena, bolsa, bandeja. "
         +"Categorías permitidas: Despensa, Fruta y verdura, Carne y pescado, Lácteos, Bebidas, Limpieza, Higiene, Otros. "
         +"price es el precio total pagado por esa línea en euros (número, con punto decimal). "
         +"Ignora subtotales, IVA, descuentos, bolsas de la compra y líneas que no sean productos. "
@@ -3013,7 +3338,7 @@ async function analyzeRecipeAi(via){
     }else{
       const prompt="Lee esta receta (foto o captura) y devuelve SOLO JSON con esta forma: "
         +'{"title":"nombre de la receta o \"\"","servings":4,"ingredients":[{"name":"ingrediente","quantity":1,"unit":"ud","category":"Despensa","optional":false}]}. '
-        +"Unidades permitidas: ud, kg, g, L, ml, paquete, botella, lata, bote, caja, docena, bolsa, cucharada, cucharadita, pizca. "
+        +"Unidades permitidas: ud, kg, g, L, ml, paquete, botella, lata, bote, caja, docena, bolsa, bandeja, cucharada, cucharadita, pizca. "
         +"Categorías permitidas: Despensa, Fruta y verdura, Carne y pescado, Lácteos, Bebidas, Limpieza, Higiene, Otros. "
         +"Cantidades como números con punto decimal, tal como vienen en la receta"
         +(servings?(", sin escalar: la persona quiere "+servings+" raciones y revisará las cantidades"):"")
