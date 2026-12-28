@@ -72,7 +72,14 @@ Sin sesión no se intenta conectar a ningún sitio.
   dentro de la app con Google o correo, entra con un código de invitación y la
   lista se sincroniza entre todos (sondeo cada ~5 s, cola de cambios sin
   conexión, gana el cambio más reciente, inicial de quién tocó cada artículo).
-  La lista local se conserva aparte y se puede volver a ella. La clave de
+  Al compartir una lista local, la compartida sustituye a su pestaña en la
+  misma posición (sin duplicarla; la copia local queda guardada internamente).
+  Pulsando la pestaña compartida se puede «Dejar de compartir» (dueño: si hay
+  más participantes la lista pasa al más antiguo y los demás la conservan; si
+  está solo se borra del servidor) o «Abandonar lista» (los demás siguen
+  igual), quedándose una copia local con productos e historial y avisando si
+  hay cambios sin subir. La barra de sincronización muestra el error concreto
+  si una subida falla y al tocarla reintenta. La clave de
   Gemini de cada usuario no se sincroniza; con sesión, la lectura de fotos
   usa la IA central del servidor (ver arriba). En «Cambiar servidor (avanzado)»,
   dentro de la cuenta, se puede usar otro proyecto Supabase pegando su URL y

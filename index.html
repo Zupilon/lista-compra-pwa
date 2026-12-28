@@ -354,7 +354,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
     <button class="avatar account-avatar" id="accountAvatar" title="Cuenta: iniciar sesión o registrarse" aria-label="Cuenta: iniciar sesión o registrarse" onclick="openAccount()"></button>
   </div>
   <div class="summaryrow"><div class="summary" id="summary"></div><button class="updatebtn" id="manualUpdateBtn" title="Buscar y aplicar la última versión sin cerrar la app" onclick="checkForUpdate()">↻ Actualizar</button></div>
-  <div class="syncbar hidden" id="syncBar" title="Lista compartida" onclick="openAccount()"></div>
+  <div class="syncbar hidden" id="syncBar" title="Lista compartida" onclick="onSyncBar()"></div>
   <div class="listrow">
     <div class="listtabs" id="listTabs"></div>
   </div>
@@ -2624,7 +2624,7 @@ function sbSession(){return sbRead(SB_SESSION_KEY,null)}
 function sbUser(){const s=sbSession();return s&&s.user?s.user:null}
 function sbState(){
   const s=sbRead(SB_STATE_KEY,null);
-  const base={mode:"local",list:null,members:[],pendingDeletes:[],userId:null};
+  const base={mode:"local",list:null,members:[],pendingDeletes:[],userId:null,originLocalListId:null};
   return s&&typeof s==="object"?{...base,...s}:base;
 }
 function saveSbState(s){sbWrite(SB_STATE_KEY,s)}
@@ -2651,12 +2651,68 @@ function touchProduct(p){
   const u=sbUser();
   if(isSharedMode()&&u)p.updatedBy=u.id;
 }
+// El mismo instante puede venir en dos formatos de texto: el local
+// (nowIso, «...Z») y el del servidor PostgREST («...+00:00»). Comparar
+// como texto marcaba eternamente «por subir» lo ya subido: se comparan
+// instantes, no textos.
+function sbSameInstant(a,b){
+  if(!a||!b)return false;
+  const ta=Date.parse(a),tb=Date.parse(b);
+  return !Number.isNaN(ta)&&!Number.isNaN(tb)&&ta===tb;
+}
+function sbNormIso(v){
+  const t=Date.parse(v||"");
+  return Number.isNaN(t)?v:new Date(t).toISOString();
+}
+// Local de la que nació la compartida: su pestaña queda sustituida por la
+// compartida (misma posición) y sus datos se conservan internamente por
+// si se sale de la compartida. En listas creadas antes de guardar el
+// vínculo se deduce con heurística segura (eres el dueño, mismo nombre y
+// casi todos los productos coinciden) y se guarda para el futuro.
+function sbOriginLocalListId(){
+  const s=sbState(),u=sbUser();
+  if(!u||!s.list)return null;
+  const store=loadListsStore();
+  if(s.originLocalListId&&store.lists.some(l=>l.id===s.originLocalListId))
+    return s.originLocalListId;
+  const me=(s.members||[]).find(m=>m.user_id===u.id);
+  if(!me||me.role!=="owner")return null;
+  const sharedNames=new Set(loadSharedDb().products
+    .map(x=>String(x.name||"").trim().toLowerCase()).filter(Boolean));
+  if(!sharedNames.size)return null;
+  for(const l of store.lists){
+    if(l.name.trim().toLowerCase()!==String(s.list.name||"").trim().toLowerCase())
+      continue;
+    const names=l.db.products.map(x=>String(x.name||"").trim().toLowerCase())
+      .filter(Boolean);
+    if(!names.length)continue;
+    const hits=names.filter(n=>sharedNames.has(n)).length;
+    if(hits>=Math.max(1,Math.ceil(names.length*0.8))){
+      const st=sbState();
+      if(st.list&&st.list.id===s.list.id){
+        st.originLocalListId=l.id;saveSbState(st);
+      }
+      return l.id;
+    }
+  }
+  return null;
+}
 function sbPendingCount(){
-  if(!isSharedMode())return 0;
+  if(!sbState().list)return 0;
   const db=loadSharedDb(),s=sbState();
-  return db.products.filter(p=>!p.remoteId||p.updatedAt!==p.syncedAt).length
+  return db.products.filter(p=>!p.remoteId||!sbSameInstant(p.updatedAt,p.syncedAt)).length
     +db.movements.filter(m=>!m.remoteId||!m.synced).length
     +(s.pendingDeletes||[]).length;
+}
+function sbMyRole(){
+  const s=sbState(),u=sbUser();
+  if(!u||!s.list)return null;
+  if(s.list.owner_id&&s.list.owner_id===u.id)return "owner";
+  const m=(s.members||[]).find(x=>x.user_id===u.id);
+  return m?m.role:null;
+}
+function sbLeaveLabel(){
+  return sbMyRole()==="owner"?"Dejar de compartir":"Abandonar lista";
 }
 function sbMemberName(userId){
   const m=sbState().members.find(x=>x.user_id===userId);
@@ -2706,7 +2762,22 @@ function sbFriendlyError(err){
     return "No existe ningún usuario con ese nombre. Revisa cómo se escribe o invítale por correo o con el enlace.";
   if(/already.*member|ya eres miembro|ya estás en la lista/.test(low))
     return "Ya eres miembro de esa lista.";
-  return raw||"Algo ha fallado. Inténtalo otra vez.";
+  const code=String((err&&err.data&&err.data.code)||"");
+  if(code==="42501"||/row-level security|permission denied/.test(low))
+    return "El servidor ha rechazado el cambio por permisos (RLS"+(code?", código "+code:"")+"): puede que ya no seas miembro de la lista o que en Supabase falte ejecutar el archivo supabase-lista-compartida.sql. Los cambios quedan en el teléfono.";
+  if(code==="23505"||/duplicate key|unique constraint/.test(low))
+    return "El servidor dice que ese dato ya existe (código 23505) y ha rechazado la subida. Los cambios quedan en el teléfono; inténtalo otra vez.";
+  if(code==="23503"||/foreign key/.test(low))
+    return "El servidor ha rechazado la subida porque apunta a algo que ya no existe en la lista (código 23503). Los cambios quedan en el teléfono.";
+  if(code==="23502"||/not-null|null value in column/.test(low))
+    return "El servidor ha rechazado la subida porque falta un dato obligatorio (código 23502). Los cambios quedan en el teléfono.";
+  if(code==="22P02"||/invalid input syntax/.test(low))
+    return "El servidor ha rechazado la subida por un dato con formato no válido (código 22P02). Los cambios quedan en el teléfono.";
+  if(err&&err.status>=500)
+    return "El servidor ha fallado (error "+err.status+"). Los cambios quedan en el teléfono y se reintentará.";
+  if(raw)return raw+(code&&!raw.includes(code)?" (código "+code+")":"")
+    +(err&&err.status?" (error "+err.status+")":"");
+  return "Algo ha fallado. Inténtalo otra vez.";
 }
 async function sbFetch(path,opts={},retry=true){
   const cfg=sbConfig();
@@ -2938,7 +3009,7 @@ async function sbCreateList(nameOverride){
   try{
     const list=await sbRpc("create_shared_list",{list_name:name});
     sbGen++;
-    const local=loadDb(),u=sbUser(),db=emptyDb();
+    const origin=activeLocalList(),local=origin.db,u=sbUser(),db=emptyDb();
     const remoteByLocalId={};
     db.products=local.products.map(p=>{
       const remoteId=sbUuid();remoteByLocalId[p.id]=remoteId;
@@ -2953,7 +3024,7 @@ async function sbCreateList(nameOverride){
       members:[{user_id:u.id,role:"owner",
         display_name:(u.user_metadata||{}).display_name
           ||(u.user_metadata||{}).full_name||String(u.email||"").split("@")[0]}],
-      pendingDeletes:[],userId:u.id});
+      pendingDeletes:[],userId:u.id,originLocalListId:origin.id});
     expandedId=null;renderSharedSection();updateSyncBar();
     await refresh().catch(()=>{});
     await syncShared(false);
@@ -2972,7 +3043,7 @@ async function sbJoinWithCode(code){
     sbGen++;
     sbWrite(SB_DB_KEY,emptyDb());
     saveSbState({mode:"shared",list,members:[],pendingDeletes:[],
-      userId:sbUser().id});
+      userId:sbUser().id,originLocalListId:null});
     try{localStorage.removeItem(PENDING_INVITE_KEY)}catch(e){}
     expandedId=null;renderSharedSection();updateSyncBar();
     await syncShared(false);
@@ -2985,18 +3056,94 @@ async function sbJoinWithCode(code){
 async function sbJoinList(){
   return sbJoinWithCode($("sbJoinCodeInput")?$("sbJoinCodeInput").value:"");
 }
+// Al salir de la compartida queda una copia local en su posición: la
+// local de origen actualizada con productos e historial de la
+// compartida, o una local nueva creada desde esa copia si no había
+// origen (p. ej. te uniste a la lista de otra persona).
+function sbMaterializeLocalCopy(snap){
+  const store=loadListsStore();
+  const shared=snap.db||emptyDb();
+  const db=normalizeDb({
+    products:(shared.products||[]).map(x=>{
+      const{remoteId,syncedAt,updatedBy,...rest}=x;return rest;}),
+    movements:(shared.movements||[]).map(x=>{
+      const{remoteId,remoteProductId,createdBy,synced,...rest}=x;return rest;}),
+    nextProductId:shared.nextProductId,nextMovementId:shared.nextMovementId});
+  let list=snap.originId
+    ?store.lists.find(l=>l.id===snap.originId):null;
+  if(list){
+    if(db.products.length||db.movements.length)list.db=db;
+    list.name=snap.name;
+  }else{
+    if(!db.products.length&&!db.movements.length)return null;
+    let name=snap.name;
+    if(store.lists.some(l=>l.name.trim().toLowerCase()
+        ===name.trim().toLowerCase()))name=name+" (mi copia)";
+    list={id:newListId(),name,db};
+    store.lists.push(list);
+  }
+  store.activeListId=list.id;
+  saveListsStore(store);
+  try{localStorage.setItem(DB_KEY,JSON.stringify(store.lists[0].db))}catch(e){}
+  return list.id;
+}
 async function sbLeaveList(){
   const s=sbState();if(!s.list)return;
-  if(!confirm("¿Salir de la lista compartida «"+s.list.name+"»? Dejarás de verla y de sincronizar. Tu lista local no se toca."))return;
+  const owner=sbMyRole()==="owner",u=sbUser();
+  const others=(s.members||[]).filter(m=>!u||m.user_id!==u.id);
+  let msg;
+  if(owner&&others.length){
+    const next=others.length===1?others[0].display_name:"";
+    msg="¿Dejar de compartir «"+s.list.name+"»? La lista pasará a ser de "
+      +(next?"«"+next+"»":"otro participante (el más antiguo)")
+      +" y los demás seguirán viéndola y sincronizándola; desde la app "
+      +"no se les puede quitar el acceso. Tú dejarás de verla como "
+      +"compartida y te quedarás una copia local con tus productos e historial.";
+  }else if(owner){
+    msg="¿Dejar de compartir «"+s.list.name+"»? Estás solo en ella: "
+      +"la lista se borrará del servidor y volverá a ser local en tu "
+      +"teléfono, con tus productos e historial.";
+  }else{
+    msg="¿Abandonar la lista «"+s.list.name+"»? Dejarás de verla y de "
+      +"sincronizar; los demás seguirán igual. Te quedarás una copia "
+      +"local con los productos e historial actuales.";
+  }
+  const pending=sbPendingCount();
+  if(pending>0){
+    if(confirm("Tienes "+pending+" cambio"+(pending===1?"":"s")
+        +" sin subir: si sales ahora no llegarán a los demás.\n\n"
+        +"Pulsa Aceptar para sincronizar antes de salir, o Cancelar "
+        +"para decidir si sales igualmente.")){
+      if(!isSharedMode()){
+        const st=sbState();st.mode="shared";saveSbState(st);
+      }
+      await syncShared(true);
+      await refresh().catch(()=>{});
+      const left=sbPendingCount();
+      if(left>0&&!confirm("Siguen quedando "+left+" cambio"
+          +(left===1?"":"s")+" sin subir"
+          +(sbStatus.kind==="error"?": "+sbStatus.msg:"")
+          +". ¿Salir igualmente? No llegarán a los demás."))return;
+      if(left===0&&!confirm(msg))return;
+    }else if(!confirm(msg+"\n\n¿Salir igualmente sin subir esos "
+        +pending+" cambios?"))return;
+  }else if(!confirm(msg))return;
   try{
+    const snap={name:s.list.name,originId:sbOriginLocalListId(),
+      db:loadSharedDb()};
     await sbRpc("leave_shared_list",{p_list_id:s.list.id});
     sbGen++;
+    sbMaterializeLocalCopy(snap);
     saveSbState({mode:"local",list:null,members:[],pendingDeletes:[],
-      userId:sbUser()?sbUser().id:null});
+      userId:sbUser()?sbUser().id:null,originLocalListId:null});
     sbRemove(SB_DB_KEY);expandedId=null;
+    closeModal("shareModal");
     renderSharedSection();updateSyncBar();
     await refresh().catch(()=>{});
-    sbMsg("Has salido de la lista compartida. Estás en tu lista local.",false);
+    const done=owner
+      ?"Has dejado de compartir «"+snap.name+"». Ahora es tu lista local."
+      :"Has abandonado «"+snap.name+"». Te queda una copia local.";
+    toast(done);sbMsg(done,false);
   }catch(e){sbMsg(sbFriendlyError(e),true)}
 }
 async function sbSetMode(mode){
@@ -3055,15 +3202,15 @@ function sbApplyRemoteProduct(db,row){
       row.price_mode||"total",home||buy||1,row.unit||"ud",
       row.price_bags==null?null:Number(row.price_bags)),
     minStock:row.low_threshold==null?1:Number(row.low_threshold),
-    sortOrder:row.sort_order||0,updatedAt:row.updated_at,
-    updatedBy:row.updated_by||null,syncedAt:row.updated_at};
+    sortOrder:row.sort_order||0,updatedAt:sbNormIso(row.updated_at),
+    updatedBy:row.updated_by||null,syncedAt:sbNormIso(row.updated_at)};
   if(i<0){db.products.push({id:db.nextProductId++,...fields});return true}
   const p=db.products[i];
   if(Date.parse(row.updated_at)>Date.parse(p.updatedAt||0)){
     Object.assign(p,fields);return true;
   }
-  if(Date.parse(row.updated_at)===Date.parse(p.updatedAt||0)
-    &&p.syncedAt!==row.updated_at){p.syncedAt=row.updated_at;return true}
+  if(sbSameInstant(row.updated_at,p.updatedAt)
+    &&p.syncedAt!==p.updatedAt){p.syncedAt=p.updatedAt;return true}
   return false;
 }
 function sbSyncValid(tok){
@@ -3132,7 +3279,7 @@ async function sbPush(tok){
       if(prod)m.remoteProductId=prod.remoteId;
     }
   }
-  const pending=db.products.filter(p=>p.updatedAt!==p.syncedAt);
+  const pending=db.products.filter(p=>!sbSameInstant(p.updatedAt,p.syncedAt));
   if(pending.length){
     const rows=await sbFetch("/rest/v1/products?on_conflict=id",{method:"POST",
       headers:{"Prefer":"resolution=merge-duplicates,return=representation"},
@@ -3206,7 +3353,9 @@ function sbStatusText(){
   const pending=sbPendingCount();
   if(sbStatus.kind==="offline")
     return "📴 Sin conexión"+(pending?" · "+pending+" pendiente"+(pending===1?"":"s"):"");
-  if(sbStatus.kind==="error")return "⚠️ "+sbStatus.msg;
+  if(sbStatus.kind==="error")
+    return "⚠️ "+(pending?pending+" cambio"+(pending===1?"":"s")
+      +" por subir: ":"")+sbStatus.msg+" · toca para reintentar";
   if(pending)return "⏳ "+pending+" cambio"+(pending===1?"":"s")+" por subir";
   return "✓ Sincronizado";
 }
@@ -3217,6 +3366,23 @@ function updateSyncBar(){
   if(s.mode!=="shared"||!s.list){bar.classList.add("hidden");bar.textContent="";return}
   bar.classList.remove("hidden");
   bar.textContent="👨‍👩‍👧 "+s.list.name+" · "+sbStatusText();
+  bar.title=(sbStatus.kind==="error"||sbStatus.kind==="offline"
+    ||sbPendingCount()>0)
+    ?"Toca para reintentar la sincronización":"Lista compartida";
+}
+// Tocar la barra con error o pendientes reintenta y muestra el error
+// exacto; sin pendientes abre la cuenta (también accesible por el
+// círculo de iniciales de arriba a la derecha).
+async function onSyncBar(){
+  if(sbStatus.kind==="error"||sbStatus.kind==="offline"
+      ||sbPendingCount()>0){
+    if(sbStatus.kind==="error")toast("⚠️ "+sbStatus.msg);
+    await syncShared(true);
+    if(sbStatus.kind==="ok"&&sbPendingCount()===0)
+      toast("✓ Lista sincronizada");
+    return;
+  }
+  openAccount();
 }
 function sbUpdateStatusLine(){
   const el=$("sharedStatusLine");
@@ -3259,7 +3425,7 @@ function renderSharedSection(){
   if(s.mode==="shared"&&s.list){
     html+=`<p>Estás en la lista compartida <b>«${esc(s.list.name)}»</b>. `
       +"Los cambios se sincronizan entre todos en unos segundos. "
-      +"Tus listas locales siguen guardadas aparte en este teléfono y puedes cambiar a ellas desde las pestañas de arriba.</p>"
+      +"Puedes cambiar a tus otras listas locales desde las pestañas de arriba.</p>"
       +`<p class="muted" id="sharedStatusLine">${esc(sbStatusText())}</p>`
       +membersHtml
       +`<label>Código de invitación (caduca a los 7 días)</label>
@@ -3270,7 +3436,7 @@ function renderSharedSection(){
         </div>
         <div class="rowbtns">
           <button class="btn" onclick="sbRegenerateCode()">Regenerar código</button>
-          <button class="btn danger" onclick="sbLeaveList()">Salir de la lista</button>
+          <button class="btn danger" onclick="sbLeaveList()">${esc(sbLeaveLabel())}</button>
         </div>`;
   }else if(s.list&&u){
     html+=`<p>Estás en <b>tu lista local</b> (solo en este teléfono). `
@@ -3281,7 +3447,7 @@ function renderSharedSection(){
         <div class="rowbtns">
           <button class="btn primary" onclick="sbSetMode('shared')">Ir a la lista compartida</button>
           <button class="btn" onclick="closeModal('accountModal');openShare()">↗ Compartir</button>
-          <button class="btn danger" onclick="sbLeaveList()">Salir de la lista</button>
+          <button class="btn danger" onclick="sbLeaveList()">${esc(sbLeaveLabel())}</button>
         </div>`;
   }else{
     html+='<p class="muted">Opcional: comparte una lista con tu familia en la '
@@ -3292,7 +3458,7 @@ function renderSharedSection(){
       html+=`<label>Nombre de la lista compartida nueva</label>
         <input id="sbListNameInput" type="text" placeholder="Ej.: Casa" autocomplete="off" value="${esc(activeLocalListName())}">
         <div class="rowbtns"><button class="btn primary" onclick="sbCreateList()">Crear compartiendo «${esc(activeLocalListName())}»</button></div>
-        <p class="muted">Al crearla se suben los productos de tu lista local activa «${esc(activeLocalListName())}»; tus listas locales se conservan aparte.</p>
+        <p class="muted">Al crearla se suben los productos de tu lista local activa «${esc(activeLocalListName())}»; la pestaña de esa lista pasará a ser la compartida, sin duplicarla (la copia local queda guardada por si sales de la compartida).</p>
         <label>¿Te han invitado? Escribe el código</label>
         <input id="sbJoinCodeInput" type="text" placeholder="Ej.: K7QX4MNP" autocomplete="off" autocapitalize="characters" spellcheck="false">
         <div class="rowbtns"><button class="btn primary" onclick="sbJoinList()">Unirse con código</button></div>
@@ -3419,7 +3585,21 @@ function sharedParticipantsHtml(){
 function renderListTabs(){
   const box=$("listTabs");if(!box)return;
   const store=loadListsStore(),s=sbState(),u=sbUser();
+  // La compartida sustituye a la local de la que nació: ocupa su misma
+  // posición y esa local no se pinta como pestaña duplicada (sus datos
+  // se conservan internamente; reaparece si se sale de la compartida o
+  // se cierra sesión).
+  const originId=(u&&s.list)?sbOriginLocalListId():null;
+  const sharedChip=()=>{
+    const on=s.mode==="shared";
+    return `<button class="listchip${on?" on":""}" data-shared="1"
+      title="Lista compartida ${esc(s.list.name)}"
+      onclick="onSharedChip()">
+      <span class="lname">${esc(s.list.name)} 👨‍👩‍👧</span>
+      <span class="parts">${sharedParticipantsHtml()}</span></button>`;
+  };
   let html=store.lists.map(l=>{
+    if(l.id===originId)return sharedChip();
     const on=s.mode!=="shared"&&l.id===store.activeListId;
     return `<button class="listchip${on?" on":""}" data-list-id="${esc(l.id)}"
       title="Lista ${esc(l.name)}${on?" (activa: toca para compartir, historial, renombrar o borrar)":""}"
@@ -3427,14 +3607,7 @@ function renderListTabs(){
       <span class="lname">${esc(l.name)}</span>
       <span class="parts">${ownParticipantHtml()}</span></button>`;
   }).join("");
-  if(u&&s.list){
-    const on=s.mode==="shared";
-    html+=`<button class="listchip${on?" on":""}" data-shared="1"
-      title="Lista compartida ${esc(s.list.name)}"
-      onclick="onSharedChip()">
-      <span class="lname">${esc(s.list.name)} 👨‍👩‍👧</span>
-      <span class="parts">${sharedParticipantsHtml()}</span></button>`;
-  }
+  if(u&&s.list&&!originId)html+=sharedChip();
   html+=`<button class="pluschip" title="Crear una lista nueva" aria-label="Crear una lista nueva" onclick="openCreateList()">+</button>`;
   box.innerHTML=html;
   const key=s.mode==="shared"?"shared":store.activeListId;
@@ -3667,7 +3840,7 @@ async function sbAcceptInvitation(id){
     sbGen++;
     sbWrite(SB_DB_KEY,emptyDb());
     saveSbState({mode:"shared",list,members:[],pendingDeletes:[],
-      userId:sbUser().id});
+      userId:sbUser().id,originLocalListId:null});
     expandedId=null;clearSearchBox();
     sbMyInvitations=(sbMyInvitations||[]).filter(i=>String(i.id)!==String(id));
     renderSharedSection();updateSyncBar();
@@ -3749,7 +3922,7 @@ function renderShareSection(){
     box.innerHTML=`<p>Tu lista <b>«${esc(list.name)}»</b> es local (solo en este teléfono), `
       +`con ${list.db.products.length} productos. Al compartirla se convierte en lista compartida `
       +`sin perder nada: se suben sus productos e historial y podrás invitar por nombre de usuario, `
-      +`por correo o con un enlace. Tu lista local se conserva aparte.</p>`
+      +`por correo o con un enlace. La pestaña «${esc(list.name)}» pasará a ser la compartida, sin duplicarla; la copia local queda guardada por si sales de la compartida.</p>`
       +(s.list?`<p class="muted">Ojo: ya tienes la lista compartida «${esc(s.list.name)}»; la pestaña compartida pasará a ser «${esc(list.name)}» (a la otra podrás volver con su código).</p>`:"")
       +`<div class="rowbtns"><button class="btn primary" onclick="sbConvertAndShare()">↗ Compartir «${esc(list.name)}»</button></div>
         <p class="muted" id="shareMsg"></p>`;
@@ -3779,6 +3952,11 @@ function renderShareSection(){
     <p class="muted">Al regenerar, el enlace y el código anteriores dejan de funcionar.</p>
     <h3>Invitaciones enviadas</h3>
     <div id="listInvitations">${listInvitationsHtml()}</div>
+    <h3>${esc(sbLeaveLabel())}</h3>
+    <p class="muted">${sbMyRole()==="owner"
+      ?"Si hay más participantes, la lista pasará a ser del más antiguo y los demás seguirán viéndola; tú te quedas una copia local. Si estás solo, se borrará del servidor y volverá a ser local en tu teléfono."
+      :"Dejarás de ver esta lista y de sincronizar; los demás seguirán igual. Te quedarás una copia local con los productos e historial actuales."}</p>
+    <div class="rowbtns"><button class="btn danger" onclick="sbLeaveList()">${esc(sbLeaveLabel())}</button></div>
     <p class="muted" id="shareMsg"></p>`;
 }
 function listInvitationsHtml(){
