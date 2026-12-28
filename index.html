@@ -253,8 +253,14 @@ label{font-size:13px;color:var(--muted);display:block;margin:12px 0 5px;font-wei
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:195px;z-index:60;
   background:var(--toast-bg);color:var(--toast-ink);padding:12px 20px;border-radius:999px;
   font-size:15px;font-weight:500;display:none;max-width:92vw;text-align:center;
-  box-shadow:0 8px 30px rgba(0,0,0,.28);
+  box-shadow:0 8px 30px rgba(0,0,0,.28);align-items:center;justify-content:center;gap:12px;
   -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.toast.has-action{padding:8px 9px 8px 18px}
+.toast-msg{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toast-btn{flex:none;border:none;border-radius:999px;padding:7px 14px;
+  background:var(--blue);color:#fff;font-size:14px;font-weight:700;cursor:pointer;
+  -webkit-tap-highlight-color:transparent}
+.toast-btn:active{opacity:.82}
 .line{display:grid;grid-template-columns:auto 1fr 70px 82px;gap:8px;align-items:center;margin:10px 0}
 .line input{padding:10px;font-size:16px;background:var(--card);min-width:0}
 /* Sin zoom: campos >=16px para que iOS no amplíe al tocarlos */
@@ -659,7 +665,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v38";
+const APP_VERSION="v39";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -1251,7 +1257,27 @@ function productIconHtml(name,fallback){
   if(isQuimbo(name)&&(!fallback||["🧺","🫒","🥒"].includes(fallback)))return QUIMBO_SVG;
   if(isChirimoya(name)&&(!fallback||["🧺","🍐","🍏","🍈"].includes(fallback)))return CHIRIMOYA_SVG;
   return esc(productIcon(name,fallback))}
-function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",3200)}
+function toast(msg,opts){
+  const t=$("toast");
+  clearTimeout(t._h);
+  if(opts&&opts.actionLabel&&typeof opts.onAction==="function"){
+    t.classList.add("has-action");
+    t.innerHTML=`<span class="toast-msg">${esc(msg)}</span><button type="button" class="toast-btn">${esc(opts.actionLabel)}</button>`;
+    t.querySelector(".toast-btn").onclick=async e=>{
+      e.stopPropagation();
+      t.style.display="none";
+      clearTimeout(t._h);
+      try{await opts.onAction()}catch(err){toast(err&&err.message?err.message:"No se pudo deshacer")}
+    };
+    t.style.display="inline-flex";
+    t._h=setTimeout(()=>{t.style.display="none"},opts.duration||5500);
+  }else{
+    t.classList.remove("has-action");
+    t.textContent=msg;
+    t.style.display="block";
+    t._h=setTimeout(()=>{t.style.display="none"},(opts&&opts.duration)||3200);
+  }
+}
 // ---------- Datos locales (solo en este iPhone) ----------
 // Varias listas locales, cada una con sus productos e historial. La primera
 // vez se migran los datos de la clave antigua (una sola lista) a la lista
@@ -1894,19 +1920,82 @@ async function swapTile(id,ev){
   finally{swappingIds.delete(id)}
 }
 const removingIds=new Set();
-async function removeTile(id,ev){
-  if(ev){ev.stopPropagation();ev.preventDefault()}
+function restoreSnapshotToDb(db,snapshot,idx,markUpdated){
+  if(db.products.some(x=>x.id===snapshot.id||(snapshot.remoteId&&x.remoteId===snapshot.remoteId)))return false;
+  const pos=Math.min(Math.max(0,idx),db.products.length);
+  const restored=JSON.parse(JSON.stringify(snapshot));
+  if(markUpdated)touchProduct(restored);
+  db.products.splice(pos,0,restored);
+  if(db.nextProductId<=restored.id)db.nextProductId=restored.id+1;
+  return true;
+}
+async function removeProductWithUndo(id){
   if(removingIds.has(id))return;
-  const p=byId(id);if(!p)return;
-  if(!confirm(`¿Quitar «${p.name}» de la lista?`))return;
+  const dbBefore=loadActiveDb();
+  const idx=dbBefore.products.findIndex(x=>x.id===Number(id));
+  if(idx<0)return;
+  const snapshot=JSON.parse(JSON.stringify(dbBefore.products[idx]));
+  const shared=isSharedMode();
+  const listId=shared?(sbState().list&&sbState().list.id||null):loadListsStore().activeId;
   removingIds.add(id);
   try{
     await api(`/api/products/${id}`,{method:"DELETE"});
     if(expandedId===id)expandedId=null;
     await refresh();
-    toast(`«${p.name}» quitado de la lista`);
+    toast(`«${snapshot.name}» quitado`,{
+      actionLabel:"Deshacer",
+      duration:5500,
+      onAction:async()=>{
+        if(shared){
+          const cur=sbState();
+          if(cur.list&&cur.list.id===listId){
+            if(snapshot.remoteId&&Array.isArray(cur.pendingDeletes)){
+              cur.pendingDeletes=cur.pendingDeletes.filter(x=>x!==snapshot.remoteId);
+              saveSbState(cur);
+            }
+            const db=loadActiveDb();
+            if(restoreSnapshotToDb(db,snapshot,idx,true))saveActiveDb(db);
+            await refresh();
+            toast(`«${snapshot.name}» restaurado`);
+            return;
+          }
+          const store=loadListsStore();
+          const entry=store.lists.find(l=>l.remoteListId===listId);
+          if(entry&&entry.db){
+            if(snapshot.remoteId&&Array.isArray(entry.pendingDeletes)){
+              entry.pendingDeletes=entry.pendingDeletes.filter(x=>x!==snapshot.remoteId);
+            }
+            if(restoreSnapshotToDb(entry.db,snapshot,idx,false)){
+              const last=entry.db.products.find(x=>x.id===snapshot.id);
+              if(last)last.updatedAt=nowIso();
+              saveListsStore(store);
+              scheduleSync();
+            }
+            await refresh();
+            toast(`«${snapshot.name}» restaurado`);
+          }
+        }else{
+          const store=loadListsStore();
+          if(!isSharedMode()&&store.activeId===listId){
+            const db=loadActiveDb();
+            if(restoreSnapshotToDb(db,snapshot,idx,false))saveActiveDb(db);
+          }else{
+            const entry=store.lists.find(l=>l.id===listId);
+            if(entry&&entry.db&&restoreSnapshotToDb(entry.db,snapshot,idx,false)){
+              saveListsStore(store);
+            }
+          }
+          await refresh();
+          toast(`«${snapshot.name}» restaurado`);
+        }
+      }
+    });
   }catch(e){toast(e.message);await refresh().catch(()=>{})}
   finally{removingIds.delete(id)}
+}
+async function removeTile(id,ev){
+  if(ev){ev.stopPropagation();ev.preventDefault()}
+  await removeProductWithUndo(id);
 }
 function stepperHtml(p,field,label){
   const val=field==="stock"?p.stock:p.toBuyQty;
@@ -2107,9 +2196,9 @@ async function confirmEdit(){
   }catch(e){toast(e.message)}
 }
 async function deleteProduct(){
-  if(!confirm("¿Quitar este artículo de la lista?"))return;
-  try{await api(`/api/products/${currentId}`,{method:"DELETE"});expandedId=null;closeModal("editModal");await refresh()}
-  catch(e){toast(e.message)}
+  const id=currentId;
+  closeModal("editModal");
+  await removeProductWithUndo(id);
 }
 </script>
 <script>
