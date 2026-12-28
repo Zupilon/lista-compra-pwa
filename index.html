@@ -640,7 +640,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 "use strict";
 const $=id=>document.getElementById(id);
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"]];
-const ICONS=[["huevo","🥚"],["leche","🥛"],["queso","🧀"],["yogur","🍦"],["mantequilla","🧈"],["ghee","🧈"],["pan","🍞"],["dentífrico","🪥"],["dentifrico","🪥"],["pasta de dientes","🪥"],["pasta dental","🪥"],["pasta","🍝"],["arroz","🍚"],["patata","🥔"],["tomate","🍅"],["pimiento","🫑"],["puerro","🥬"],["cebolla","🧅"],["ajo","🧄"],["manzana","🍎"],["plátano","🍌"],["platano","🍌"],["naranja","🍊"],["mandarina","🍊"],["clementina","🍊"],["limón","🍋"],["limon","🍋"],["fresa","🍓"],["uva","🍇"],["pollo","🍗"],["carne","🥩"],["pescado","🐟"],["atún","🐟"],["atun","🐟"],["jamón","🍖"],["jamon","🍖"],["café","☕"],["cafe","☕"],["té","🍵"],["vino","🍷"],["cerveza","🍺"],["agua","💧"],["zumo","🧃"],["aceite","🫒"],["sal","🧂"],["azúcar","🍬"],["azucar","🍬"],["harina","🌾"],["chocolate","🍫"],["galleta","🍪"],["papel","🧻"],["detergente","🧴"],["jabón","🧼"],["jabon","🧼"],["champú","🧴"],["champu","🧴"],["limpieza","🧽"],["bote","🫙"],["fruta","🍎"],["verdura","🥦"]];
+const ICONS=[["huevo","🥚"],["leche","🥛"],["queso","🧀"],["yogur","🍦"],["mantequilla","🧈"],["ghee","🧈"],["pan","🍞"],["dentífrico","🪥"],["dentifrico","🪥"],["dentrífico","🪥"],["dentrifico","🪥"],["dentrifrico","🪥"],["pasta de dientes","🪥"],["pasta dental","🪥"],["pasta","🍝"],["arroz","🍚"],["patata","🥔"],["tomate","🍅"],["pimiento","🫑"],["puerro","🥬"],["cebolla","🧅"],["ajo","🧄"],["manzana","🍎"],["plátano","🍌"],["platano","🍌"],["naranja","🍊"],["mandarina","🍊"],["clementina","🍊"],["limón","🍋"],["limon","🍋"],["fresa","🍓"],["uva","🍇"],["pollo","🍗"],["carne","🥩"],["pescado","🐟"],["atún","🐟"],["atun","🐟"],["jamón","🍖"],["jamon","🍖"],["café","☕"],["cafe","☕"],["té","🍵"],["vino","🍷"],["cerveza","🍺"],["agua","💧"],["zumo","🧃"],["aceite","🫒"],["sal","🧂"],["azúcar","🍬"],["azucar","🍬"],["harina","🌾"],["chocolate","🍫"],["galleta","🍪"],["papel","🧻"],["detergente","🧴"],["jabón","🧼"],["jabon","🧼"],["champú","🧴"],["champu","🧴"],["limpieza","🧽"],["bote","🫙"],["fruta","🍎"],["verdura","🥦"]];
 let token="", me=null;
 let products=[], frequent=[], expandedId=null, filter="all", tab="products", dest="buy";
 let currentId=null, priceCache={}, knownStores=[];
@@ -722,6 +722,10 @@ function swapQuantities(stock,toBuyQty,unit){
   return{stock:0,toBuyQty:step,dest:"buy",moved:step};
 }
 function iconFor(name,fallback){const n=(name||"").toLowerCase();for(const[k,v]of ICONS)if(n.includes(k))return v;return fallback||"🧺"}
+// «Dentrifico» y demás grafías que usa Alvaro: el cepillo manda sobre el
+// genérico 🧺 o el 🍝 guardados, pero respeta un icono personalizado.
+const TOOTHPASTE_KEYS=["dentífrico","dentifrico","dentrífico","dentrifico","dentrifrico","pasta de dientes","pasta dental"];
+function productIcon(name,fallback){const n=(name||"").toLowerCase();if(TOOTHPASTE_KEYS.some(k=>n.includes(k))){if(!fallback||fallback==="🧺"||fallback==="🍝")return"🪥";return fallback}return iconFor(name,fallback)}
 function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",3200)}
 // ---------- Datos locales (solo en este iPhone) ----------
 // Varias listas locales, cada una con sus productos e historial. La primera
@@ -1302,7 +1306,7 @@ function tileHtml(p){
   // ➜🏠 pasa a «En casa» (blanco). Pulsar el centro abre la tarjeta.
   const dest=buy?"En casa":"Comprar";
   return `<div class="tile ${buy?"buy":""} ${low?"low":""}" onclick="toggleExpand(${p.id},event)">
-    ${avatarHtml(p)}<div class="ic">${esc(iconFor(p.name,p.icon))}</div>
+    ${avatarHtml(p)}<div class="ic">${esc(productIcon(p.name,p.icon))}</div>
     <div class="nm">${esc(p.name)}</div><div class="qt">${fmt(qty)} ${esc(p.unit)}</div>
     <button type="button" class="swapbtn ${buy?"to-home":"to-buy"}"
       title="Pasar ${esc(p.name)} a ${dest}" aria-label="Pasar ${esc(p.name)} a ${dest}"
@@ -1345,7 +1349,7 @@ function expandedHtml(p){
   const storeLine=[p.purchasePlace,productPriceText(p)].filter(Boolean).join(" · ")||"Añadir tienda y precio";
   return `<div class="expanded ${buy?"buy":""}" onclick="event.stopPropagation()">
     <div style="display:flex;gap:10px;align-items:center">
-      <div style="font-size:40px">${esc(iconFor(p.name,p.icon))}</div>
+      <div style="font-size:40px">${esc(productIcon(p.name,p.icon))}</div>
       <div style="flex:1;min-width:0"><h2>${esc(p.name)}</h2>
       <div class="store" onclick="openEdit(${p.id})">📍 ${esc(storeLine)}</div></div>
       ${avatarHtml(p,"avatar")}
@@ -1788,7 +1792,7 @@ const BASICS=["Leche","Huevos","Pan","Pasta","Arroz","Papel higiénico","Café",
 function renderFreq(){
   let items=frequent.filter(p=>p.toBuyQty===0).slice(0,20);
   const names=new Set(products.map(p=>p.name.toLowerCase()));
-  let html=items.map(p=>`<button class="chip" onclick="quickAdd(${p.id})">${esc(iconFor(p.name,p.icon))} ${esc(p.name)}</button>`).join("");
+  let html=items.map(p=>`<button class="chip" onclick="quickAdd(${p.id})">${esc(productIcon(p.name,p.icon))} ${esc(p.name)}</button>`).join("");
   if(items.length<8){
     html+=BASICS.filter(b=>!names.has(b.toLowerCase())).slice(0,8-items.length)
       .map(b=>`<button class="chip" onclick="quickCreate('${b}')">${iconFor(b)} ${b}</button>`).join("");
@@ -3222,7 +3226,7 @@ function openCook(){
     .sort((a,b)=>a.name.localeCompare(b.name,"es"));
   $("cookList").innerHTML=enCasa.length?enCasa.map(p=>`
     <label class="cook-item"><input type="checkbox" class="cook-check" value="${p.id}" checked>
-      <span class="nm">${esc(p.icon||iconFor(p.name))} ${esc(p.name)}</span>
+      <span class="nm">${esc(productIcon(p.name,p.icon))} ${esc(p.name)}</span>
       <span class="qt">${fmt(p.stock)} ${esc(p.unit)}</span></label>`).join("")
     :'<p class="muted">No tienes nada apuntado «En casa» todavía. Escribe abajo los ingredientes que tengas y creo las recetas igual.</p>';
   $("cookWarn").classList.add("hidden");
@@ -3937,7 +3941,7 @@ async function sbCopyCode(){
 }
 // --- Sincronización (REST directo, sondeo cada ~5 s con la app visible) ---
 function sbProductRow(p,listId,userId){
-  return{id:p.remoteId,list_id:listId,name:p.name,icon:p.icon||"🧺",
+  return{id:p.remoteId,list_id:listId,name:p.name,icon:productIcon(p.name,p.icon),
     category:p.category||"Despensa",home_qty:p.stock||0,buy_qty:p.toBuyQty||0,
     unit:p.unit||"ud",store:p.purchasePlace||"",
     price:(p.lastPriceValue!=null?p.lastPriceValue:p.lastPrice),
@@ -3962,7 +3966,7 @@ function sbApplyRemoteProduct(db,row){
     return false;
   }
   const home=Number(row.home_qty||0),buy=Number(row.buy_qty||0);
-  const fields={remoteId:row.id,name:row.name,icon:row.icon||"🧺",
+  const fields={remoteId:row.id,name:row.name,icon:productIcon(row.name,row.icon),
     category:row.category||"Despensa",stock:home,toBuyQty:buy,
     unit:row.unit||"ud",purchasePlace:row.store||"",
     lastPriceValue:row.price==null?null:Number(row.price),
