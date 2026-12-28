@@ -938,7 +938,11 @@ function loadListsStore(){
   try{const st=JSON.parse(localStorage.getItem(LISTS_KEY)||"null");
     if(st&&Array.isArray(st.lists)){
       st.lists=st.lists.filter(l=>l&&l.id&&l.name)
-        .map(l=>({id:String(l.id),name:String(l.name),db:normalizeDb(l.db)}));
+        .map(l=>({...l,id:String(l.id),name:String(l.name),db:normalizeDb(l.db),
+          remoteListId:l.remoteListId||null,cloudList:l.cloudList||null,
+          cloudOwnerId:l.cloudOwnerId||null,
+          members:Array.isArray(l.members)?l.members:[],
+          pendingDeletes:Array.isArray(l.pendingDeletes)?l.pendingDeletes:[]}));
       if(st.lists.length){
         if(!st.lists.some(l=>l.id===st.activeListId))st.activeListId=st.lists[0].id;
         return st;
@@ -3422,9 +3426,25 @@ function loadSharedDb(){
   if(d&&Array.isArray(d.products)&&Array.isArray(d.movements))return normalizeDb(d);
   return emptyDb();
 }
+function sbMirrorActiveToStore(dbOverride){
+  const s=sbState();
+  if(!s.list||!s.list.id)return;
+  const store=loadListsStore();
+  let entry=store.lists.find(l=>l.remoteListId===s.list.id)
+    ||(s.originLocalListId?store.lists.find(l=>l.id===s.originLocalListId):null);
+  if(!entry)return;
+  entry.remoteListId=s.list.id;
+  entry.cloudList=s.list;
+  entry.name=s.list.name||entry.name;
+  entry.members=Array.isArray(s.members)?s.members:[];
+  entry.pendingDeletes=Array.isArray(s.pendingDeletes)?s.pendingDeletes:[];
+  if(s.userId)entry.cloudOwnerId=s.userId;
+  entry.db=normalizeDb(dbOverride||loadSharedDb());
+  saveListsStore(store);
+}
 function loadActiveDb(){return isSharedMode()?loadSharedDb():loadDb()}
 function saveActiveDb(db){
-  if(isSharedMode()){sbWrite(SB_DB_KEY,db);updateSyncBar();scheduleSync()}
+  if(isSharedMode()){sbWrite(SB_DB_KEY,db);sbMirrorActiveToStore(db);updateSyncBar();scheduleSync()}
   else saveDb(db);
 }
 function sbUuid(){
@@ -3634,11 +3654,338 @@ async function sbUpsertProfile(){
       body:{id:u.id,display_name:name}});
   }catch(e){/* el trigger de la base de datos ya crea el perfil */}
 }
+let sbRemoteLists=null,sbAllSyncing=false;
+function sbPrepareDbForUpload(localDb,remoteListId,u){
+  const remoteByLocalId={},db=emptyDb();
+  db.products=(localDb.products||[]).map(p=>{
+    const remoteId=p.remoteId||sbUuid();remoteByLocalId[p.id]=remoteId;
+    return{...p,remoteId,updatedBy:p.updatedBy||u.id,
+      updatedAt:p.updatedAt||nowIso(),syncedAt:null};
+  });
+  db.movements=(localDb.movements||[]).map(m=>({
+    ...m,remoteId:m.remoteId||sbUuid(),
+    remoteProductId:m.remoteProductId||remoteByLocalId[m.productId]||null,
+    createdBy:m.createdBy||u.id,synced:false}));
+  db.tickets=(localDb.tickets||[]).map(tk=>({
+    ...tk,listId:remoteListId,ownerId:tk.ownerId||u.id,
+    createdBy:tk.createdBy||u.id,synced:false,
+    lines:(tk.lines||[]).map(l=>({...l,
+      remoteProductId:l.productId
+        ?remoteByLocalId[l.productId]||l.remoteProductId||null
+        :l.remoteProductId||null}))}));
+  db.nextProductId=localDb.nextProductId||1;
+  db.nextMovementId=localDb.nextMovementId||1;
+  return db;
+}
+function sbActivateCloudListEntry(entry,u,makeActive){
+  if(!entry||!entry.remoteListId||!entry.cloudList)return;
+  if(makeActive){
+    const store=loadListsStore();
+    if(store.lists.some(l=>l.id===entry.id)){
+      store.activeListId=entry.id;saveListsStore(store);
+    }
+  }
+  sbGen++;
+  sbWrite(SB_DB_KEY,normalizeDb(entry.db));
+  saveSbState({
+    mode:"shared",
+    list:entry.cloudList,
+    members:Array.isArray(entry.members)?entry.members:[],
+    pendingDeletes:Array.isArray(entry.pendingDeletes)?entry.pendingDeletes:[],
+    userId:u.id,
+    originLocalListId:entry.id
+  });
+  expandedId=null;
+}
+async function sbEnsureCloudList(localListId){
+  const u=sbUser();
+  if(!sbConfig()||!u)return null;
+  const store=loadListsStore();
+  const entry=store.lists.find(l=>l.id===localListId);
+  if(!entry)return null;
+  if(entry.remoteListId)return entry;
+  try{
+    if(!await sbEnsureSession())return null;
+    const list=await sbRpc("create_shared_list",{list_name:entry.name});
+    const db=sbPrepareDbForUpload(entry.db,list.id,u);
+    const meta=u.user_metadata||{};
+    const members=[{user_id:u.id,role:"owner",
+      display_name:meta.display_name||meta.full_name||meta.name
+        ||String(u.email||"").split("@")[0]||""}];
+    const fresh=loadListsStore();
+    const target=fresh.lists.find(l=>l.id===localListId);
+    if(!target)return null;
+    target.remoteListId=list.id;
+    target.cloudList=list;
+    target.cloudOwnerId=u.id;
+    target.members=members;
+    target.pendingDeletes=[];
+    target.db=db;
+    saveListsStore(fresh);
+    for(const tk of db.tickets)enqueueTicket(tk);
+    if(fresh.activeListId===target.id){
+      sbActivateCloudListEntry(target,u,false);
+      renderSharedSection();updateSyncBar();
+      await syncShared(false);
+    }else{
+      await sbSyncSingleList(target.id);
+    }
+    return target;
+  }catch(e){
+    console.warn("ensure cloud list",e);
+    return null;
+  }
+}
+async function sbSyncSingleList(localListId){
+  const u=sbUser();
+  if(!sbConfig()||!u)return false;
+  const s=sbState();
+  const store=loadListsStore();
+  const entry=store.lists.find(l=>l.id===localListId);
+  if(!entry||!entry.remoteListId)return false;
+  if(s.mode==="shared"&&s.list&&s.list.id===entry.remoteListId){
+    await syncShared(false);
+    return true;
+  }
+  try{
+    if(!await sbEnsureSession())return false;
+    const listId=entry.remoteListId;
+    const[lists,rows,movs,members]=await Promise.all([
+      sbFetch("/rest/v1/lists?id=eq."+listId+"&select=*"),
+      sbFetch("/rest/v1/products?list_id=eq."+listId+"&select=*"),
+      sbFetch("/rest/v1/movements?list_id=eq."+listId
+        +"&select=*&order=created_at.desc&limit=1000"),
+      sbFetch("/rest/v1/list_members?list_id=eq."+listId+"&select=*")]);
+    if(!lists||!lists.length)return false;
+    const db=normalizeDb(entry.db);
+    for(const row of rows||[])sbApplyRemoteProduct(db,row);
+    const known=new Set(db.movements.map(m=>m.remoteId).filter(Boolean));
+    for(const row of movs||[]){
+      if(known.has(row.id))continue;
+      const prod=db.products.find(p=>p.remoteId===row.product_id);
+      db.movements.push({id:db.nextMovementId++,remoteId:row.id,
+        remoteProductId:row.product_id,productId:prod?prod.id:null,
+        productName:row.product_name,type:row.type,
+        quantity:Number(row.qty||0),unit:row.unit||"ud",store:row.store||"",
+        price:row.price==null?null:Number(row.price),
+        priceMode:row.price_mode||"total",
+        priceValue:(row.price_mode||"total")==="total"&&row.price!=null
+          ?Number(row.price):null,
+        priceBags:null,createdAt:row.created_at,
+        createdBy:row.created_by||null,synced:true});
+    }
+    for(const p of db.products)if(!p.remoteId)p.remoteId=sbUuid();
+    for(const m of db.movements){
+      if(!m.remoteId)m.remoteId=sbUuid();
+      if(!m.remoteProductId){
+        const prod=db.products.find(p=>p.id===m.productId);
+        if(prod)m.remoteProductId=prod.remoteId;
+      }
+    }
+    const pending=db.products.filter(p=>!sbSameInstant(p.updatedAt,p.syncedAt));
+    if(pending.length){
+      const pushed=await sbFetch("/rest/v1/products?on_conflict=id",{method:"POST",
+        headers:{"Prefer":"resolution=merge-duplicates,return=representation"},
+        body:pending.map(p=>sbProductRow(p,listId,u.id))});
+      for(const row of pushed||[])sbApplyRemoteProduct(db,row);
+    }
+    const pendingMovs=db.movements.filter(m=>!m.synced);
+    if(pendingMovs.length){
+      try{
+        await sbFetch("/rest/v1/movements?on_conflict=id",{method:"POST",
+          headers:{"Prefer":"resolution=ignore-duplicates,return=minimal"},
+          body:pendingMovs.map(m=>sbMovementRow(m,listId,u.id))});
+      }catch(e){
+        if(!e.data||e.data.code!=="23503")throw e;
+        await sbFetch("/rest/v1/movements?on_conflict=id",{method:"POST",
+          headers:{"Prefer":"resolution=ignore-duplicates,return=minimal"},
+          body:pendingMovs.map(m=>({...sbMovementRow(m,listId,u.id),product_id:null}))});
+      }
+      for(const m of pendingMovs)m.synced=true;
+    }
+    let deletes=[...(entry.pendingDeletes||[])];
+    for(const remoteId of [...deletes]){
+      await sbFetch("/rest/v1/products?id=eq."+remoteId,{method:"PATCH",
+        headers:{"Prefer":"return=minimal"},
+        body:{deleted:true,updated_at:nowIso(),updated_by:u.id}});
+      deletes=deletes.filter(x=>x!==remoteId);
+    }
+    let profiles=[];
+    const ids=(members||[]).map(m=>m.user_id);
+    if(ids.length){
+      profiles=await sbFetch("/rest/v1/profiles?id=in.("+ids.join(",")+")&select=*")
+        .catch(()=>[]);
+    }
+    const nameById={};
+    for(const pr of profiles||[])nameById[pr.id]=pr.display_name||"";
+    const fresh=loadListsStore();
+    const target=fresh.lists.find(l=>l.id===localListId);
+    if(target){
+      target.cloudList=lists[0];
+      target.name=lists[0].name||target.name;
+      target.members=(members||[]).map(m=>({user_id:m.user_id,role:m.role,
+        display_name:nameById[m.user_id]||""}));
+      target.pendingDeletes=deletes;
+      target.db=db;
+      saveListsStore(fresh);
+    }
+    return true;
+  }catch(e){
+    console.warn("sync single list",e);
+    return false;
+  }
+}
+async function sbRenameCloudList(remoteListId,name){
+  if(!remoteListId||!sbUser()||!sbConfig())return;
+  try{
+    if(!await sbEnsureSession())return;
+    await sbFetch("/rest/v1/lists?id=eq."+encodeURIComponent(remoteListId),{
+      method:"PATCH",headers:{"Prefer":"return=minimal"},body:{name}});
+  }catch(e){console.warn("rename cloud list",e)}
+}
+async function sbSyncAllCloudLists(opts={}){
+  const u=sbUser();
+  if(!sbConfig()||!u||sbAllSyncing)return [];
+  sbAllSyncing=true;
+  try{
+    if(!await sbEnsureSession())return [];
+    if(isSharedMode())sbMirrorActiveToStore();
+    const mems=await sbFetch("/rest/v1/list_members?user_id=eq."
+      +encodeURIComponent(u.id)+"&select=list_id,role");
+    const ids=[...new Set((mems||[]).map(m=>m.list_id).filter(Boolean))];
+    let lists=[];
+    if(ids.length){
+      lists=await sbFetch("/rest/v1/lists?id=in.("
+        +ids.map(encodeURIComponent).join(",")+")&select=*");
+      if(!Array.isArray(lists))lists=[];
+    }
+    sbRemoteLists=lists;
+    const store=loadListsStore();
+    const prevState=sbState();
+    const isEmptyDb=d=>!d||(!(d.products||[]).length&&!(d.movements||[]).length&&!(d.tickets||[]).length);
+    for(const remote of lists){
+      let match=store.lists.find(l=>l.remoteListId===remote.id);
+      if(!match&&prevState.list&&prevState.list.id===remote.id){
+        match=prevState.originLocalListId
+          ?store.lists.find(l=>l.id===prevState.originLocalListId):null;
+        if(!match){
+          match={id:newListId(),name:remote.name,db:loadSharedDb(),
+            remoteListId:remote.id,cloudList:remote,cloudOwnerId:u.id,
+            members:prevState.members||[],pendingDeletes:prevState.pendingDeletes||[]};
+          store.lists.push(match);
+        }else{
+          match.db=loadSharedDb();
+          match.members=prevState.members||[];
+          match.pendingDeletes=prevState.pendingDeletes||[];
+        }
+      }
+      if(!match){
+        const rn=String(remote.name||"").trim().toLowerCase();
+        match=store.lists.find(l=>!l.remoteListId&&isEmptyDb(l.db)
+          &&String(l.name||"").trim().toLowerCase()===rn);
+      }
+      if(match){
+        match.remoteListId=remote.id;
+        match.cloudList=remote;
+        match.cloudOwnerId=u.id;
+        match.name=remote.name||match.name;
+      }else{
+        store.lists.push({id:newListId(),name:remote.name,db:emptyDb(),
+          remoteListId:remote.id,cloudList:remote,cloudOwnerId:u.id,
+          members:[],pendingDeletes:[]});
+      }
+    }
+    saveListsStore(store);
+    // Sube a la nube las listas locales que aún no están guardadas en el
+    // servidor (salvo la «Casa» vacía creada por defecto si ya hay listas
+    // en la nube).
+    const toUpload=store.lists.filter(l=>{
+      if(l.remoteListId)return false;
+      const isDefaultEmpty=isEmptyDb(l.db)
+        &&String(l.name||"").trim().toLowerCase()==="casa"
+        &&store.lists.some(x=>x.remoteListId);
+      return !isDefaultEmpty;
+    });
+    for(const l of toUpload){
+      try{
+        const created=await sbRpc("create_shared_list",{list_name:l.name});
+        const db=sbPrepareDbForUpload(l.db,created.id,u);
+        const meta=u.user_metadata||{};
+        l.remoteListId=created.id;
+        l.cloudList=created;
+        l.cloudOwnerId=u.id;
+        l.members=[{user_id:u.id,role:"owner",
+          display_name:meta.display_name||meta.full_name||meta.name
+            ||String(u.email||"").split("@")[0]||""}];
+        l.pendingDeletes=[];
+        l.db=db;
+        for(const tk of db.tickets)enqueueTicket(tk);
+        sbRemoteLists.push(created);
+      }catch(e){console.warn("upload local list",l.name,e)}
+    }
+    saveListsStore(store);
+    // Selecciona y activa la lista en la nube correspondiente.
+    let active=store.lists.find(l=>l.id===store.activeListId);
+    if((!active||!active.remoteListId)&&opts.autoSelect!==false){
+      const firstCloud=store.lists.find(l=>l.remoteListId);
+      if(firstCloud)active=firstCloud;
+    }
+    if(active&&active.remoteListId){
+      sbActivateCloudListEntry(active,u,true);
+      renderSharedSection();updateSyncBar();
+      await syncShared(false);
+      await refresh().catch(()=>{});
+    }else{
+      renderSharedSection();updateSyncBar();
+    }
+    // Sincroniza en segundo plano el resto de listas del usuario.
+    const others=loadListsStore().lists.filter(l=>l.remoteListId
+      &&(!active||l.id!==active.id));
+    for(const o of others)await sbSyncSingleList(o.id);
+    updateSyncBar();
+    return sbRemoteLists;
+  }catch(e){
+    console.warn("sync all cloud lists",e);
+    return [];
+  }finally{
+    sbAllSyncing=false;
+  }
+}
+async function sbDiscoverSharedLists(autoOpen){
+  return sbSyncAllCloudLists({autoSelect:autoOpen!==false});
+}
+async function sbOpenRemoteList(listId){
+  const u=sbUser();if(!u)return;
+  if(isSharedMode())sbMirrorActiveToStore();
+  let store=loadListsStore();
+  let entry=store.lists.find(l=>l.remoteListId===String(listId));
+  if(!entry){
+    const list=(sbRemoteLists||[]).find(l=>String(l.id)===String(listId));
+    if(!list)return;
+    entry={id:newListId(),name:list.name,db:emptyDb(),
+      remoteListId:list.id,cloudList:list,cloudOwnerId:u.id,
+      members:[],pendingDeletes:[]};
+    store.lists.push(entry);saveListsStore(store);
+  }
+  sbActivateCloudListEntry(entry,u,true);
+  clearSearchBox();renderSharedSection();updateSyncBar();
+  await syncShared(false);
+  await refresh().catch(()=>{});
+  closeModal("accountModal");
+  toast("Ya estás en «"+entry.name+"»");
+}
 async function sbAfterLogin(){
   const u=sbUser();if(!u)return;
   const s=sbState();
   if(s.userId&&s.userId!==u.id){
-    // Otra persona en este teléfono: se limpia la lista compartida anterior.
+    // Otra persona en este dispositivo: limpia las listas de la nube del
+    // usuario anterior (conserva cualquier lista puramente local).
+    const st=loadListsStore();
+    const kept=st.lists.filter(l=>!l.cloudOwnerId||l.cloudOwnerId===u.id);
+    st.lists=kept.length?kept:[{id:newListId(),name:"Casa",db:emptyDb(),
+      remoteListId:null,cloudList:null,cloudOwnerId:null,members:[],pendingDeletes:[]}];
+    st.activeListId=st.lists[0].id;
+    saveListsStore(st);
     saveSbState({mode:"local",list:null,members:[],pendingDeletes:[],userId:u.id});
     sbRemove(SB_DB_KEY);expandedId=null;
   }
@@ -3652,7 +3999,7 @@ async function sbAfterLogin(){
     +(queued.uploaded===1?"":"s")+" subido"+(queued.uploaded===1?"":"s")+" a la nube");
   else if(queued.pending&&queued.error)
     toast("⚠️ Tickets pendientes de subir a la nube: "+queued.error);
-  if(isSharedMode())syncShared(false);
+  await sbSyncAllCloudLists({autoSelect:true});
   sbLoadAccountExtras();
   sbMaybePromptInvite();
 }
@@ -3762,13 +4109,15 @@ function sbGoogle(){
     +encodeURIComponent(back);
 }
 async function sbSignOut(){
+  if(isSharedMode())sbMirrorActiveToStore();
   try{await sbFetch("/auth/v1/logout",{method:"POST",body:{}})}catch(e){}
   sbGen++;sbRemove(SB_SESSION_KEY);
-  sbProfileCache=null;sbMyInvitations=null;sbListInvitations=null;
-  const s=sbState();s.mode="local";saveSbState(s);
+  sbProfileCache=null;sbMyInvitations=null;sbListInvitations=null;sbRemoteLists=null;
+  const s=sbState();s.mode="local";s.list=null;s.members=[];s.pendingDeletes=[];saveSbState(s);
+  sbRemove(SB_DB_KEY);
   expandedId=null;renderSharedSection();updateSyncBar();refreshAiUi();
   await refresh().catch(()=>{});
-  sbMsg("Sesión cerrada. Estás en tu lista local.",false);
+  sbMsg("Sesión cerrada. Tus cambios ahora se guardan solo en este dispositivo.",false);
 }
 async function sbHandleAuthReturn(){
   const hash=new URLSearchParams(location.hash.replace(/^#/,""));
@@ -3804,29 +4153,20 @@ async function sbCreateList(nameOverride){
   try{
     const list=await sbRpc("create_shared_list",{list_name:name});
     sbGen++;
-    const origin=activeLocalList(),local=origin.db,u=sbUser(),db=emptyDb();
-    const remoteByLocalId={};
-    db.products=local.products.map(p=>{
-      const remoteId=sbUuid();remoteByLocalId[p.id]=remoteId;
-      return{...p,remoteId,updatedBy:u.id,updatedAt:nowIso(),syncedAt:null};
-    });
-    db.movements=local.movements.map(m=>({...m,remoteId:sbUuid(),
-      remoteProductId:remoteByLocalId[m.productId]||null,
-      createdBy:u.id,synced:false}));
-    // Los tickets de la lista también pasan a la compartida y se suben
-    // (o se actualizan en la nube con su list_id) para que los vean los demás.
-    db.tickets=(local.tickets||[]).map(tk=>({...tk,listId:list.id,
-      ownerId:tk.ownerId||u.id,createdBy:tk.createdBy||u.id,synced:false,
-      lines:(tk.lines||[]).map(l=>({...l,
-        remoteProductId:l.productId?remoteByLocalId[l.productId]||l.remoteProductId||null
-          :l.remoteProductId||null}))}));
-    db.nextProductId=local.nextProductId;db.nextMovementId=local.nextMovementId;
+    const origin=activeLocalList(),u=sbUser();
+    const db=sbPrepareDbForUpload(origin.db,list.id,u);
+    const members=[{user_id:u.id,role:"owner",
+      display_name:(u.user_metadata||{}).display_name
+        ||(u.user_metadata||{}).full_name||String(u.email||"").split("@")[0]}];
+    const store=loadListsStore(),target=store.lists.find(l=>l.id===origin.id);
+    if(target){
+      target.remoteListId=list.id;target.cloudList=list;
+      target.cloudOwnerId=u.id;target.members=members;
+      target.pendingDeletes=[];target.db=db;saveListsStore(store);
+    }
     sbWrite(SB_DB_KEY,db);
-    saveSbState({mode:"shared",list,
-      members:[{user_id:u.id,role:"owner",
-        display_name:(u.user_metadata||{}).display_name
-          ||(u.user_metadata||{}).full_name||String(u.email||"").split("@")[0]}],
-      pendingDeletes:[],userId:u.id,originLocalListId:origin.id});
+    saveSbState({mode:"shared",list,members,pendingDeletes:[],
+      userId:u.id,originLocalListId:origin.id});
     expandedId=null;renderSharedSection();updateSyncBar();
     for(const tk of db.tickets)enqueueTicket(tk);
     await refresh().catch(()=>{});
@@ -3843,16 +4183,25 @@ async function sbJoinWithCode(code){
   if(!code){sbMsg("Escribe el código de invitación.",true);return false}
   sbMsg("Uniéndote a la lista…",false);
   try{
+    if(isSharedMode())sbMirrorActiveToStore();
     const list=await sbRpc("join_shared_list",{code});
-    sbGen++;
-    sbWrite(SB_DB_KEY,emptyDb());
-    saveSbState({mode:"shared",list,members:[],pendingDeletes:[],
-      userId:sbUser().id,originLocalListId:null});
+    const u=sbUser(),store=loadListsStore();
+    let entry=store.lists.find(l=>l.remoteListId===list.id);
+    if(!entry){
+      entry={id:newListId(),name:list.name,db:emptyDb(),
+        remoteListId:list.id,cloudList:list,cloudOwnerId:u.id,
+        members:[],pendingDeletes:[]};
+      store.lists.push(entry);
+    }else{
+      entry.cloudList=list;entry.name=list.name||entry.name;
+    }
+    store.activeListId=entry.id;saveListsStore(store);
+    sbActivateCloudListEntry(entry,u,false);
     try{localStorage.removeItem(PENDING_INVITE_KEY)}catch(e){}
-    expandedId=null;renderSharedSection();updateSyncBar();
+    clearSearchBox();renderSharedSection();updateSyncBar();
     await syncShared(false);
     await refresh().catch(()=>{});
-    sbMsg("✓ Ya estás en la lista «"+list.name+"». Tus listas locales siguen guardadas aparte.",false);
+    sbMsg("✓ Ya estás en la lista «"+list.name+"».",false);
     toast("Ya estás en la lista «"+list.name+"» 👨‍👩‍👧");
     return true;
   }catch(e){sbMsg(sbFriendlyError(e),true);return false}
@@ -4120,6 +4469,7 @@ async function sbPull(tok){
     display_name:nameById[m.user_id]||""}));
   saveSbState(st);
   sbWrite(SB_DB_KEY,db);
+  sbMirrorActiveToStore(db);
   return JSON.stringify(db)!==before;
 }
 async function sbPush(tok){
@@ -4168,6 +4518,7 @@ async function sbPush(tok){
     st.pendingDeletes=st.pendingDeletes.filter(x=>x!==remoteId);
     saveSbState(st);
   }
+  sbMirrorActiveToStore(db);
 }
 async function syncShared(manual){
   if(!isSharedMode()||!sbConfig()||!sbSession())return;
@@ -4220,11 +4571,13 @@ function updateSyncBar(){
   const bar=$("syncBar");if(!bar)return;
   const s=sbState();
   if(s.mode!=="shared"||!s.list){bar.classList.add("hidden");bar.textContent="";return}
+  const shared=(s.members||[]).length>1;
   bar.classList.remove("hidden");
-  bar.textContent="👨‍👩‍👧 "+s.list.name+" · "+sbStatusText();
+  bar.textContent=(shared?"👨‍👩‍👧 ":"☁️ ")+s.list.name+" · "+sbStatusText();
   bar.title=(sbStatus.kind==="error"||sbStatus.kind==="offline"
     ||sbPendingCount()>0)
-    ?"Toca para reintentar la sincronización":"Lista compartida";
+    ?"Toca para reintentar la sincronización"
+    :(shared?"Lista compartida en la nube":"Lista guardada en tu cuenta");
 }
 // Tocar la barra con error o pendientes reintenta y muestra el error
 // exacto; sin pendientes abre la cuenta (también accesible por el
@@ -4319,6 +4672,11 @@ function renderSharedSection(){
       +"o registrarte. Sin sesión, la app sigue en modo local como siempre y "
       +"ningún dato sale del teléfono.</p>";
     if(cfg&&u){
+      if(sbRemoteLists&&sbRemoteLists.length){
+        html+=`<label>Tus listas compartidas en la nube</label>`
+          +sbRemoteLists.map(l=>`<div class="inviterow"><div class="grow"><b>«${esc(l.name)}»</b> 👨‍👩‍👧</div>`
+            +`<button class="btn primary" onclick="sbOpenRemoteList('${esc(l.id)}')">Abrir</button></div>`).join("");
+      }
       html+=`<label>Nombre de la lista compartida nueva</label>
         <input id="sbListNameInput" type="text" placeholder="Ej.: Casa" autocomplete="off" value="${esc(activeLocalListName())}">
         <div class="rowbtns"><button class="btn primary" onclick="sbCreateList()">Crear compartiendo «${esc(activeLocalListName())}»</button></div>
@@ -4449,32 +4807,36 @@ function sharedParticipantsHtml(){
 function renderListTabs(){
   const box=$("listTabs");if(!box)return;
   const store=loadListsStore(),s=sbState(),u=sbUser();
-  // La compartida sustituye a la local de la que nació: ocupa su misma
-  // posición y esa local no se pinta como pestaña duplicada (sus datos
-  // se conservan internamente; reaparece si se sale de la compartida o
-  // se cierra sesión).
-  const originId=(u&&s.list)?sbOriginLocalListId():null;
-  const sharedChip=()=>{
+  const activeCloudId=(u&&s.mode==="shared"&&s.list)?s.list.id:null;
+  let html=store.lists.map(l=>{
+    const isCloud=!!(u&&l.remoteListId);
+    const members=isCloud?(activeCloudId===l.remoteListId?(s.members||[]):l.members||[]):[];
+    const isMulti=isCloud&&members.length>1;
+    const on=activeCloudId?l.remoteListId===activeCloudId:l.id===store.activeListId;
+    let partsHtml=ownParticipantHtml();
+    if(isMulti){
+      partsHtml=members.slice(0,5).map(m=>{
+        const name=m.display_name||"Sin nombre";
+        return `<span class="pcirc" title="${esc(name)}" style="background:${sbColor(m.user_id)}">${esc(initialsOf(name))}</span>`;
+      }).join("")+(members.length>5?`<span class="pcirc more" title="${members.length} participantes">+${members.length-5}</span>`:"");
+    }
+    return `<button class="listchip${on?" on":""}" data-list-id="${esc(l.id)}"
+      title="Lista ${esc(l.name)}${isMulti?" (compartida)":isCloud?" (guardada en la nube)":""}${on?" (activa: toca para compartir, historial, renombrar o borrar)":""}"
+      onclick="onListChip('${esc(l.id)}')">
+      <span class="lname">${esc(l.name)}${isMulti?" 👨‍👩‍👧":""}</span>
+      <span class="parts">${partsHtml}</span></button>`;
+  }).join("");
+  // Compatibilidad por si existe una lista compartida aún no reflejada en store.lists
+  if(u&&s.list&&!store.lists.some(l=>l.remoteListId===s.list.id)){
     const on=s.mode==="shared";
-    return `<button class="listchip${on?" on":""}" data-shared="1"
-      title="Lista compartida ${esc(s.list.name)}"
-      onclick="onSharedChip()">
+    html+=`<button class="listchip${on?" on":""}" data-shared="1"
+      title="Lista compartida ${esc(s.list.name)}" onclick="onSharedChip()">
       <span class="lname">${esc(s.list.name)} 👨‍👩‍👧</span>
       <span class="parts">${sharedParticipantsHtml()}</span></button>`;
-  };
-  let html=store.lists.map(l=>{
-    if(l.id===originId)return sharedChip();
-    const on=s.mode!=="shared"&&l.id===store.activeListId;
-    return `<button class="listchip${on?" on":""}" data-list-id="${esc(l.id)}"
-      title="Lista ${esc(l.name)}${on?" (activa: toca para compartir, historial, renombrar o borrar)":""}"
-      onclick="onListChip('${esc(l.id)}')">
-      <span class="lname">${esc(l.name)}</span>
-      <span class="parts">${ownParticipantHtml()}</span></button>`;
-  }).join("");
-  if(u&&s.list&&!originId)html+=sharedChip();
+  }
   html+=`<button class="pluschip" title="Crear una lista nueva" aria-label="Crear una lista nueva" onclick="openCreateList()">+</button>`;
   box.innerHTML=html;
-  const key=s.mode==="shared"?"shared":store.activeListId;
+  const key=activeCloudId||store.activeListId;
   if(key!==lastActiveChipKey){
     lastActiveChipKey=key;
     const active=box.querySelector(".listchip.on");
@@ -4486,12 +4848,23 @@ function clearSearchBox(){
   searchDraft={name:"",unit:"ud",buy:0,home:0};
 }
 async function selectLocalList(id){
+  if(isSharedMode())sbMirrorActiveToStore();
   const store=loadListsStore();
-  if(!store.lists.some(l=>l.id===id))return;
+  const target=store.lists.find(l=>l.id===id);
+  if(!target)return;
   store.activeListId=id;saveListsStore(store);
-  const s=sbState();s.mode="local";saveSbState(s);
-  expandedId=null;clearSearchBox();updateSyncBar();
-  await refresh().catch(()=>{});
+  const u=sbUser();
+  if(u&&target.remoteListId&&target.cloudList){
+    sbActivateCloudListEntry(target,u,false);
+    clearSearchBox();updateSyncBar();
+    await refresh().catch(()=>{});
+    syncShared(false);
+  }else{
+    const s=sbState();s.mode="local";saveSbState(s);
+    expandedId=null;clearSearchBox();updateSyncBar();
+    await refresh().catch(()=>{});
+    if(u&&!target.remoteListId)sbEnsureCloudList(id);
+  }
 }
 async function selectSharedList(){
   expandedId=null;clearSearchBox();
@@ -4506,7 +4879,7 @@ function onSharedChip(){
 function onListChip(id){
   if(Date.now()-lpListFiredAt<700)return;
   const store=loadListsStore();
-  if(sbState().mode!=="shared"&&store.activeListId===id)openManageList(id);
+  if(store.activeListId===id)openManageList(id);
   else selectLocalList(id);
 }
 // Pulsación larga en una pestaña local: renombrar / borrar / compartir.
@@ -4567,17 +4940,30 @@ async function confirmListModal(){
     &&l.name.toLowerCase()===name.toLowerCase());
   if(dup){toast("Ya tienes una lista llamada «"+name+"»");return}
   if(listModalMode==="create"){
-    const list={id:newListId(),name,db:emptyDb()};
+    if(isSharedMode())sbMirrorActiveToStore();
+    const list={id:newListId(),name,db:emptyDb(),
+      remoteListId:null,cloudList:null,cloudOwnerId:null,members:[],pendingDeletes:[]};
     store.lists.push(list);store.activeListId=list.id;
     saveListsStore(store);
     const s=sbState();s.mode="local";saveSbState(s);
     expandedId=null;clearSearchBox();closeModal("listModal");
     updateSyncBar();await refresh().catch(()=>{});
-    toast("Lista «"+name+"» creada");
+    if(sbUser()){
+      toast("Lista «"+name+"» creada · guardando en la nube…");
+      sbEnsureCloudList(list.id);
+    }else{
+      toast("Lista «"+name+"» creada en este dispositivo");
+    }
   }else{
     const list=store.lists.find(l=>l.id===manageListId);
     if(!list)return;
-    list.name=name;saveListsStore(store);
+    list.name=name;
+    if(list.cloudList)list.cloudList={...list.cloudList,name};
+    saveListsStore(store);
+    if(isSharedMode()&&sbState().list&&sbState().list.id===list.remoteListId){
+      const s=sbState();s.list={...s.list,name};saveSbState(s);
+    }
+    if(sbUser()&&list.remoteListId)sbRenameCloudList(list.remoteListId,name);
     closeModal("listModal");updateSyncBar();
     if(tab==="history")loadHistory();
     toast("Lista renombrada a «"+name+"»");
@@ -4588,17 +4974,36 @@ async function deleteManagedList(){
   if(store.lists.length<=1){toast("No se puede borrar la última lista");return}
   const list=store.lists.find(l=>l.id===manageListId);
   if(!list)return;
-  if(!confirm("¿Borrar la lista «"+list.name+"» con sus "
-    +list.db.products.length+" productos y su historial? No se puede deshacer."))return;
+  const count=(list.remoteListId&&isSharedMode()&&sbState().list&&sbState().list.id===list.remoteListId)
+    ?loadSharedDb().products.length:list.db.products.length;
+  const isMulti=sbUser()&&list.remoteListId&&(list.members||[]).length>1;
+  const msg=isMulti
+    ?"¿Salir de la lista compartida «"+list.name+"»? Los demás seguirán viéndola y tú dejarás de verla en tu cuenta."
+    :"¿Borrar la lista «"+list.name+"» con sus "+count+" productos y su historial? No se puede deshacer.";
+  if(!confirm(msg))return;
+  if(sbUser()&&list.remoteListId){
+    try{await sbRpc("leave_shared_list",{p_list_id:list.remoteListId})}
+    catch(e){toast("No se pudo borrar en la nube: "+sbFriendlyError(e));return}
+  }
   const wasActive=store.activeListId===list.id;
   store.lists=store.lists.filter(l=>l.id!==list.id);
   if(wasActive)store.activeListId=store.lists[0].id;
   saveListsStore(store);
   try{localStorage.setItem(DB_KEY,JSON.stringify(store.lists[0].db))}catch(e){}
-  if(wasActive){const s=sbState();s.mode="local";saveSbState(s);expandedId=null;clearSearchBox()}
+  if(wasActive){
+    const next=store.lists[0],u=sbUser();
+    if(u&&next.remoteListId&&next.cloudList){
+      sbActivateCloudListEntry(next,u,false);
+      clearSearchBox();
+    }else{
+      const s=sbState();s.mode="local";s.list=null;s.members=[];s.pendingDeletes=[];saveSbState(s);
+      sbRemove(SB_DB_KEY);expandedId=null;clearSearchBox();
+    }
+  }
   closeModal("listModal");updateSyncBar();
   await refresh().catch(()=>{});
-  toast("Lista «"+list.name+"» borrada");
+  if(sbUser()&&isSharedMode())syncShared(false);
+  toast(isMulti?"Has salido de «"+list.name+"»":"Lista «"+list.name+"» borrada");
 }
 async function shareManagedList(){
   const id=manageListId;
@@ -4629,6 +5034,7 @@ async function sbLoadAccountExtras(){
     if(profiles&&profiles.length)sbProfileCache=profiles[0];
     if(Array.isArray(invitations))
       sbMyInvitations=invitations.filter(i=>!i.status||i.status==="pending");
+    if(!sbState().list)await sbDiscoverSharedLists(false);
     const ae=document.activeElement;
     if($("accountModal").classList.contains("open")
         &&!(ae&&/INPUT|TEXTAREA/.test(ae.tagName)&&$("accountModal").contains(ae)))
@@ -4687,11 +5093,9 @@ function myInvitationsHtml(){
 }
 async function sbAcceptInvitation(id){
   const inv=(sbMyInvitations||[]).find(i=>String(i.id)===String(id));
-  const s=sbState();
-  if(s.list&&inv&&inv.list_id&&s.list.id!==inv.list_id
-      &&!confirm("Ya estás en la lista compartida «"+s.list.name+"». Al aceptar, la pestaña compartida pasará a ser «"+invitationListName(inv)+"» (podrás volver a la otra con su código). ¿Seguir?"))return;
   sbMsg("Aceptando la invitación…",false);
   try{
+    if(isSharedMode())sbMirrorActiveToStore();
     const res=await sbRpc("accept_invitation",{p_invitation_id:id});
     let list=null;
     if(res&&res.invite_code&&res.name)list=res;
@@ -4701,11 +5105,19 @@ async function sbAcceptInvitation(id){
       list=rows&&rows[0];
     }else if(res&&res.id&&res.name)list=res;
     if(!list)throw new Error("La invitación se aceptó pero no se pudo cargar la lista. Cierra y abre la app.");
-    sbGen++;
-    sbWrite(SB_DB_KEY,emptyDb());
-    saveSbState({mode:"shared",list,members:[],pendingDeletes:[],
-      userId:sbUser().id,originLocalListId:null});
-    expandedId=null;clearSearchBox();
+    const u=sbUser(),store=loadListsStore();
+    let entry=store.lists.find(l=>l.remoteListId===list.id);
+    if(!entry){
+      entry={id:newListId(),name:list.name,db:emptyDb(),
+        remoteListId:list.id,cloudList:list,cloudOwnerId:u.id,
+        members:[],pendingDeletes:[]};
+      store.lists.push(entry);
+    }else{
+      entry.cloudList=list;entry.name=list.name||entry.name;
+    }
+    store.activeListId=entry.id;saveListsStore(store);
+    sbActivateCloudListEntry(entry,u,false);
+    clearSearchBox();
     sbMyInvitations=(sbMyInvitations||[]).filter(i=>String(i.id)!==String(id));
     renderSharedSection();updateSyncBar();
     await syncShared(false);
@@ -4818,7 +5230,7 @@ function renderShareSection(){
     <div id="listInvitations">${listInvitationsHtml()}</div>
     <h3>${esc(sbLeaveLabel())}</h3>
     <p class="muted">${sbMyRole()==="owner"
-      ?"Si hay más participantes, la lista pasará a ser del más antiguo y los demás seguirán viéndola; tú te quedas una copia local. Si estás solo, se borrará del servidor y volverá a ser local en tu teléfono."
+      ?"Si hay más participantes, la lista pasará a ser del más antiguo y los demás seguirán viéndola; tú te quedas una copia local. Si estás solo, se mantendrá guardada en tu cuenta mientras sigas con la sesión iniciada."
       :"Dejarás de ver esta lista y de sincronizar; los demás seguirán igual. Te quedarás una copia local con los productos e historial actuales."}</p>
     <div class="rowbtns"><button class="btn danger" onclick="sbLeaveList()">${esc(sbLeaveLabel())}</button></div>
     <p class="muted" id="shareMsg"></p>`;
@@ -4995,7 +5407,7 @@ refresh().catch(e=>toast(e.message));
 sbHandleAuthReturn().then(async()=>{
   updateTicketQueueBar();
   if(hasCentralSession())await processTicketQueue({force:true});
-  if(isSharedMode())syncShared(false);
+  if(sbUser())await sbSyncAllCloudLists({autoSelect:true});
   sbMaybePromptInvite();
 }).catch(()=>{});
 </script>
