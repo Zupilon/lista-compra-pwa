@@ -2065,7 +2065,7 @@ async function confirmSearch(){
 // ni clave propia, ninguna foto sale del iPhone. Si la IA central falla,
 // se avisa y la persona elige seguir a mano o con su clave propia:
 // nunca se cambia de vía en silencio.
-const GEMINI_MODEL="gemini-3.8-flash";
+const GEMINI_MODEL="gemini-helium";
 const GEMINI_FALLBACK_MODEL="gemini-2.5-flash";
 const GEMINI_KEY_STORAGE="listaCompraGeminiKeyV1";
 const GEMINI_CONSENT_STORAGE="listaCompraGeminiConsentV1";
@@ -2136,22 +2136,31 @@ async function callGemini(parts){
   const models=[GEMINI_MODEL,GEMINI_FALLBACK_MODEL];
   let lastErr=null;
   for(const model of models){
-    let res;
-    try{
-      res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{
-        method:"POST",
-        headers:{"Content-Type":"application/json","x-goog-api-key":key},
-        body:JSON.stringify({contents:[{parts}],
-          generationConfig:{temperature:0,responseMimeType:"application/json"}})});
-    }catch(e){throw new Error("Sin conexión: la IA necesita internet. Añade las líneas a mano o inténtalo cuando tengas cobertura.")}
-    let data=null;try{data=await res.json()}catch(e){}
-    if(res.ok){
-      const text=((data.candidates||[])[0]?.content?.parts||[]).map(x=>x.text||"").join("");
-      if(!text)throw new Error("Gemini no devolvió ningún resultado. Prueba con otra foto o añade las líneas a mano.");
-      return text;
+    const maxAttempts=model===GEMINI_MODEL?2:1;
+    for(let attempt=1;attempt<=maxAttempts;attempt++){
+      let res;
+      try{
+        res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{
+          method:"POST",
+          headers:{"Content-Type":"application/json","x-goog-api-key":key},
+          body:JSON.stringify({contents:[{parts}],
+            generationConfig:{responseMimeType:"application/json"}})});
+      }catch(e){throw new Error("Sin conexión: la IA necesita internet. Añade las líneas a mano o inténtalo cuando tengas cobertura.")}
+      let data=null;try{data=await res.json()}catch(e){}
+      if(res.ok){
+        const text=((data.candidates||[])[0]?.content?.parts||[]).map(x=>x.text||"").join("");
+        if(!text)throw new Error("Gemini no devolvió ningún resultado. Prueba con otra foto o añade las líneas a mano.");
+        return text;
+      }
+      lastErr=new Error(geminiErrorMessage(res.status,data));
+      const retryable=res.status===429||res.status>=500;
+      if(retryable&&attempt<maxAttempts){
+        await new Promise(r=>setTimeout(r,900));
+        continue;
+      }
+      if(res.status!==404&&!retryable)throw lastErr;
+      break;
     }
-    lastErr=new Error(geminiErrorMessage(res.status,data));
-    if(res.status!==404)throw lastErr;
   }
   throw lastErr||new Error("No se pudo analizar con IA. Añade las líneas a mano.");
 }
@@ -2212,20 +2221,29 @@ async function callCentralAi(tipo,b64){
   // Refresca el JWT si está a punto de caducar; si ya no vale, que el
   // servidor responda sin_sesion y se avise con claridad.
   try{await sbEnsureSession();session=sbSession()||session}catch(e){}
-  let res;
-  try{
-    res=await fetch(cfg.url+"/functions/v1/analizar-foto",{
-      method:"POST",
-      headers:{"Authorization":"Bearer "+session.access_token,
-        "apikey":cfg.anonKey,"Content-Type":"application/json"},
-      body:JSON.stringify({tipo:tipo,imagenBase64:b64,mimeType:"image/jpeg"})});
-  }catch(e){
-    const err=new Error("Sin conexión: la IA central necesita internet. Añade las líneas a mano o inténtalo cuando tengas cobertura.");
-    err.codigo="sin_conexion";err.central=true;throw err;
+  let res=null,data=null;
+  for(let attempt=1;attempt<=2;attempt++){
+    try{
+      res=await fetch(cfg.url+"/functions/v1/analizar-foto",{
+        method:"POST",
+        headers:{"Authorization":"Bearer "+session.access_token,
+          "apikey":cfg.anonKey,"Content-Type":"application/json"},
+        body:JSON.stringify({tipo:tipo,imagenBase64:b64,mimeType:"image/jpeg"})});
+    }catch(e){
+      const err=new Error("Sin conexión: la IA central necesita internet. Añade las líneas a mano o inténtalo cuando tengas cobertura.");
+      err.codigo="sin_conexion";err.central=true;throw err;
+    }
+    data=null;try{data=await res.json()}catch(e){}
+    if(res.ok&&data&&data.ok===true&&data.resultado!=null)
+      return typeof data.resultado==="string"?parseGeminiJson(data.resultado):data.resultado;
+    const isTransient=res.status===502||res.status===503||res.status===504
+      ||(data&&typeof data.error==="string"&&/\b50[234]\b/.test(data.error));
+    if(isTransient&&attempt<2){
+      await new Promise(r=>setTimeout(r,1200));
+      continue;
+    }
+    break;
   }
-  let data=null;try{data=await res.json()}catch(e){}
-  if(res.ok&&data&&data.ok===true&&data.resultado!=null)
-    return typeof data.resultado==="string"?parseGeminiJson(data.resultado):data.resultado;
   // Sin código del contrato: 401 = sesión no válida; 404 = la función
   // aún no está desplegada en el servidor.
   const codigo=(data&&data.codigo)||(res.status===401?"sin_sesion"
