@@ -115,6 +115,9 @@ main{padding:14px 16px}
 .tile{padding-bottom:42px}
 .tile.buy{background:var(--amber);box-shadow:inset 0 0 0 1px var(--amber-b),var(--shadow)}
 .tile .ic{font-size:48px;line-height:1.15}
+/* Tubo de dentífrico (SVG): escala con el tamaño de letra del sitio */
+.tp-icon{width:1.08em;height:1.08em;display:inline-block;vertical-align:-.16em}
+.chip .tp-icon{width:1.25em;height:1.25em;vertical-align:-.3em}
 .tile .nm{font-size:15px;font-weight:600;margin-top:5px;line-height:1.25;overflow-wrap:anywhere}
 .tile .qt{font-size:14px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
 /* Inicial de quién tocó el artículo: esquina superior derecha. */
@@ -640,7 +643,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 "use strict";
 const $=id=>document.getElementById(id);
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"]];
-const ICONS=[["huevo","🥚"],["leche","🥛"],["queso","🧀"],["yogur","🍦"],["mantequilla","🧈"],["ghee","🧈"],["pan","🍞"],["dentífrico","🪥"],["dentifrico","🪥"],["dentrífico","🪥"],["dentrifico","🪥"],["dentrifrico","🪥"],["pasta de dientes","🪥"],["pasta dental","🪥"],["pasta","🍝"],["arroz","🍚"],["patata","🥔"],["tomate","🍅"],["pimiento","🫑"],["puerro","🥬"],["cebolla","🧅"],["ajo","🧄"],["manzana","🍎"],["plátano","🍌"],["platano","🍌"],["naranja","🍊"],["mandarina","🍊"],["clementina","🍊"],["limón","🍋"],["limon","🍋"],["fresa","🍓"],["uva","🍇"],["pollo","🍗"],["carne","🥩"],["pescado","🐟"],["atún","🐟"],["atun","🐟"],["jamón","🍖"],["jamon","🍖"],["café","☕"],["cafe","☕"],["té","🍵"],["vino","🍷"],["cerveza","🍺"],["agua","💧"],["zumo","🧃"],["aceite","🫒"],["sal","🧂"],["azúcar","🍬"],["azucar","🍬"],["harina","🌾"],["chocolate","🍫"],["galleta","🍪"],["papel","🧻"],["detergente","🧴"],["jabón","🧼"],["jabon","🧼"],["champú","🧴"],["champu","🧴"],["limpieza","🧽"],["bote","🫙"],["fruta","🍎"],["verdura","🥦"]];
+const ICONS=[["huevo","🥚"],["leche","🥛"],["queso","🧀"],["yogur","🍦"],["mantequilla","🧈"],["ghee","🧈"],["pan","🍞"],["pasta","🍝"],["arroz","🍚"],["patata","🥔"],["tomate","🍅"],["pimiento","🫑"],["puerro","🥬"],["cebolla","🧅"],["ajo","🧄"],["manzana","🍎"],["plátano","🍌"],["platano","🍌"],["naranja","🍊"],["mandarina","🍊"],["clementina","🍊"],["limón","🍋"],["limon","🍋"],["fresa","🍓"],["uva","🍇"],["pollo","🍗"],["carne","🥩"],["pescado","🐟"],["atún","🐟"],["atun","🐟"],["jamón","🍖"],["jamon","🍖"],["café","☕"],["cafe","☕"],["té","🍵"],["vino","🍷"],["cerveza","🍺"],["agua","💧"],["zumo","🧃"],["aceite","🫒"],["sal","🧂"],["azúcar","🍬"],["azucar","🍬"],["harina","🌾"],["chocolate","🍫"],["galleta","🍪"],["papel","🧻"],["detergente","🧴"],["jabón","🧼"],["jabon","🧼"],["champú","🧴"],["champu","🧴"],["limpieza","🧽"],["bote","🫙"],["fruta","🍎"],["verdura","🥦"]];
 let token="", me=null;
 let products=[], frequent=[], expandedId=null, filter="all", tab="products", dest="buy";
 let currentId=null, priceCache={}, knownStores=[];
@@ -721,11 +724,39 @@ function swapQuantities(stock,toBuyQty,unit){
   const step=stepFor(unit);
   return{stock:0,toBuyQty:step,dest:"buy",moved:step};
 }
-function iconFor(name,fallback){const n=(name||"").toLowerCase();for(const[k,v]of ICONS)if(n.includes(k))return v;return fallback||"🧺"}
-// «Dentrifico» y demás grafías que usa Alvaro: el cepillo manda sobre el
-// genérico 🧺 o el 🍝 guardados, pero respeta un icono personalizado.
-const TOOTHPASTE_KEYS=["dentífrico","dentifrico","dentrífico","dentrifico","dentrifrico","pasta de dientes","pasta dental"];
-function productIcon(name,fallback){const n=(name||"").toLowerCase();if(TOOTHPASTE_KEYS.some(k=>n.includes(k))){if(!fallback||fallback==="🧺"||fallback==="🍝")return"🪥";return fallback}return iconFor(name,fallback)}
+// Dentífrico (con las grafías que usa Alvaro: «dentrifico»…) y cepillo de
+// dientes se reconocen por el nombre, sin acentos y en singular o plural.
+function normIconName(name){return (name||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")}
+const TOOTHPASTE_RE=/\b(?:dentifricos?|dentrificos?|dentrifricos?|pastas?\s+(?:de\s+)?dientes|pastas?\s+dental(?:es)?)\b/;
+const TOOTHBRUSH_RE=/\bcepillos?\s+(?:de\s+)?(?:dientes|dental(?:es)?)\b/;
+function isToothpaste(name){return TOOTHPASTE_RE.test(normIconName(name))}
+function isToothbrush(name){return TOOTHBRUSH_RE.test(normIconName(name))}
+// Tubo de dentífrico dibujado (no hay emoji): blanco/azul, tapón abajo y
+// franja ondulada, sin texto. El icono GUARDADO sigue siendo 🪥 (compatible
+// con la nube y las demás apps); el tubo se pinta por el nombre, así un
+// «dentrifico» con 🪥/🧺/🍝 guardado pasa al tubo al actualizar. Un icono
+// personalizado distinto se respeta.
+const TOOTHPASTE_SVG='<svg class="tp-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false">'
+  +'<rect x="19" y="5" width="26" height="7" rx="2" fill="#cfe6fb" stroke="#7aa7cc" stroke-width="1.6"/>'
+  +'<path d="M24 6.2v4.6M29 6.2v4.6M34 6.2v4.6M39 6.2v4.6" stroke="#7aa7cc" stroke-width="1.4" stroke-linecap="round"/>'
+  +'<path d="M20 12h24l3.5 33c.3 3-1.8 5-4.8 5H21.3c-3 0-5.1-2-4.8-5L20 12z" fill="#ffffff"/>'
+  +'<path d="M17.6 30.5Q32 22 46.4 30.5l.5 9Q32 31 17.1 39.5z" fill="#007aff"/>'
+  +'<circle cx="26" cy="29.5" r="1.9" fill="#ffffff" opacity=".85"/><circle cx="37.5" cy="33" r="1.4" fill="#ffffff" opacity=".85"/>'
+  +'<path d="M17 43Q32 35.5 47 43l.2 3.6Q32 39.2 16.8 46.6z" fill="#00b3a6"/>'
+  +'<path d="M20 12h24l3.5 33c.3 3-1.8 5-4.8 5H21.3c-3 0-5.1-2-4.8-5L20 12z" fill="none" stroke="#7aa7cc" stroke-width="1.8" stroke-linejoin="round"/>'
+  +'<rect x="25" y="49.5" width="14" height="4" fill="#dbeafe" stroke="#7aa7cc" stroke-width="1.4"/>'
+  +'<rect x="22.5" y="53" width="19" height="8" rx="2.5" fill="#007aff" stroke="#005ecb" stroke-width="1.4"/>'
+  +'<path d="M27.5 54.8v4.4M32 54.8v4.4M36.5 54.8v4.4" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" opacity=".55"/>'
+  +'</svg>';
+function iconFor(name,fallback){if(isToothpaste(name)||isToothbrush(name))return"🪥";const n=(name||"").toLowerCase();for(const[k,v]of ICONS)if(n.includes(k))return v;return fallback||"🧺"}
+function productIcon(name,fallback){
+  if(isToothpaste(name)){if(!fallback||["🪥","🧺","🍝"].includes(fallback))return"🪥";return fallback}
+  if(isToothbrush(name)){if(!fallback||fallback==="🧺"||fallback==="🍝")return"🪥";return fallback}
+  return iconFor(name,fallback)}
+// Para pintar: tubo SVG en dentífrico; el resto, su emoji escapado.
+function productIconHtml(name,fallback){
+  if(isToothpaste(name)&&(!fallback||["🪥","🧺","🍝"].includes(fallback)))return TOOTHPASTE_SVG;
+  return esc(productIcon(name,fallback))}
 function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",3200)}
 // ---------- Datos locales (solo en este iPhone) ----------
 // Varias listas locales, cada una con sus productos e historial. La primera
@@ -1306,7 +1337,7 @@ function tileHtml(p){
   // ➜🏠 pasa a «En casa» (blanco). Pulsar el centro abre la tarjeta.
   const dest=buy?"En casa":"Comprar";
   return `<div class="tile ${buy?"buy":""} ${low?"low":""}" onclick="toggleExpand(${p.id},event)">
-    ${avatarHtml(p)}<div class="ic">${esc(productIcon(p.name,p.icon))}</div>
+    ${avatarHtml(p)}<div class="ic">${productIconHtml(p.name,p.icon)}</div>
     <div class="nm">${esc(p.name)}</div><div class="qt">${fmt(qty)} ${esc(p.unit)}</div>
     <button type="button" class="swapbtn ${buy?"to-home":"to-buy"}"
       title="Pasar ${esc(p.name)} a ${dest}" aria-label="Pasar ${esc(p.name)} a ${dest}"
@@ -1349,7 +1380,7 @@ function expandedHtml(p){
   const storeLine=[p.purchasePlace,productPriceText(p)].filter(Boolean).join(" · ")||"Añadir tienda y precio";
   return `<div class="expanded ${buy?"buy":""}" onclick="event.stopPropagation()">
     <div style="display:flex;gap:10px;align-items:center">
-      <div style="font-size:40px">${esc(productIcon(p.name,p.icon))}</div>
+      <div style="font-size:40px">${productIconHtml(p.name,p.icon)}</div>
       <div style="flex:1;min-width:0"><h2>${esc(p.name)}</h2>
       <div class="store" onclick="openEdit(${p.id})">📍 ${esc(storeLine)}</div></div>
       ${avatarHtml(p,"avatar")}
@@ -1632,7 +1663,7 @@ async function loadHistory(){
         const m=e.m;
         return `<li>
         <div class="d">${new Date(m.createdAt).toLocaleString("es-ES",{dateStyle:"medium",timeStyle:"short"})}</div>
-        ${movementWhoHtml(m)}${m.type==="compra"?"🛒 Compra":"📦 Gastado"} · <b>${esc(m.productName)}</b> · ${fmt(m.quantity)} ${esc(m.unit)}
+        ${movementWhoHtml(m)}${m.type==="compra"?"🛒 Compra":"📦 Gastado"} · ${productIconHtml(m.productName)} <b>${esc(m.productName)}</b> · ${fmt(m.quantity)} ${esc(m.unit)}
         ${m.store?"· "+esc(m.store):""} ${m.price!=null?"· "+eur(m.price):""}
         ${m.priceLabel?`<div class="sub">${esc(m.priceLabel)}</div>`:""}</li>`;
       }
@@ -1646,7 +1677,7 @@ async function loadHistory(){
         ${tk.synced?'<div class="sub">Guardado en la nube · no cambió «En casa» ni «Comprar»</div>'
           :'<div class="sub pendingbadge">⏳ Por subir a la nube · no cambió «En casa» ni «Comprar»</div>'}
         <details><summary>Ver ${tk.lines.length} línea${tk.lines.length===1?"":"s"}</summary>
-        <ul class="ticketlines">${tk.lines.map(l=>`<li><b>${esc(l.productName)}</b>`
+        <ul class="ticketlines">${tk.lines.map(l=>`<li>${productIconHtml(l.productName)} <b>${esc(l.productName)}</b>`
           +(l.originalName&&l.originalName!==l.productName?` <span class="muted">(en el ticket: ${esc(l.originalName)})</span>`:"")
           +` · ${fmt(l.quantity)} ${esc(l.unit)}`
           +(l.priceTotal!=null?" · "+eur(l.priceTotal):"")
@@ -1792,10 +1823,10 @@ const BASICS=["Leche","Huevos","Pan","Pasta","Arroz","Papel higiénico","Café",
 function renderFreq(){
   let items=frequent.filter(p=>p.toBuyQty===0).slice(0,20);
   const names=new Set(products.map(p=>p.name.toLowerCase()));
-  let html=items.map(p=>`<button class="chip" onclick="quickAdd(${p.id})">${esc(productIcon(p.name,p.icon))} ${esc(p.name)}</button>`).join("");
+  let html=items.map(p=>`<button class="chip" onclick="quickAdd(${p.id})">${productIconHtml(p.name,p.icon)} ${esc(p.name)}</button>`).join("");
   if(items.length<8){
     html+=BASICS.filter(b=>!names.has(b.toLowerCase())).slice(0,8-items.length)
-      .map(b=>`<button class="chip" onclick="quickCreate('${b}')">${iconFor(b)} ${b}</button>`).join("");
+      .map(b=>`<button class="chip" onclick="quickCreate('${b}')">${productIconHtml(b)} ${b}</button>`).join("");
   }
   $("freqRow").innerHTML=html?`<span class="muted" style="align-self:center;flex:none">Frecuentes</span>`+html:"";
 }
@@ -3226,7 +3257,7 @@ function openCook(){
     .sort((a,b)=>a.name.localeCompare(b.name,"es"));
   $("cookList").innerHTML=enCasa.length?enCasa.map(p=>`
     <label class="cook-item"><input type="checkbox" class="cook-check" value="${p.id}" checked>
-      <span class="nm">${esc(productIcon(p.name,p.icon))} ${esc(p.name)}</span>
+      <span class="nm">${productIconHtml(p.name,p.icon)} ${esc(p.name)}</span>
       <span class="qt">${fmt(p.stock)} ${esc(p.unit)}</span></label>`).join("")
     :'<p class="muted">No tienes nada apuntado «En casa» todavía. Escribe abajo los ingredientes que tengas y creo las recetas igual.</p>';
   $("cookWarn").classList.add("hidden");
@@ -3295,7 +3326,7 @@ function renderCookRecipes(){
         <h3>${esc(r.title)}</h3>
         <p class="cook-meta">⏱ ${r.time} min · ${esc(r.difficulty)} · ${r.servings} ${r.servings===1?"ración":"raciones"}</p>
         <ul class="cook-ings">${r.ingredients.map(ing=>`<li>
-          <span>${esc(ing.name)} · ${esc(cookQtyText(ing.quantity,ing.unit))}</span>
+          <span>${productIconHtml(ing.name)} ${esc(ing.name)} · ${esc(cookQtyText(ing.quantity,ing.unit))}</span>
           ${cookStatusHtml(ing)}</li>`).join("")}</ul>
         <ol class="cook-steps">${r.steps.map(st=>`<li>${esc(st)}</li>`).join("")}</ol>
         ${r.tip?`<p class="muted">💡 ${esc(r.tip)}</p>`:""}
