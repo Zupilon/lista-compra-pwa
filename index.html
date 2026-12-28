@@ -114,6 +114,17 @@ summary{color:var(--blue);font-weight:600;cursor:pointer;font-size:15px;padding:
 .filters button.on{background:var(--blue);color:#fff;font-weight:600}
 main{padding:14px 16px}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+/* Cabeceras de departamento de supermercado (plegables) */
+.dept-hdr{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;
+  gap:8px;width:100%;border:none;background:transparent;padding:12px 4px 3px;
+  cursor:pointer;text-align:left;color:var(--muted);-webkit-tap-highlight-color:transparent}
+.dept-hdr:first-child{padding-top:2px}
+.dept-title{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;
+  text-transform:uppercase;letter-spacing:.04em;color:var(--ink);opacity:.82}
+.dept-meta{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;
+  color:var(--muted);white-space:nowrap}
+.dept-buy{color:var(--orange);font-weight:700}
+.dept-chev{font-size:13px;opacity:.7;display:inline-block;width:12px;text-align:center}
 .tile{background:var(--card);border:none;border-radius:22px;padding:16px 8px 14px;
   text-align:center;cursor:pointer;position:relative;min-height:152px;box-shadow:var(--shadow)}
 /* Hueco inferior para que la flechita nunca tape nombre ni cantidad. */
@@ -203,11 +214,13 @@ label{font-size:13px;color:var(--muted);display:block;margin:12px 0 5px;font-wei
 .freqwrap{position:relative}
 .freqwrap:after{content:"";position:absolute;right:0;top:0;bottom:10px;width:36px;
   background:linear-gradient(to right,transparent,var(--bg));pointer-events:none;opacity:.85}
-.searchrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.searchrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #searchAction{display:flex;gap:6px;align-items:center;min-width:0;flex-wrap:wrap}
 .confirmbtn{border:none;background:var(--green);color:#fff;border-radius:999px;padding:12px 20px;font-size:16px;font-weight:700;cursor:pointer;box-shadow:var(--shadow);white-space:nowrap}
 .searchrow input{flex:1;min-width:0;border-radius:999px;padding:12px 18px}
 .searchrow input::placeholder{color:var(--muted)}
+.iconbtn.undobtn{font-size:20px;line-height:1}
+.iconbtn.undobtn:disabled{color:var(--muted);opacity:.36;cursor:default}
 .panel{background:var(--card);border:none;border-radius:20px;padding:14px;margin-bottom:10px;box-shadow:var(--shadow)}
 .panel .cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .panel .cols>*{min-width:0}
@@ -255,12 +268,33 @@ label{font-size:13px;color:var(--muted);display:block;margin:12px 0 5px;font-wei
   font-size:15px;font-weight:500;display:none;max-width:92vw;text-align:center;
   box-shadow:0 8px 30px rgba(0,0,0,.28);align-items:center;justify-content:center;gap:12px;
   -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
-.toast.has-action{padding:8px 9px 8px 18px}
+.toast.has-action{padding:7px 8px 7px 16px;
+  background:rgba(28,28,30,.58);color:#fff;
+  border:1px solid rgba(255,255,255,.18);
+  box-shadow:0 6px 22px rgba(0,0,0,.18);
+  -webkit-backdrop-filter:blur(20px) saturate(160%);backdrop-filter:blur(20px) saturate(160%)}
+@media (prefers-color-scheme:dark){
+  .toast.has-action{background:rgba(242,242,247,.52);color:#000;
+    border:1px solid rgba(255,255,255,.32);box-shadow:0 6px 22px rgba(0,0,0,.32)}
+}
 .toast-msg{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.toast-btn{flex:none;border:none;border-radius:999px;padding:7px 14px;
-  background:var(--blue);color:#fff;font-size:14px;font-weight:700;cursor:pointer;
+.toast-btn{flex:none;border:none;border-radius:999px;padding:6px 13px;
+  background:rgba(0,122,255,.88);color:#fff;font-size:14px;font-weight:700;cursor:pointer;
   -webkit-tap-highlight-color:transparent}
 .toast-btn:active{opacity:.82}
+/* Navegación entre listas arrastrando desde el lateral de la pantalla */
+main.edge-anim{transition:transform .22s cubic-bezier(.22,.9,.32,1)}
+html.edge-swiping,html.edge-swiping body{overflow-x:clip}
+.edge-hint{position:fixed;top:50%;transform:translateY(-50%) scale(.94);z-index:55;
+  pointer-events:none;padding:10px 14px;border-radius:999px;font-size:14px;font-weight:700;
+  background:var(--toast-bg);color:var(--toast-ink);box-shadow:0 8px 26px rgba(0,0,0,.24);
+  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+  opacity:0;transition:opacity .12s,transform .12s,background .12s,color .12s;
+  max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.edge-hint.left{left:12px}
+.edge-hint.right{right:12px}
+.edge-hint.show{opacity:1;transform:translateY(-50%) scale(1)}
+.edge-hint.ready{background:var(--blue);color:#fff}
 .line{display:grid;grid-template-columns:auto 1fr 70px 82px;gap:8px;align-items:center;margin:10px 0}
 .line input{padding:10px;font-size:16px;background:var(--card);min-width:0}
 /* Sin zoom: campos >=16px para que iOS no amplíe al tocarlos */
@@ -441,7 +475,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
     <div class="cols">
       <div><label>Cantidad</label><input id="addQty" type="number" step="0.5" min="0" value="1"></div>
       <div><label>Unidad o cantidad</label><select id="addUnit"></select></div>
-      <div><label>Categoría</label><select id="addCat"><option>Despensa</option><option>Fruta y verdura</option><option>Carne y pescado</option><option>Lácteos</option><option>Bebidas</option><option>Limpieza</option><option>Higiene</option><option>Otros</option></select></div>
+      <div><label>Departamento</label><select id="addCat"></select></div>
       <div><label>Avisar si quedan ≤</label><input id="addMin" type="number" step="0.5" min="0" value="1"></div>
       <div><label>Tienda (opcional)</label><input id="addStore" class="store-input" type="text" autocomplete="off" placeholder="Ej.: Mercadona"></div>
     </div>
@@ -459,6 +493,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   <div class="searchrow">
     <input id="search" type="text" placeholder="Buscar o añadir…" oninput="onSearch()" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmSearch()}">
     <span id="searchAction"></span>
+    <button class="iconbtn undobtn" id="undoBtn" type="button" title="Nada que deshacer" aria-label="Deshacer último borrado" disabled onclick="undoLastRemove()">↶</button>
     <button class="iconbtn" title="Ajustes al añadir" onclick="togglePanel()">🎛️</button>
   </div>
 </div>
@@ -550,6 +585,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   <label>Nombre</label><input id="editName" type="text">
   <div class="panel" style="border:none;padding:0"><div class="cols">
     <div><label>Unidad o cantidad</label><select id="editUnit"></select></div>
+    <div><label>Departamento</label><select id="editCat"></select></div>
     <div><label>Avisar si quedan ≤</label><input id="editMin" type="number" step="0.5" min="0"></div>
     <div><label>Tienda</label><input id="editStore" class="store-input" type="text" autocomplete="off"></div>
   </div></div>
@@ -665,7 +701,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v39";
+const APP_VERSION="v42";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -1257,9 +1293,379 @@ function productIconHtml(name,fallback){
   if(isQuimbo(name)&&(!fallback||["🧺","🫒","🥒"].includes(fallback)))return QUIMBO_SVG;
   if(isChirimoya(name)&&(!fallback||["🧺","🍐","🍏","🍈"].includes(fallback)))return CHIRIMOYA_SVG;
   return esc(productIcon(name,fallback))}
+const DEPARTMENTS=[
+  {id:"Fruta y verdura",label:"Fruta y verdura",icon:"🥬"},
+  {id:"Panadería",label:"Panadería y bollería",icon:"🥖"},
+  {id:"Carnicería",label:"Carnicería",icon:"🥩"},
+  {id:"Pescadería",label:"Pescadería",icon:"🐟"},
+  {id:"Charcutería",label:"Charcutería",icon:"🍖"},
+  {id:"Lácteos y huevos",label:"Lácteos y huevos",icon:"🥛"},
+  {id:"Congelados",label:"Congelados",icon:"❄️"},
+  {id:"Despensa",label:"Despensa",icon:"🫙"},
+  {id:"Frutos secos y snacks",label:"Frutos secos y snacks",icon:"🥜"},
+  {id:"Dulces y desayuno",label:"Dulces y desayuno",icon:"🍪"},
+  {id:"Bebidas",label:"Bebidas",icon:"🥤"},
+  {id:"Limpieza",label:"Limpieza y hogar",icon:"🧽"},
+  {id:"Higiene",label:"Higiene y farmacia",icon:"🧴"},
+  {id:"Bebé",label:"Bebé",icon:"👶"},
+  {id:"Mascotas",label:"Mascotas",icon:"🐾"},
+  {id:"Otros",label:"Otros",icon:"📦"}
+];
+const DEPT_BY_ID=new Map(DEPARTMENTS.map(d=>[d.id,d]));
+const DEPT_PHRASES=[
+  ["papel de horno","Limpieza"],["papel horno","Limpieza"],["papel vegetal","Limpieza"],
+  ["papel manteca","Limpieza"],["papel film","Limpieza"],["film transparente","Limpieza"],
+  ["papel transparente","Limpieza"],["plastico film","Limpieza"],["papel aluminio","Limpieza"],
+  ["papel albal","Limpieza"],["papel higienico","Limpieza"],["papel cocina","Limpieza"],
+  ["papel de cocina","Limpieza"],["bolsa basura","Limpieza"],["bolsas de basura","Limpieza"],
+  ["bolsa congelar","Limpieza"],["pastilla lavavajillas","Limpieza"],["detergente ropa","Limpieza"],
+  ["detergente platos","Limpieza"],["sal lavavajillas","Limpieza"],
+  ["toallita bebe","Bebé"],["toallitas bebe","Bebé"],["crema bebe","Bebé"],["leche infantil","Bebé"],
+  ["comida perro","Mascotas"],["comida gato","Mascotas"],["pienso perro","Mascotas"],
+  ["pienso gato","Mascotas"],["arena gato","Mascotas"],
+  ["pasta de dientes","Higiene"],["pasta dientes","Higiene"],["pasta dental","Higiene"],
+  ["cepillo de dientes","Higiene"],["cepillo dientes","Higiene"],["hilo dental","Higiene"],
+  ["seda dental","Higiene"],["enjuague bucal","Higiene"],["gel ducha","Higiene"],["gel de ducha","Higiene"],
+  ["gel bano","Higiene"],["gel de bano","Higiene"],["gel manos","Higiene"],["jabon manos","Higiene"],
+  ["jabon de manos","Higiene"],["crema solar","Higiene"],["protector solar","Higiene"],
+  ["crema hidratante","Higiene"],["crema facial","Higiene"],["crema corporal","Higiene"],
+  ["crema manos","Higiene"],["disco algodon","Higiene"],["algodon desmaquillante","Higiene"],
+  ["toallitas desmaquillantes","Higiene"],["agua oxigenada","Higiene"],["liquido lentillas","Higiene"],
+  ["suero fisiologico","Higiene"],
+  ["judia verde","Fruta y verdura"],["habichuela verde","Fruta y verdura"],
+  ["col de brusela","Fruta y verdura"],["patata dulce","Fruta y verdura"],
+  ["tomate cherry","Fruta y verdura"],["tomate frito","Despensa"],["tomate triturado","Despensa"],
+  ["tomate natural","Despensa"],["salsa de tomate","Despensa"],["salsa soja","Despensa"],
+  ["salsa de soja","Despensa"],["aceite de oliva","Despensa"],["aceite oliva","Despensa"],
+  ["aceite girasol","Despensa"],["aceite de girasol","Despensa"],["aceite coco","Despensa"],
+  ["vinagre modena","Despensa"],["vinagre de modena","Despensa"],["atun lata","Despensa"],
+  ["lata atun","Despensa"],["atun en lata","Despensa"],["caldo pollo","Despensa"],
+  ["caldo de pollo","Despensa"],["caldo verdura","Despensa"],["caldo de verdura","Despensa"],
+  ["caldo carne","Despensa"],["caldo pescado","Despensa"],["pure patata","Despensa"],
+  ["pure de patata","Despensa"],["pan rallado","Despensa"],["polvo hornear","Despensa"],
+  ["levadura quimica","Despensa"],
+  ["patata frita","Frutos secos y snacks"],["patatas brava","Frutos secos y snacks"],
+  ["fruto seco","Frutos secos y snacks"],["pipa de calabaza","Frutos secos y snacks"],
+  ["pipa de girasol","Frutos secos y snacks"],["uva pasa","Frutos secos y snacks"],
+  ["ciruela pasa","Frutos secos y snacks"],
+  ["crema de cacahuete","Dulces y desayuno"],["mantequilla de cacahuete","Dulces y desayuno"],
+  ["crema de avellana","Dulces y desayuno"],["crema cacao","Dulces y desayuno"],
+  ["crema de cacao","Dulces y desayuno"],["copo avena","Dulces y desayuno"],
+  ["copos de avena","Dulces y desayuno"],["cacao polvo","Dulces y desayuno"],
+  ["cacao puro","Dulces y desayuno"],["chocolate polvo","Dulces y desayuno"],
+  ["pan de molde","Panadería"],["pan molde","Panadería"],["pan integral","Panadería"],
+  ["pan hamburguesa","Panadería"],["pan perrito","Panadería"],["pan ajo","Panadería"],
+  ["pan pita","Panadería"],["pan naan","Panadería"],["masa pizza","Congelados"],
+  ["masa hojaldre","Panadería"],["masa quebrada","Panadería"],
+  ["jamon serrano","Charcutería"],["jamon iberico","Charcutería"],["jamon york","Charcutería"],
+  ["jamon cocido","Charcutería"],["lomo embuchado","Charcutería"],["pavo lonchas","Charcutería"],
+  ["carne picada","Carnicería"],["pez espada","Pescadería"],["buey de mar","Pescadería"],
+  ["palito cangrejo","Pescadería"],["palitos de cangrejo","Pescadería"],
+  ["agua con gas","Bebidas"],["agua sin gas","Bebidas"],["agua mineral","Bebidas"],
+  ["agua tonica","Bebidas"],["zumo naranja","Bebidas"],["zumo de naranja","Bebidas"],
+  ["tinto verano","Bebidas"],["vino tinto","Bebidas"],["vino blanco","Bebidas"],
+  ["vino rosado","Bebidas"],["cerveza sin","Bebidas"],
+  ["cafe descafeinado","Dulces y desayuno"],["cafe molido","Dulces y desayuno"],
+  ["cafe grano","Dulces y desayuno"],["cafe soluble","Dulces y desayuno"],
+  ["cafe capsula","Dulces y desayuno"],["te verde","Dulces y desayuno"],
+  ["te negro","Dulces y desayuno"],["te rojo","Dulces y desayuno"],["te matcha","Dulces y desayuno"],
+  ["pizza congelada","Congelados"],["verdura congelada","Congelados"],["verduras congeladas","Congelados"],
+  ["guisante congelado","Congelados"],["espinaca congelada","Congelados"],
+  ["pescado congelado","Congelados"],["patatas congeladas","Congelados"],
+  ["leche condensada","Lácteos y huevos"],["leche evaporada","Lácteos y huevos"],
+  ["leche vegetal","Lácteos y huevos"],["leche sin lactosa","Lácteos y huevos"],
+  ["queso fresco","Lácteos y huevos"],["queso crema","Lácteos y huevos"],
+  ["queso rallado","Lácteos y huevos"],["queso cabra","Lácteos y huevos"],
+  ["queso azul","Lácteos y huevos"],["queso curado","Lácteos y huevos"],
+  ["queso manchego","Lácteos y huevos"],["arroz con leche","Lácteos y huevos"]
+];
+const DEPT_WORDS=[
+  // Fruta y verdura
+  ["manzana","Fruta y verdura"],["pera","Fruta y verdura"],["naranja","Fruta y verdura"],
+  ["mandarina","Fruta y verdura"],["clementina","Fruta y verdura"],["pomelo","Fruta y verdura"],
+  ["limon","Fruta y verdura"],["lima","Fruta y verdura"],["platano","Fruta y verdura"],
+  ["banana","Fruta y verdura"],["sandia","Fruta y verdura"],["melon","Fruta y verdura"],
+  ["uva","Fruta y verdura"],["fresa","Fruta y verdura"],["freson","Fruta y verdura"],
+  ["frambuesa","Fruta y verdura"],["arandano","Fruta y verdura"],["mora","Fruta y verdura"],
+  ["grosella","Fruta y verdura"],["zarzamora","Fruta y verdura"],["cereza","Fruta y verdura"],
+  ["picota","Fruta y verdura"],["melocoton","Fruta y verdura"],["paraguayo","Fruta y verdura"],
+  ["paraguaya","Fruta y verdura"],["nectarina","Fruta y verdura"],["albaricoque","Fruta y verdura"],
+  ["ciruela","Fruta y verdura"],["mango","Fruta y verdura"],["papaya","Fruta y verdura"],
+  ["maracuya","Fruta y verdura"],["guayaba","Fruta y verdura"],["pina","Fruta y verdura"],
+  ["coco","Fruta y verdura"],["kiwi","Fruta y verdura"],["granada","Fruta y verdura"],
+  ["higo","Fruta y verdura"],["breva","Fruta y verdura"],["caqui","Fruta y verdura"],
+  ["kaki","Fruta y verdura"],["persimon","Fruta y verdura"],["nispero","Fruta y verdura"],
+  ["membrillo","Fruta y verdura"],["chirimoya","Fruta y verdura"],["aguacate","Fruta y verdura"],
+  ["palta","Fruta y verdura"],["lichi","Fruta y verdura"],["pitaya","Fruta y verdura"],
+  ["tomate","Fruta y verdura"],["patata","Fruta y verdura"],["papa","Fruta y verdura"],
+  ["boniato","Fruta y verdura"],["batata","Fruta y verdura"],["yuca","Fruta y verdura"],
+  ["zanahoria","Fruta y verdura"],["nabo","Fruta y verdura"],["chirivia","Fruta y verdura"],
+  ["remolacha","Fruta y verdura"],["rabano","Fruta y verdura"],["rabanito","Fruta y verdura"],
+  ["cebolla","Fruta y verdura"],["cebolleta","Fruta y verdura"],["chalota","Fruta y verdura"],
+  ["calcot","Fruta y verdura"],["ajo","Fruta y verdura"],["puerro","Fruta y verdura"],
+  ["pimiento","Fruta y verdura"],["guindilla","Fruta y verdura"],["chile","Fruta y verdura"],
+  ["jalapeno","Fruta y verdura"],["pepino","Fruta y verdura"],["calabacin","Fruta y verdura"],
+  ["calabaza","Fruta y verdura"],["berenjena","Fruta y verdura"],["brocoli","Fruta y verdura"],
+  ["brecol","Fruta y verdura"],["romanesco","Fruta y verdura"],["coliflor","Fruta y verdura"],
+  ["repollo","Fruta y verdura"],["col","Fruta y verdura"],["berza","Fruta y verdura"],
+  ["kale","Fruta y verdura"],["lechuga","Fruta y verdura"],["escarola","Fruta y verdura"],
+  ["canonigo","Fruta y verdura"],["rucula","Fruta y verdura"],["endivia","Fruta y verdura"],
+  ["espinaca","Fruta y verdura"],["acelga","Fruta y verdura"],["grelo","Fruta y verdura"],
+  ["berro","Fruta y verdura"],["apio","Fruta y verdura"],["hinojo","Fruta y verdura"],
+  ["alcachofa","Fruta y verdura"],["cardo","Fruta y verdura"],["esparrago","Fruta y verdura"],
+  ["guisante","Fruta y verdura"],["haba","Fruta y verdura"],["edamame","Fruta y verdura"],
+  ["maiz","Fruta y verdura"],["mazorca","Fruta y verdura"],["jengibre","Fruta y verdura"],
+  ["curcuma","Fruta y verdura"],["champinon","Fruta y verdura"],["seta","Fruta y verdura"],
+  ["boletus","Fruta y verdura"],["shiitake","Fruta y verdura"],["portobello","Fruta y verdura"],
+  ["nizcalo","Fruta y verdura"],["trufa","Fruta y verdura"],["hongo","Fruta y verdura"],
+  ["ensalada","Fruta y verdura"],["brote","Fruta y verdura"],["germinado","Fruta y verdura"],
+  ["perejil","Fruta y verdura"],["cilantro","Fruta y verdura"],["albahaca","Fruta y verdura"],
+  ["menta","Fruta y verdura"],["hierbabuena","Fruta y verdura"],["romero","Fruta y verdura"],
+  ["tomillo","Fruta y verdura"],["oregano","Fruta y verdura"],["cebollino","Fruta y verdura"],
+  ["fruta","Fruta y verdura"],["verdura","Fruta y verdura"],["hortaliza","Fruta y verdura"],
+  // Panadería
+  ["pan","Panadería"],["barra","Panadería"],["baguette","Panadería"],["chapata","Panadería"],
+  ["hogaza","Panadería"],["bollo","Panadería"],["croissant","Panadería"],["cruasan","Panadería"],
+  ["napolitana","Panadería"],["ensaimada","Panadería"],["palmera","Panadería"],["magdalena","Panadería"],
+  ["muffin","Panadería"],["cupcake","Panadería"],["donut","Panadería"],["rosquilla","Panadería"],
+  ["churro","Panadería"],["porra","Panadería"],["pretzel","Panadería"],["bagel","Panadería"],
+  ["tostada","Panadería"],["biscote","Panadería"],["colin","Panadería"],["picos","Panadería"],
+  ["regana","Panadería"],["brioche","Panadería"],["bizcocho","Panadería"],["empanada","Panadería"],
+  ["empanadilla","Panadería"],["tarta","Panadería"],["pastel","Panadería"],["roscon","Panadería"],
+  ["pita","Panadería"],["piadina","Panadería"],["tortilla","Panadería"],["arepa","Panadería"],
+  ["fajita","Panadería"],
+  // Carnicería
+  ["pollo","Carnicería"],["pavo","Carnicería"],["pechuga","Carnicería"],["muslo","Carnicería"],
+  ["contramuslo","Carnicería"],["alita","Carnicería"],["codorniz","Carnicería"],["perdiz","Carnicería"],
+  ["gallina","Carnicería"],["capon","Carnicería"],["pato","Carnicería"],["magret","Carnicería"],
+  ["carne","Carnicería"],["ternera","Carnicería"],["vaca","Carnicería"],["buey","Carnicería"],
+  ["entrecot","Carnicería"],["chuleton","Carnicería"],["solomillo","Carnicería"],["chuleta","Carnicería"],
+  ["chuletilla","Carnicería"],["lomo","Carnicería"],["secreto","Carnicería"],["presa","Carnicería"],
+  ["pluma","Carnicería"],["carrillera","Carnicería"],["costilla","Carnicería"],["costillar","Carnicería"],
+  ["cerdo","Carnicería"],["cochinillo","Carnicería"],["cordero","Carnicería"],["lechal","Carnicería"],
+  ["cabrito","Carnicería"],["conejo","Carnicería"],["ciervo","Carnicería"],["jabali","Carnicería"],
+  ["higado","Carnicería"],["hamburguesa","Carnicería"],["burger","Carnicería"],["burguer","Carnicería"],
+  ["albondiga","Carnicería"],["butifarra","Carnicería"],["longaniza","Carnicería"],
+  // Pescadería
+  ["pescado","Pescadería"],["merluza","Pescadería"],["pescadilla","Pescadería"],["salmon","Pescadería"],
+  ["bacalao","Pescadería"],["lubina","Pescadería"],["dorada","Pescadería"],["rodaballo","Pescadería"],
+  ["lenguado","Pescadería"],["gallo","Pescadería"],["rape","Pescadería"],["besugo","Pescadería"],
+  ["sardina","Pescadería"],["boqueron","Pescadería"],["anchoa","Pescadería"],["caballa","Pescadería"],
+  ["jurel","Pescadería"],["chicharro","Pescadería"],["bonito","Pescadería"],["atun","Pescadería"],
+  ["melva","Pescadería"],["emperador","Pescadería"],["trucha","Pescadería"],["salmonete","Pescadería"],
+  ["verdel","Pescadería"],["palometa","Pescadería"],["corvina","Pescadería"],["pargo","Pescadería"],
+  ["panga","Pescadería"],["tilapia","Pescadería"],["abadejo","Pescadería"],["arenque","Pescadería"],
+  ["anguila","Pescadería"],["angula","Pescadería"],["raya","Pescadería"],["cazon","Pescadería"],
+  ["mero","Pescadería"],["sargo","Pescadería"],["gamba","Pescadería"],["langostino","Pescadería"],
+  ["camaron","Pescadería"],["cigala","Pescadería"],["quisquilla","Pescadería"],["bogavante","Pescadería"],
+  ["langosta","Pescadería"],["centollo","Pescadería"],["necora","Pescadería"],["cangrejo","Pescadería"],
+  ["percebe","Pescadería"],["almeja","Pescadería"],["berberecho","Pescadería"],["navaja","Pescadería"],
+  ["coquina","Pescadería"],["chirla","Pescadería"],["mejillon","Pescadería"],["ostra","Pescadería"],
+  ["vieira","Pescadería"],["zamburina","Pescadería"],["calamar","Pescadería"],["chipiron","Pescadería"],
+  ["sepia","Pescadería"],["choco","Pescadería"],["pota","Pescadería"],["pulpo","Pescadería"],
+  ["surimi","Pescadería"],["marisco","Pescadería"],["caviar","Pescadería"],["huevas","Pescadería"],
+  // Charcutería
+  ["jamon","Charcutería"],["paleta","Charcutería"],["paletilla","Charcutería"],["lacon","Charcutería"],
+  ["codillo","Charcutería"],["fiambre","Charcutería"],["chorizo","Charcutería"],["fuet","Charcutería"],
+  ["salchichon","Charcutería"],["salami","Charcutería"],["chistorra","Charcutería"],["sobrasada","Charcutería"],
+  ["cecina","Charcutería"],["mortadela","Charcutería"],["morcilla","Charcutería"],["bacon","Charcutería"],
+  ["beicon","Charcutería"],["panceta","Charcutería"],["tocineta","Charcutería"],["tocino","Charcutería"],
+  ["salchicha","Charcutería"],["frankfurt","Charcutería"],["bratwurst","Charcutería"],
+  ["pate","Charcutería"],["foie","Charcutería"],
+  // Lácteos y huevos
+  ["huevo","Lácteos y huevos"],["clara","Lácteos y huevos"],["yema","Lácteos y huevos"],
+  ["leche","Lácteos y huevos"],["kefir","Lácteos y huevos"],["nata","Lácteos y huevos"],
+  ["yogur","Lácteos y huevos"],["yogurt","Lácteos y huevos"],["petit","Lácteos y huevos"],
+  ["cuajada","Lácteos y huevos"],["skyr","Lácteos y huevos"],["natilla","Lácteos y huevos"],
+  ["flan","Lácteos y huevos"],["pudding","Lácteos y huevos"],["pudin","Lácteos y huevos"],
+  ["mousse","Lácteos y huevos"],["queso","Lácteos y huevos"],["cheddar","Lácteos y huevos"],
+  ["mozzarella","Lácteos y huevos"],["parmesano","Lácteos y huevos"],["brie","Lácteos y huevos"],
+  ["camembert","Lácteos y huevos"],["roquefort","Lácteos y huevos"],["gorgonzola","Lácteos y huevos"],
+  ["feta","Lácteos y huevos"],["ricotta","Lácteos y huevos"],["requeson","Lácteos y huevos"],
+  ["mascarpone","Lácteos y huevos"],["burgos","Lácteos y huevos"],["manchego","Lácteos y huevos"],
+  ["gouda","Lácteos y huevos"],["edam","Lácteos y huevos"],["emmental","Lácteos y huevos"],
+  ["gruyere","Lácteos y huevos"],["provolone","Lácteos y huevos"],["burrata","Lácteos y huevos"],
+  ["havarti","Lácteos y huevos"],["cabrales","Lácteos y huevos"],["philadelphia","Lácteos y huevos"],
+  ["mantequilla","Lácteos y huevos"],["margarina","Lácteos y huevos"],["ghee","Lácteos y huevos"],
+  ["postre","Lácteos y huevos"],["lacteo","Lácteos y huevos"],
+  // Congelados
+  ["congelado","Congelados"],["congelada","Congelados"],["helado","Congelados"],
+  ["polo","Congelados"],["sorbete","Congelados"],["granizado","Congelados"],
+  ["hielo","Congelados"],["croqueta","Congelados"],["nugget","Congelados"],
+  ["pizza","Congelados"],["gyoza","Congelados"],["dumpling","Congelados"],
+  // Frutos secos y snacks
+  ["cacahuete","Frutos secos y snacks"],["mani","Frutos secos y snacks"],["almendra","Frutos secos y snacks"],
+  ["pistacho","Frutos secos y snacks"],["anacardo","Frutos secos y snacks"],["avellana","Frutos secos y snacks"],
+  ["nuez","Frutos secos y snacks"],["macadamia","Frutos secos y snacks"],["pecana","Frutos secos y snacks"],
+  ["pinon","Frutos secos y snacks"],["castana","Frutos secos y snacks"],["pipa","Frutos secos y snacks"],
+  ["datil","Frutos secos y snacks"],["pasa","Frutos secos y snacks"],["orejon","Frutos secos y snacks"],
+  ["palomita","Frutos secos y snacks"],["nacho","Frutos secos y snacks"],["totopo","Frutos secos y snacks"],
+  ["kiko","Frutos secos y snacks"],["gusanito","Frutos secos y snacks"],["risqueto","Frutos secos y snacks"],
+  ["snack","Frutos secos y snacks"],["aperitivo","Frutos secos y snacks"],["torrezno","Frutos secos y snacks"],
+  // Dulces y desayuno
+  ["galleta","Dulces y desayuno"],["cookie","Dulces y desayuno"],["barquillo","Dulces y desayuno"],
+  ["cracker","Dulces y desayuno"],["chocolate","Dulces y desayuno"],["cacao","Dulces y desayuno"],
+  ["bombon","Dulces y desayuno"],["turron","Dulces y desayuno"],["polvoron","Dulces y desayuno"],
+  ["mantecado","Dulces y desayuno"],["mazapan","Dulces y desayuno"],["caramelo","Dulces y desayuno"],
+  ["piruleta","Dulces y desayuno"],["chicle","Dulces y desayuno"],["gominola","Dulces y desayuno"],
+  ["regaliz","Dulces y desayuno"],["chuche","Dulces y desayuno"],["chucheria","Dulces y desayuno"],
+  ["nutella","Dulces y desayuno"],["nocilla","Dulces y desayuno"],["mermelada","Dulces y desayuno"],
+  ["confitura","Dulces y desayuno"],["compota","Dulces y desayuno"],["miel","Dulces y desayuno"],
+  ["sirope","Dulces y desayuno"],["azucar","Dulces y desayuno"],["panela","Dulces y desayuno"],
+  ["sacarina","Dulces y desayuno"],["edulcorante","Dulces y desayuno"],["stevia","Dulces y desayuno"],
+  ["avena","Dulces y desayuno"],["muesli","Dulces y desayuno"],["granola","Dulces y desayuno"],
+  ["cereal","Dulces y desayuno"],["cornflakes","Dulces y desayuno"],["tortita","Dulces y desayuno"],
+  ["gofre","Dulces y desayuno"],["crepe","Dulces y desayuno"],["cafe","Dulces y desayuno"],
+  ["espresso","Dulces y desayuno"],["capuchino","Dulces y desayuno"],["te","Dulces y desayuno"],
+  ["infusion","Dulces y desayuno"],["manzanilla","Dulces y desayuno"],["tila","Dulces y desayuno"],
+  ["poleo","Dulces y desayuno"],["rooibos","Dulces y desayuno"],["mate","Dulces y desayuno"],
+  ["colacao","Dulces y desayuno"],["nesquik","Dulces y desayuno"],
+  // Despensa
+  ["aceite","Despensa"],["vinagre","Despensa"],["sal","Despensa"],["pimienta","Despensa"],
+  ["pimenton","Despensa"],["comino","Despensa"],["canela","Despensa"],["azafran","Despensa"],
+  ["especia","Despensa"],["condimento","Despensa"],["colorante","Despensa"],["bicarbonato","Despensa"],
+  ["salsa","Despensa"],["ketchup","Despensa"],["mayonesa","Despensa"],["mahonesa","Despensa"],
+  ["alioli","Despensa"],["mostaza","Despensa"],["barbacoa","Despensa"],["tabasco","Despensa"],
+  ["pesto","Despensa"],["pasta","Despensa"],["espagueti","Despensa"],["macarron","Despensa"],
+  ["tallarin","Despensa"],["fettuccine","Despensa"],["fusilli","Despensa"],["penne","Despensa"],
+  ["ravioli","Despensa"],["tortellini","Despensa"],["lasana","Despensa"],["canelon","Despensa"],
+  ["noqui","Despensa"],["gnocchi","Despensa"],["fideo","Despensa"],["ramen","Despensa"],
+  ["udon","Despensa"],["soba","Despensa"],["arroz","Despensa"],["risotto","Despensa"],
+  ["basmati","Despensa"],["couscous","Despensa"],["cuscus","Despensa"],["bulgur","Despensa"],
+  ["quinoa","Despensa"],["chia","Despensa"],["lino","Despensa"],["sesamo","Despensa"],
+  ["harina","Despensa"],["semola","Despensa"],["salvado","Despensa"],["levadura","Despensa"],
+  ["maicena","Despensa"],["polenta","Despensa"],["trigo","Despensa"],["espelta","Despensa"],
+  ["judia","Despensa"],["alubia","Despensa"],["frijol","Despensa"],["garbanzo","Despensa"],
+  ["lenteja","Despensa"],["soja","Despensa"],["soya","Despensa"],["aceituna","Despensa"],
+  ["oliva","Despensa"],["pepinillo","Despensa"],["alcaparra","Despensa"],["quimbo","Despensa"],
+  ["kimbo","Despensa"],["caldo","Despensa"],["sopa","Despensa"],["conserva","Despensa"],
+  ["escabeche","Despensa"],["laurel","Despensa"],["bechamel","Despensa"],["hummus","Despensa"],
+  ["gazpacho","Despensa"],["salmorejo","Despensa"],["guacamole","Fruta y verdura"],
+  // Bebidas
+  ["agua","Bebidas"],["soda","Bebidas"],["gaseosa","Bebidas"],["sifon","Bebidas"],
+  ["tonica","Bebidas"],["zumo","Bebidas"],["jugo","Bebidas"],["nectar","Bebidas"],
+  ["batido","Bebidas"],["smoothie","Bebidas"],["horchata","Bebidas"],["refresco","Bebidas"],
+  ["cola","Bebidas"],["cocacola","Bebidas"],["fanta","Bebidas"],["sprite","Bebidas"],
+  ["aquarius","Bebidas"],["nestea","Bebidas"],["isotonica","Bebidas"],["energetica","Bebidas"],
+  ["limonada","Bebidas"],["naranjada","Bebidas"],["cerveza","Bebidas"],["birra","Bebidas"],
+  ["clara","Bebidas"],["radler","Bebidas"],["sidra","Bebidas"],["vino","Bebidas"],
+  ["tinto","Bebidas"],["blanco","Bebidas"],["rosado","Bebidas"],["vermut","Bebidas"],
+  ["vermouth","Bebidas"],["jerez","Bebidas"],["oporto","Bebidas"],["sangria","Bebidas"],
+  ["cava","Bebidas"],["champan","Bebidas"],["champagne","Bebidas"],["prosecco","Bebidas"],
+  ["whisky","Bebidas"],["whiskey","Bebidas"],["ron","Bebidas"],["ginebra","Bebidas"],
+  ["gin","Bebidas"],["vodka","Bebidas"],["tequila","Bebidas"],["mezcal","Bebidas"],
+  ["brandy","Bebidas"],["conac","Bebidas"],["orujo","Bebidas"],["pacharan","Bebidas"],
+  ["anis","Bebidas"],["licor","Bebidas"],["baileys","Bebidas"],["aperol","Bebidas"],
+  ["kombucha","Bebidas"],["bebida","Bebidas"],
+  // Limpieza y hogar
+  ["papel","Limpieza"],["servilleta","Limpieza"],["panuelo","Limpieza"],["kleenex","Limpieza"],
+  ["clinex","Limpieza"],["detergente","Limpieza"],["suavizante","Limpieza"],["quitamanchas","Limpieza"],
+  ["lejia","Limpieza"],["amoniaco","Limpieza"],["desinfectante","Limpieza"],["limpiacristales","Limpieza"],
+  ["limpiamuebles","Limpieza"],["limpiador","Limpieza"],["fregasuelos","Limpieza"],["desengrasante","Limpieza"],
+  ["antical","Limpieza"],["lavavajillas","Limpieza"],["fairy","Limpieza"],["estropajo","Limpieza"],
+  ["esponja","Limpieza"],["bayeta","Limpieza"],["gamuza","Limpieza"],["trapo","Limpieza"],
+  ["fregona","Limpieza"],["mopa","Limpieza"],["escoba","Limpieza"],["recogedor","Limpieza"],
+  ["plumero","Limpieza"],["guante","Limpieza"],["pinza","Limpieza"],["percha","Limpieza"],
+  ["basura","Limpieza"],["ambientador","Limpieza"],["vela","Limpieza"],["cerilla","Limpieza"],
+  ["mechero","Limpieza"],["pila","Limpieza"],["bombilla","Limpieza"],["cinta","Limpieza"],
+  ["pegamento","Limpieza"],["insecticida","Limpieza"],["antimosquito","Limpieza"],["limpieza","Limpieza"],
+  // Higiene y farmacia
+  ["jabon","Higiene"],["champu","Higiene"],["acondicionador","Higiene"],["mascarilla","Higiene"],
+  ["gel","Higiene"],["desodorante","Higiene"],["colonia","Higiene"],["perfume","Higiene"],
+  ["locion","Higiene"],["crema","Higiene"],["serum","Higiene"],["tonico","Higiene"],
+  ["maquillaje","Higiene"],["pintalabios","Higiene"],["rimel","Higiene"],["cepillo","Higiene"],
+  ["dentifrico","Higiene"],["dentrifico","Higiene"],["colutorio","Higiene"],["peine","Higiene"],
+  ["toallita","Higiene"],["algodon","Higiene"],["bastoncillo","Higiene"],["compresa","Higiene"],
+  ["tampon","Higiene"],["salvaslip","Higiene"],["cuchilla","Higiene"],["maquinilla","Higiene"],
+  ["preservativo","Higiene"],["lubricante","Higiene"],["tirita","Higiene"],["venda","Higiene"],
+  ["gasa","Higiene"],["esparadrapo","Higiene"],["betadine","Higiene"],["alcohol","Higiene"],
+  ["ibuprofeno","Higiene"],["paracetamol","Higiene"],["aspirina","Higiene"],["vitamina","Higiene"],
+  ["jarabe","Higiene"],["colirio","Higiene"],["termometro","Higiene"],["higiene","Higiene"],
+  // Bebé
+  ["panal","Bebé"],["chupete","Bebé"],["biberon","Bebé"],["potito","Bebé"],["papilla","Bebé"],
+  // Mascotas
+  ["pienso","Mascotas"],["arena","Mascotas"],["collar","Mascotas"],["mascota","Mascotas"]
+];
+const DEPT_WORDS_MAP=new Map();
+const DEPT_PHRASE_LIST=[];
+for(const[k,v]of DEPT_PHRASES){
+  const parts=iconTokens(k);
+  if(parts.length>1)DEPT_PHRASE_LIST.push({parts,dept:v,len:parts.length,chars:k.length});
+  else if(parts.length===1&&!DEPT_WORDS_MAP.has(parts[0]))DEPT_WORDS_MAP.set(parts[0],v);
+}
+for(const[k,v]of DEPT_WORDS){
+  const parts=iconTokens(k);
+  if(parts.length>1)DEPT_PHRASE_LIST.push({parts,dept:v,len:parts.length,chars:k.length});
+  else if(parts.length===1&&!DEPT_WORDS_MAP.has(parts[0]))DEPT_WORDS_MAP.set(parts[0],v);
+}
+function inferDepartment(name){
+  if(isToothpaste(name)||isToothbrush(name))return"Higiene";
+  if(isBakingPaper(name)||isClingFilm(name))return"Limpieza";
+  if(isRaspberry(name)||isChirimoya(name)||isAvocado(name))return"Fruta y verdura";
+  if(isKefir(name))return"Lácteos y huevos";
+  if(isQuimbo(name))return"Despensa";
+  const toks=iconTokens(name);
+  if(!toks.length)return"Despensa";
+  let best=null;
+  for(const p of DEPT_PHRASE_LIST){
+    const plen=p.len;
+    if(plen>toks.length)continue;
+    for(let i=0;i<=toks.length-plen;i++){
+      let ok=true;
+      for(let j=0;j<plen;j++){
+        if(!iconWordMatches(toks[i+j],p.parts[j])){ok=false;break}
+      }
+      if(ok){
+        if(!best||plen>best.len||(plen===best.len&&i<best.pos)||(plen===best.len&&i===best.pos&&p.chars>best.chars)){
+          best={dept:p.dept,len:plen,pos:i,chars:p.chars};
+        }
+        break;
+      }
+    }
+  }
+  if(best)return best.dept;
+  for(const tok of toks){
+    for(const c of iconWordCandidates(tok)){
+      if(DEPT_WORDS_MAP.has(c))return DEPT_WORDS_MAP.get(c);
+    }
+  }
+  return"Despensa";
+}
+function departmentFor(name,savedCategory){
+  const cat=String(savedCategory||"").trim();
+  if(!cat||cat==="Auto"||cat==="Despensa"||cat==="Otros")return inferDepartment(name);
+  if(cat==="Lácteos")return"Lácteos y huevos";
+  if(cat==="Carne y pescado"){
+    const inf=inferDepartment(name);
+    if(inf==="Pescadería"||inf==="Charcutería"||inf==="Carnicería")return inf;
+    return"Carnicería";
+  }
+  if(DEPT_BY_ID.has(cat))return cat;
+  return inferDepartment(name);
+}
+const COLLAPSED_DEPTS_KEY="listaCompraCollapsedDeptsV1";
+let collapsedDepts=new Set();
+try{const raw=JSON.parse(localStorage.getItem(COLLAPSED_DEPTS_KEY)||"[]");if(Array.isArray(raw))collapsedDepts=new Set(raw)}catch(e){}
+function toggleDept(id){
+  if(collapsedDepts.has(id))collapsedDepts.delete(id);
+  else collapsedDepts.add(id);
+  try{localStorage.setItem(COLLAPSED_DEPTS_KEY,JSON.stringify([...collapsedDepts]))}catch(e){}
+  render();
+}
+function positionToast(){
+  const t=$("toast");if(!t)return;
+  const bar=$("bottomBar");
+  let bottom=24;
+  if(bar&&!bar.classList.contains("hidden")){
+    const br=bar.getBoundingClientRect();
+    if(br.height>0)bottom=Math.max(16,Math.round(window.innerHeight-br.top+8));
+  }
+  t.style.bottom=bottom+"px";
+}
 function toast(msg,opts){
   const t=$("toast");
   clearTimeout(t._h);
+  positionToast();
   if(opts&&opts.actionLabel&&typeof opts.onAction==="function"){
     t.classList.add("has-action");
     t.innerHTML=`<span class="toast-msg">${esc(msg)}</span><button type="button" class="toast-btn">${esc(opts.actionLabel)}</button>`;
@@ -1885,7 +2291,31 @@ function render(){
   $("summary").textContent=`${buy} por comprar · ${home} en casa · ${low} queda poco`;
   const list=visibleProducts();
   $("emptyMsg").classList.toggle("hidden",list.length>0||tab!=="products");
-  $("grid").innerHTML=list.map(p=>p.id===expandedId?expandedHtml(p):tileHtml(p)).join("");
+  const q=normName($("search").value);
+  const groups=new Map();
+  for(const p of list){
+    const dept=departmentFor(p.name,p.category);
+    if(!groups.has(dept))groups.set(dept,[]);
+    groups.get(dept).push(p);
+  }
+  const parts=[];
+  for(const d of DEPARTMENTS){
+    const items=groups.get(d.id);
+    if(!items||!items.length)continue;
+    items.sort((a,b)=>a.name.localeCompare(b.name,"es"));
+    const buyCount=items.filter(x=>x.toBuyQty>0).length;
+    const isCollapsed=!q&&collapsedDepts.has(d.id)&&!items.some(x=>x.id===expandedId);
+    parts.push(`<button type="button" class="dept-hdr" aria-expanded="${isCollapsed?"false":"true"}" onclick="toggleDept('${esc(d.id)}')">
+      <span class="dept-title">${d.icon} ${esc(d.label)}</span>
+      <span class="dept-meta">${items.length}${buyCount?` · <span class="dept-buy">${buyCount} comprar</span>`:""} <span class="dept-chev" aria-hidden="true">${isCollapsed?"▸":"▾"}</span></span>
+    </button>`);
+    if(!isCollapsed){
+      for(const p of items){
+        parts.push(p.id===expandedId?expandedHtml(p):tileHtml(p));
+      }
+    }
+  }
+  $("grid").innerHTML=parts.join("");
   if(!expandedId||!list.some(p=>p.id===expandedId))$("expandSpacer").style.height="0px";
   if(expandedId&&list.some(p=>p.id===expandedId))loadEvolution(expandedId);
 }
@@ -1929,6 +2359,69 @@ function restoreSnapshotToDb(db,snapshot,idx,markUpdated){
   if(db.nextProductId<=restored.id)db.nextProductId=restored.id+1;
   return true;
 }
+const removedStack=[];
+function updateUndoBtn(){
+  const btn=$("undoBtn");if(!btn)return;
+  const top=removedStack[removedStack.length-1];
+  btn.disabled=!top;
+  const label=top?`Deshacer: restaurar «${top.snapshot.name}»`:"Nada que deshacer";
+  btn.title=label;
+  btn.setAttribute("aria-label",label);
+}
+async function restoreRemovedEntry(entry){
+  const i=removedStack.indexOf(entry);
+  if(i>=0)removedStack.splice(i,1);
+  updateUndoBtn();
+  const{shared,listId,idx,snapshot}=entry;
+  if(shared){
+    const cur=sbState();
+    if(cur.list&&cur.list.id===listId){
+      if(snapshot.remoteId&&Array.isArray(cur.pendingDeletes)){
+        cur.pendingDeletes=cur.pendingDeletes.filter(x=>x!==snapshot.remoteId);
+        saveSbState(cur);
+      }
+      const db=loadActiveDb();
+      if(restoreSnapshotToDb(db,snapshot,idx,true))saveActiveDb(db);
+      await refresh();
+      toast(`«${snapshot.name}» restaurado`);
+      return;
+    }
+    const store=loadListsStore();
+    const target=store.lists.find(l=>l.remoteListId===listId);
+    if(target&&target.db){
+      if(snapshot.remoteId&&Array.isArray(target.pendingDeletes)){
+        target.pendingDeletes=target.pendingDeletes.filter(x=>x!==snapshot.remoteId);
+      }
+      if(restoreSnapshotToDb(target.db,snapshot,idx,false)){
+        const last=target.db.products.find(x=>x.id===snapshot.id);
+        if(last)last.updatedAt=nowIso();
+        saveListsStore(store);
+        scheduleSync();
+      }
+      await refresh();
+      toast(`«${snapshot.name}» restaurado`);
+    }
+  }else{
+    const store=loadListsStore();
+    if(!isSharedMode()&&store.activeListId===listId){
+      const db=loadActiveDb();
+      if(restoreSnapshotToDb(db,snapshot,idx,false))saveActiveDb(db);
+    }else{
+      const target=store.lists.find(l=>l.id===listId);
+      if(target&&target.db&&restoreSnapshotToDb(target.db,snapshot,idx,false)){
+        saveListsStore(store);
+      }
+    }
+    await refresh();
+    toast(`«${snapshot.name}» restaurado`);
+  }
+}
+async function undoLastRemove(){
+  const entry=removedStack[removedStack.length-1];
+  if(!entry)return;
+  try{await restoreRemovedEntry(entry)}
+  catch(e){toast(e&&e.message?e.message:"No se pudo deshacer")}
+}
 async function removeProductWithUndo(id){
   if(removingIds.has(id))return;
   const dbBefore=loadActiveDb();
@@ -1936,59 +2429,20 @@ async function removeProductWithUndo(id){
   if(idx<0)return;
   const snapshot=JSON.parse(JSON.stringify(dbBefore.products[idx]));
   const shared=isSharedMode();
-  const listId=shared?(sbState().list&&sbState().list.id||null):loadListsStore().activeId;
+  const listId=shared?(sbState().list&&sbState().list.id||null):loadListsStore().activeListId;
   removingIds.add(id);
   try{
     await api(`/api/products/${id}`,{method:"DELETE"});
     if(expandedId===id)expandedId=null;
+    const entry={shared,listId,idx,snapshot};
+    removedStack.push(entry);
+    if(removedStack.length>20)removedStack.shift();
+    updateUndoBtn();
     await refresh();
     toast(`«${snapshot.name}» quitado`,{
       actionLabel:"Deshacer",
       duration:5500,
-      onAction:async()=>{
-        if(shared){
-          const cur=sbState();
-          if(cur.list&&cur.list.id===listId){
-            if(snapshot.remoteId&&Array.isArray(cur.pendingDeletes)){
-              cur.pendingDeletes=cur.pendingDeletes.filter(x=>x!==snapshot.remoteId);
-              saveSbState(cur);
-            }
-            const db=loadActiveDb();
-            if(restoreSnapshotToDb(db,snapshot,idx,true))saveActiveDb(db);
-            await refresh();
-            toast(`«${snapshot.name}» restaurado`);
-            return;
-          }
-          const store=loadListsStore();
-          const entry=store.lists.find(l=>l.remoteListId===listId);
-          if(entry&&entry.db){
-            if(snapshot.remoteId&&Array.isArray(entry.pendingDeletes)){
-              entry.pendingDeletes=entry.pendingDeletes.filter(x=>x!==snapshot.remoteId);
-            }
-            if(restoreSnapshotToDb(entry.db,snapshot,idx,false)){
-              const last=entry.db.products.find(x=>x.id===snapshot.id);
-              if(last)last.updatedAt=nowIso();
-              saveListsStore(store);
-              scheduleSync();
-            }
-            await refresh();
-            toast(`«${snapshot.name}» restaurado`);
-          }
-        }else{
-          const store=loadListsStore();
-          if(!isSharedMode()&&store.activeId===listId){
-            const db=loadActiveDb();
-            if(restoreSnapshotToDb(db,snapshot,idx,false))saveActiveDb(db);
-          }else{
-            const entry=store.lists.find(l=>l.id===listId);
-            if(entry&&entry.db&&restoreSnapshotToDb(entry.db,snapshot,idx,false)){
-              saveListsStore(store);
-            }
-          }
-          await refresh();
-          toast(`«${snapshot.name}» restaurado`);
-        }
-      }
+      onAction:()=>restoreRemovedEntry(entry)
     });
   }catch(e){toast(e.message);await refresh().catch(()=>{})}
   finally{removingIds.delete(id)}
@@ -2181,6 +2635,7 @@ function openEdit(id){
   currentId=id;const p=byId(id);
   $("editTitle").textContent="Editar · "+p.name;
   $("editName").value=p.name;$("editUnit").value=p.unit;$("editMin").value=p.minStock;
+  if($("editCat"))$("editCat").value=departmentFor(p.name,p.category);
   $("editStore").value=p.purchasePlace||"";
   $("editPrice").value=(p.lastPriceValue??p.lastPrice)??"";
   fillPriceModes($("editPriceMode"),p.lastPriceMode||"total");
@@ -2191,7 +2646,10 @@ function openEdit(id){
 async function confirmEdit(){
   try{
     const r=readPrice("edit");
-    await api(`/api/products/${currentId}`,{method:"PUT",body:{name:$("editName").value.trim(),unit:$("editUnit").value,minStock:Math.max(0,numOr($("editMin").value,1)),purchasePlace:$("editStore").value.trim(),lastPrice:r.price,priceMode:r.priceMode,priceValue:r.priceValue,priceBags:r.priceBags}});
+    const cat=$("editCat")?$("editCat").value:undefined;
+    const body={name:$("editName").value.trim(),unit:$("editUnit").value,minStock:Math.max(0,numOr($("editMin").value,1)),purchasePlace:$("editStore").value.trim(),lastPrice:r.price,priceMode:r.priceMode,priceValue:r.priceValue,priceBags:r.priceBags};
+    if(cat)body.category=cat;
+    await api(`/api/products/${currentId}`,{method:"PUT",body});
     closeModal("editModal");await refresh();
   }catch(e){toast(e.message)}
 }
@@ -2610,7 +3068,9 @@ async function confirmSearch(){
   const r=readPrice("add");
   if(r.priceValue!=null&&r.price==null){toast("Pon el nº de bolsas para calcular el total");return}
   const price=priceTotal(r.priceValue,r.priceMode,home||buy||1,unit,r.priceBags);
-  const body={name,icon:iconFor(name),unit,category:$("addCat").value,
+  const pickedCat=$("addCat").value;
+  const cat=(!pickedCat||pickedCat==="Auto")?inferDepartment(name):pickedCat;
+  const body={name,icon:iconFor(name),unit,category:cat,
     minStock:Math.max(0,numOr($("addMin").value,1)),purchasePlace:$("addStore").value.trim(),
     lastPrice:price,priceMode:r.priceMode,priceValue:r.priceValue,priceBags:r.priceBags,
     stock:home,toBuyQty:buy};
@@ -2618,6 +3078,7 @@ async function confirmSearch(){
     const res=await api("/api/products",{method:"POST",body});
     $("search").value="";$("searchAction").innerHTML="";
     searchDraft={name:"",unit:"ud",buy:0,home:0};
+    $("addCat").value="Auto";
     $("addPanel").classList.add("hidden");
     $("search").blur();
     const hadPrices=localTicketPriceMatches(name).length>0;
@@ -2844,7 +3305,7 @@ function normalizeTicketAi(d){
     return{name,originalName:name,
       quantity:Math.max(0,numOr(l.quantity,1))||1,
       unit:valid.has(l.unit)?l.unit:"ud",
-      category:cats.includes(l.category)?l.category:"Despensa",
+      category:departmentFor(name,l.category),
       productId:match?match.id:null,matchMode:"auto",checked:!!name,
       price:"",priceMode:"total",priceValue:price,priceBags:null};
   }).filter(l=>l.name);
@@ -3208,7 +3669,7 @@ async function analyzeTicketAi(via){
         +'{"store":"nombre de la tienda o \"\"","address":"dirección de la tienda tal como se lea en el ticket o \"\"","date":"AAAA-MM-DD o \"\"","total":0.00,"lines":[{"name":"producto con nombre claro en español","quantity":1,"unit":"ud","price":0.00,"category":"Despensa"}]}. '
         +"address es la dirección postal de la tienda (calle, número, código postal y localidad) solo si se lee en el ticket; si no se lee, \"\" sin inventarla. "
         +"Unidades permitidas: ud, kg, g, L, ml, paquete, botella, lata, bote, caja, docena, bolsa, bandeja. "
-        +"Categorías permitidas: Despensa, Fruta y verdura, Carne y pescado, Lácteos, Bebidas, Limpieza, Higiene, Otros. "
+        +"Categorías permitidas: Fruta y verdura, Panadería, Carnicería, Pescadería, Charcutería, Lácteos y huevos, Congelados, Despensa, Frutos secos y snacks, Dulces y desayuno, Bebidas, Limpieza, Higiene, Bebé, Mascotas, Otros. "
         +"price es el precio total pagado por esa línea en euros (número, con punto decimal). "
         +"Ignora subtotales, IVA, descuentos, bolsas de la compra y líneas que no sean productos. "
         +"Si una cantidad viene por peso, usa kg o g según se lea. No inventes productos que no se vean.";
@@ -3457,7 +3918,7 @@ async function analyzeRecipeAi(via){
       const prompt="Lee esta receta (foto o captura) y devuelve SOLO JSON con esta forma: "
         +'{"title":"nombre de la receta o \"\"","servings":4,"ingredients":[{"name":"ingrediente","quantity":1,"unit":"ud","category":"Despensa","optional":false}]}. '
         +"Unidades permitidas: ud, kg, g, L, ml, paquete, botella, lata, bote, caja, docena, bolsa, bandeja, cucharada, cucharadita, pizca. "
-        +"Categorías permitidas: Despensa, Fruta y verdura, Carne y pescado, Lácteos, Bebidas, Limpieza, Higiene, Otros. "
+        +"Categorías permitidas: Fruta y verdura, Panadería, Carnicería, Pescadería, Charcutería, Lácteos y huevos, Congelados, Despensa, Frutos secos y snacks, Dulces y desayuno, Bebidas, Limpieza, Higiene, Bebé, Mascotas, Otros. "
         +"Cantidades como números con punto decimal, tal como vienen en la receta"
         +(servings?(", sin escalar: la persona quiere "+servings+" raciones y revisará las cantidades"):"")
         +". Marca optional:true solo si la receta dice que es opcional. No inventes ingredientes que no se vean.";
@@ -3576,7 +4037,7 @@ function cookClassify(name){
   return cats;
 }
 function cookIsFood(p){
-  if(p&&(p.category==="Limpieza"||p.category==="Higiene"))return false;
+  if(p&&["Limpieza","Higiene","Bebé","Mascotas"].includes(departmentFor(p.name,p.category)))return false;
   return !cookClassify(p?p.name:"").includes("nofood");
 }
 function cookConvert(qty,from,to){
@@ -5708,6 +6169,170 @@ document.addEventListener("pointermove",e=>{
 document.addEventListener("contextmenu",e=>{
   if(e.target.closest&&e.target.closest(".listchip"))e.preventDefault();
 });
+// Arrastrar desde el lateral izquierdo o derecho de la pantalla para cambiar
+// a la lista anterior o siguiente, con vista previa flotante y animación suave.
+const EDGE_SWIPE_ZONE=44;
+const EDGE_SWIPE_MIN=55;
+const EDGE_SWIPE_MAX_SHIFT=88;
+let edgeSwipe=null;
+let edgeSwipeHintEl=null;
+let edgeSwipeAnimTimer=null;
+let edgeSwipeSuppressClickUntil=0;
+function getOrderedListNav(){
+  const store=loadListsStore(),s=sbState(),u=sbUser();
+  const activeCloudId=(u&&s.mode==="shared"&&s.list)?s.list.id:null;
+  const items=store.lists.map(l=>({
+    kind:"local",id:l.id,name:l.name,
+    active:activeCloudId?l.remoteListId===activeCloudId:l.id===store.activeListId
+  }));
+  if(u&&s.list&&!store.lists.some(l=>l.remoteListId===s.list.id)){
+    items.push({kind:"shared",id:"__shared__",name:s.list.name,active:s.mode==="shared"});
+  }
+  let idx=items.findIndex(x=>x.active);
+  if(idx<0)idx=0;
+  return{items,idx};
+}
+function ensureEdgeHint(){
+  if(!edgeSwipeHintEl){
+    edgeSwipeHintEl=document.createElement("div");
+    edgeSwipeHintEl.className="edge-hint";
+    edgeSwipeHintEl.setAttribute("aria-hidden","true");
+    document.body.appendChild(edgeSwipeHintEl);
+  }
+  return edgeSwipeHintEl;
+}
+function hideEdgeHint(){
+  if(edgeSwipeHintEl)edgeSwipeHintEl.classList.remove("show","ready","left","right");
+}
+function canStartEdgeSwipe(x,target){
+  if(document.body.classList.contains("sheet-open"))return false;
+  if(document.querySelector(".modal.open,.steppick.open"))return false;
+  if(listDrag&&listDrag.active)return false;
+  if(target&&target.closest&&target.closest("input,textarea,select,.listtabs,.filters,.freq"))return false;
+  const w=window.innerWidth||document.documentElement.clientWidth||0;
+  if(x>EDGE_SWIPE_ZONE&&x<w-EDGE_SWIPE_ZONE)return false;
+  const{items}=getOrderedListNav();
+  return items.length>=2;
+}
+function startEdgeSwipe(kind,x,y,target){
+  if(!canStartEdgeSwipe(x,target))return;
+  const w=window.innerWidth||document.documentElement.clientWidth||0;
+  const side=x<=EDGE_SWIPE_ZONE?"left":"right";
+  edgeSwipe={kind,side,startX:x,startY:y,dx:0,locked:false,aborted:false,w};
+}
+function moveEdgeSwipe(x,y){
+  if(!edgeSwipe||edgeSwipe.aborted)return;
+  const dx=x-edgeSwipe.startX,dy=y-edgeSwipe.startY;
+  if(!edgeSwipe.locked){
+    if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)*0.9){edgeSwipe.aborted=true;return}
+    if(Math.abs(dx)<12)return;
+    // Solo permitir hacia el centro desde el borde donde empezó el gesto.
+    if((edgeSwipe.side==="left"&&dx<0)||(edgeSwipe.side==="right"&&dx>0)){edgeSwipe.aborted=true;return}
+    edgeSwipe.locked=true;
+    clearTimeout(edgeSwipeAnimTimer);
+    document.documentElement.classList.add("edge-swiping");
+    const main=document.querySelector("main");
+    if(main)main.classList.remove("edge-anim");
+  }
+  edgeSwipe.dx=dx;
+  const{items,idx}=getOrderedListNav();
+  const target=dx>0?(idx>0?items[idx-1]:null):(idx<items.length-1?items[idx+1]:null);
+  const abs=Math.abs(dx);
+  const main=document.querySelector("main");
+  if(main){
+    const shift=target?Math.sign(dx)*Math.min(EDGE_SWIPE_MAX_SHIFT,abs*0.58):Math.sign(dx)*Math.min(24,abs*0.22);
+    main.style.transform=`translateX(${shift}px)`;
+  }
+  const hint=ensureEdgeHint();
+  hint.classList.toggle("left",dx>0);
+  hint.classList.toggle("right",dx<0);
+  if(target&&abs>=18){
+    hint.textContent=dx>0?`‹ ${target.name}`:`${target.name} ›`;
+    hint.classList.add("show");
+    hint.classList.toggle("ready",abs>=EDGE_SWIPE_MIN);
+  }else{
+    hint.classList.remove("show","ready");
+  }
+}
+function finishEdgeSwipe(cancelled){
+  const st=edgeSwipe;edgeSwipe=null;
+  if(!st||!st.locked)return;
+  hideEdgeHint();
+  const main=document.querySelector("main");
+  const{items,idx}=getOrderedListNav();
+  const dx=st.dx;
+  const target=!cancelled&&Math.abs(dx)>=EDGE_SWIPE_MIN
+    ?(dx>0?(idx>0?items[idx-1]:null):(idx<items.length-1?items[idx+1]:null))
+    :null;
+  edgeSwipeSuppressClickUntil=Date.now()+350;
+  if(target){
+    if(navigator.vibrate)navigator.vibrate(8);
+    const slideFrom=dx>0?-34:34;
+    if(main){
+      main.classList.remove("edge-anim");
+      main.style.transform=`translateX(${slideFrom}px)`;
+      void main.offsetWidth;
+      main.classList.add("edge-anim");
+      main.style.transform="translateX(0)";
+      clearTimeout(edgeSwipeAnimTimer);
+      edgeSwipeAnimTimer=setTimeout(()=>{
+        main.classList.remove("edge-anim");
+        main.style.transform="";
+        document.documentElement.classList.remove("edge-swiping");
+      },260);
+    }
+    if(target.kind==="shared")selectSharedList();
+    else selectLocalList(target.id);
+    return;
+  }
+  if(main){
+    main.classList.add("edge-anim");
+    main.style.transform="translateX(0)";
+    clearTimeout(edgeSwipeAnimTimer);
+    edgeSwipeAnimTimer=setTimeout(()=>{
+      main.classList.remove("edge-anim");
+      main.style.transform="";
+      document.documentElement.classList.remove("edge-swiping");
+    },260);
+  }else{
+    document.documentElement.classList.remove("edge-swiping");
+  }
+}
+document.addEventListener("touchstart",e=>{
+  if(e.touches.length!==1){finishEdgeSwipe(true);return}
+  const t=e.touches[0];
+  startEdgeSwipe("touch",t.clientX,t.clientY,e.target);
+},{passive:true});
+document.addEventListener("touchmove",e=>{
+  if(!edgeSwipe||edgeSwipe.kind!=="touch")return;
+  if(e.touches.length!==1){finishEdgeSwipe(true);return}
+  const t=e.touches[0];
+  moveEdgeSwipe(t.clientX,t.clientY);
+  if(edgeSwipe&&edgeSwipe.locked&&e.cancelable)e.preventDefault();
+},{passive:false});
+document.addEventListener("touchend",()=>{
+  if(edgeSwipe&&edgeSwipe.kind==="touch")finishEdgeSwipe(false);
+},{passive:true});
+document.addEventListener("touchcancel",()=>{
+  if(edgeSwipe&&edgeSwipe.kind==="touch")finishEdgeSwipe(true);
+},{passive:true});
+document.addEventListener("pointerdown",e=>{
+  if(e.pointerType!=="mouse"||(e.button&&e.button!==0))return;
+  startEdgeSwipe("mouse",e.clientX,e.clientY,e.target);
+});
+document.addEventListener("pointermove",e=>{
+  if(!edgeSwipe||edgeSwipe.kind!=="mouse")return;
+  moveEdgeSwipe(e.clientX,e.clientY);
+});
+["pointerup","pointercancel"].forEach(ev=>document.addEventListener(ev,()=>{
+  if(edgeSwipe&&edgeSwipe.kind==="mouse")finishEdgeSwipe(ev==="pointercancel");
+}));
+document.addEventListener("click",e=>{
+  if(Date.now()<edgeSwipeSuppressClickUntil){
+    e.stopPropagation();
+    e.preventDefault();
+  }
+},true);
 function openCreateList(){
   listModalMode="create";manageListId=null;
   $("listModalTitle").textContent="Nueva lista";
@@ -6142,6 +6767,13 @@ async function copyInviteLink(){
 // ---------- Inicio ----------
 for(const sel of["addUnit","editUnit"]){
   $(sel).innerHTML=UNITS.map(([v,t])=>`<option value="${v}">${t}</option>`).join("");
+}
+if($("addCat")){
+  $("addCat").innerHTML=`<option value="Auto">✨ Auto (por nombre)</option>`
+    +DEPARTMENTS.map(d=>`<option value="${esc(d.id)}">${d.icon} ${esc(d.label)}</option>`).join("");
+}
+if($("editCat")){
+  $("editCat").innerHTML=DEPARTMENTS.map(d=>`<option value="${esc(d.id)}">${d.icon} ${esc(d.label)}</option>`).join("");
 }
 for(const prefix of["add","buy","edit"])fillPriceModes($(prefix+"PriceMode"),"total");
 $("addQty").addEventListener("input",()=>updatePriceHint("add"));
