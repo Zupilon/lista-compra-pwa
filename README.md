@@ -10,11 +10,13 @@ personas; sin configurar nada, no se intenta conectar a ningún sitio.
 ## Funciones
 
 - Varias listas locales (Casa, Trabajo…): arriba, donde antes ponía
-  «Productos», aparecen sus nombres como pestañas desplazables con los
-  círculos de iniciales de quienes participan debajo de cada nombre y un
-  «+» al final para crear otra; tocando la activa (o dejándola pulsada) se
-  renombra o se borra (nunca la última). Cada lista tiene sus productos e
-  historial separados; los datos anteriores se migran solos a «Casa».
+  «Productos», aparecen sus nombres como tarjetas finas y alargadas
+  desplazables con los círculos de iniciales de quienes participan junto a
+  cada nombre y un «+» al final para crear otra; tocando la activa (o
+  dejándola pulsada) se abre su menú para compartir, ver el historial,
+  renombrar o borrar (nunca la última), sin botón de cancelar: la hoja se
+  cierra con la ✕, tocando fuera o arrastrando hacia abajo. Cada lista
+  tiene sus productos e historial separados; los datos anteriores se migran solos a «Casa».
 - Lista unificada, 4 artículos por fila; primero lo de comprar (ámbar).
 - Filtros: Todo / Por comprar / Queda poco / Agotados.
 - Tarjeta expandida con «En casa» y «Comprar» (−/+, escribir la cantidad,
@@ -23,8 +25,9 @@ personas; sin configurar nada, no se intenta conectar a ningún sitio.
   gastado preguntando cuántos comprar (0 = sin comprar).
 - Precio como total, €/ud, €/kg o €/bolsa, con el total calculado.
 - Autorrelleno de tiendas ya introducidas.
-- Historial de la lista activa desde el botón 🕘 junto a los filtros, con
-  descarga en Excel (.xlsx) y CSV generados en el navegador.
+- Historial de la lista activa desde su menú (tocar el nombre de la lista
+  → 🕘 Historial) o desde ⓘ Información, con descarga en Excel (.xlsx) y
+  CSV generados en el navegador.
 - Evolución del precio por artículo y tienda.
 - Frecuentes según tu historial.
 - Crear recetas con lo que tienes en casa (👨‍🍳): marca los ingredientes
@@ -45,7 +48,9 @@ personas; sin configurar nada, no se intenta conectar a ningún sitio.
   abre iniciar sesión/registrarse; con sesión muestra las iniciales del
   usuario y abre su cuenta (nombre de usuario único, invitaciones,
   cerrar sesión).
-- ↗ Compartir la lista activa por nombre de usuario único, por correo
+- ↗ Compartir desde el menú de la lista activa (tocar su nombre →
+  Compartir; ya no hay botón grande en la pantalla principal) por nombre
+  de usuario único, por correo
   (invitación pendiente que se ve al registrarse con ese correo, sin email
   automático) o con enlace `?invitacion=CODIGO` para enviar por WhatsApp u
   otra app (navigator.share o copiar). El código/enlace caduca a los 7

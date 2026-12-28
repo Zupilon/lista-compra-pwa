@@ -71,31 +71,29 @@ h1{font-size:28px;font-weight:700;letter-spacing:-.02em;margin:0;flex:1;min-widt
   font-size:14px;font-weight:500;cursor:pointer;color:var(--ink)}
 .tabs button.on{background:var(--seg-on);font-weight:600;
   box-shadow:0 2px 6px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.04)}
-/* Pestañas de listas: nombre + círculos de participantes debajo, «+» al final */
+/* Pestañas de listas: tarjeta fina y alargada (nombre y círculos de
+   participantes en la misma fila, estirada al ancho disponible), «+» al final */
 .listrow{display:flex;align-items:stretch;gap:8px}
 .listtabs{flex:1;min-width:0;display:flex;gap:8px;overflow-x:auto;padding:2px;
   scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .listtabs::-webkit-scrollbar{display:none}
-.listchip{flex:none;border:none;background:var(--fill);color:var(--ink);
-  border-radius:16px;padding:7px 14px 8px;cursor:pointer;text-align:left;
+.listchip{flex:1 0 auto;display:inline-flex;align-items:center;gap:8px;
+  border:none;background:var(--fill);color:var(--ink);
+  border-radius:999px;padding:6px 16px;min-height:38px;cursor:pointer;text-align:left;
   -webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-.listchip .lname{display:block;font-size:14px;font-weight:600;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis}
+.listchip .lname{font-size:14px;font-weight:600;white-space:nowrap}
 .listchip.on{background:var(--blue);color:#fff;box-shadow:0 2px 8px rgba(0,122,255,.35)}
-.parts{display:flex;gap:3px;margin-top:4px;align-items:center}
+.parts{display:flex;gap:3px;align-items:center;flex:none;margin-left:auto}
 .pcirc{width:19px;height:19px;border-radius:50%;color:#fff;font-size:9.5px;font-weight:700;
   display:inline-flex;align-items:center;justify-content:center;flex:none;
   box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.65)}
 .pcirc.more{background:var(--fill2);color:var(--ink);font-size:9px}
 .listchip.on .pcirc.more{background:rgba(255,255,255,.35);color:#fff}
 .pluschip{flex:none;border:1.5px dashed var(--fill2);background:transparent;color:var(--blue);
-  border-radius:16px;padding:0 16px;font-size:24px;font-weight:600;cursor:pointer}
-.sharebtn{flex:none;border:none;background:var(--fill);color:var(--blue);border-radius:16px;
-  padding:0 14px;font-size:14px;font-weight:700;cursor:pointer}
+  border-radius:999px;padding:0 16px;min-height:38px;font-size:24px;font-weight:600;cursor:pointer}
 .account-avatar{width:38px;height:38px;font-size:14px;background:#8e8e93}
 .account-avatar svg{width:22px;height:22px;display:block}
 .pcirc svg{width:12px;height:12px;display:block}
-.histbtn{margin-left:auto;border:none;background:var(--fill);color:var(--blue);
-  border-radius:999px;padding:7px 14px;font-size:14px;font-weight:600;cursor:pointer}
 .histhead{display:flex;align-items:center;gap:10px;margin:2px 0 6px}
 .histhead h2{margin:0;font-size:21px;font-weight:700;flex:1;min-width:0;overflow-wrap:anywhere}
 .inviterow{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:16px;
@@ -355,14 +353,12 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   <div class="syncbar hidden" id="syncBar" title="Lista compartida" onclick="openAccount()"></div>
   <div class="listrow">
     <div class="listtabs" id="listTabs"></div>
-    <button class="sharebtn" id="shareBtn" title="Compartir la lista activa" onclick="openShare()">↗ Compartir</button>
   </div>
   <div class="filters" id="filters" style="margin-top:6px">
     <button data-f="all" class="on" onclick="setFilter('all')">Todo</button>
     <button data-f="buy" onclick="setFilter('buy')">Por comprar</button>
     <button data-f="low" onclick="setFilter('low')">Queda poco</button>
     <button data-f="out" onclick="setFilter('out')">Agotados</button>
-    <button class="histbtn" title="Historial de la lista activa" onclick="setTab('history')">🕘 Historial</button>
   </div>
 </header>
 <main>
@@ -548,11 +544,12 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   • Con 📷 añades un ticket a mano o, si guardas tu clave gratuita de Gemini aquí abajo, la IA lee la foto del ticket o de la receta y tú revisas el resultado antes de guardar.<br>
   • Añade esta página a la <b>pantalla de inicio</b> desde Safari (Compartir → Añadir a pantalla de inicio) y se abrirá como una app.<br>
   • Con <b>↻ Actualizar</b>, junto al resumen, buscas y aplicas la última versión sin cerrar la app.<br>
-  • Arriba, donde antes ponía «Productos», están tus <b>listas</b> (Casa, Trabajo…): toca una para cambiar, el <b>+</b> crea otra y tocando la activa (o dejándola pulsada) la renombras o la borras. Debajo del nombre ves los <b>círculos de quienes participan</b>. Cada lista tiene sus productos y su historial.<br>
-  • El <b>historial</b> de la lista activa está en el botón <b>🕘 Historial</b>, junto a los filtros: ahí descargas Excel/CSV y la <b>copia de datos</b> de todas tus listas.<br>
-  • El <b>círculo de arriba a la derecha</b> es tu cuenta: sin sesión muestra una persona y al tocarlo puedes iniciar sesión o registrarte; con sesión muestra tus iniciales. Con <b>↗ Compartir</b> invitas a tu lista por nombre de usuario, por correo o con un enlace para WhatsApp y otras apps.<br>
+  • Arriba, donde antes ponía «Productos», están tus <b>listas</b> (Casa, Trabajo…): toca una para cambiar, el <b>+</b> crea otra. Junto al nombre ves los <b>círculos de quienes participan</b> y tocando la lista activa (o dejándola pulsada) se abre su menú: renombrar, <b>compartir</b>, <b>historial</b> o borrar. Cada lista tiene sus productos y su historial.<br>
+  • El <b>historial</b> de la lista activa está en su menú (toca el nombre de la lista → <b>🕘 Historial</b>) y también en el botón de aquí abajo: ahí descargas Excel/CSV y la <b>copia de datos</b> de todas tus listas.<br>
+  • El <b>círculo de arriba a la derecha</b> es tu cuenta: sin sesión muestra una persona y al tocarlo puedes iniciar sesión o registrarte; con sesión muestra tus iniciales. Tocando el nombre de la lista activa → <b>↗ Compartir</b> invitas a tu lista por nombre de usuario, por correo o con un enlace para WhatsApp y otras apps.<br>
   • En modo local tus datos se guardan <b>solo en este iPhone</b> y la app funciona sin conexión tras la primera carga. Si compartes una lista, esa lista se sincroniza en la nube entre sus miembros.</p>
-  <div class="rowbtns"><button class="btn primary" onclick="closeModal('infoModal');openAccount()">👨‍👩‍👧 Cuenta y lista compartida</button></div>
+  <div class="rowbtns"><button class="btn primary" onclick="closeModal('infoModal');openAccount()">👨‍👩‍👧 Cuenta y lista compartida</button>
+  <button class="btn" onclick="closeModal('infoModal');setTab('history')">🕘 Historial de la lista activa</button></div>
   <h3>🤖 Lectura de fotos con IA (opcional)</h3>
   <p class="muted">Sin clave, la app funciona como siempre y ninguna foto sale del iPhone. Si guardas tu propia clave gratuita de Gemini, al pulsar «Analizar con IA» la foto del ticket o de la receta se enviará a Google Gemini para leerla; siempre revisarás el resultado antes de guardar nada. La clave se guarda solo en este teléfono: no va en la copia de datos ni sale de aquí salvo para hablar con Google.</p>
   <p class="muted"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Crear mi clave gratuita de Gemini</a> (con tu cuenta de Google, sin tarjeta).</p>
@@ -583,8 +580,8 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   <div class="rowbtns">
     <button class="btn primary" id="listModalPrimary" onclick="confirmListModal()">Crear lista</button>
     <button class="btn" id="listShareBtn" onclick="shareManagedList()">↗ Compartir</button>
+    <button class="btn" id="listHistoryBtn" onclick="historyManagedList()">🕘 Historial</button>
     <button class="btn danger" id="listDeleteBtn" onclick="deleteManagedList()">🗑 Borrar lista</button>
-    <button class="btn" onclick="closeModal('listModal')">Cancelar</button>
   </div>
 </div></div>
 
@@ -3167,8 +3164,10 @@ document.addEventListener("focusout",()=>{
 });
 
 // ---------- Pestañas de listas, participantes, cuenta y compartir ----------
-// Arriba: nombres de las listas como pestañas desplazables, con círculos de
-// participantes bajo cada nombre y «+» al final. La compartida (con sesión)
+// Arriba: nombres de las listas como tarjetas finas y alargadas
+// desplazables, con círculos de participantes junto a cada nombre y «+»
+// al final; pulsar la activa abre su menú (compartir/historial/renombrar/
+// borrar). La compartida (con sesión)
 // aparece como una pestaña más con 👨‍👩‍👧. El círculo de arriba a la derecha
 // es la cuenta: persona sin sesión, iniciales con sesión.
 const PENDING_INVITE_KEY="listaCompraInvitacionPendienteV1";
@@ -3230,7 +3229,7 @@ function renderListTabs(){
   let html=store.lists.map(l=>{
     const on=s.mode!=="shared"&&l.id===store.activeListId;
     return `<button class="listchip${on?" on":""}" data-list-id="${esc(l.id)}"
-      title="Lista ${esc(l.name)}${on?" (activa: toca para renombrar o borrar)":""}"
+      title="Lista ${esc(l.name)}${on?" (activa: toca para compartir, historial, renombrar o borrar)":""}"
       onclick="onListChip('${esc(l.id)}')">
       <span class="lname">${esc(l.name)}</span>
       <span class="parts">${ownParticipantHtml()}</span></button>`;
@@ -3239,7 +3238,7 @@ function renderListTabs(){
     const on=s.mode==="shared";
     html+=`<button class="listchip${on?" on":""}" data-shared="1"
       title="Lista compartida ${esc(s.list.name)}"
-      onclick="selectSharedList()">
+      onclick="onSharedChip()">
       <span class="lname">${esc(s.list.name)} 👨‍👩‍👧</span>
       <span class="parts">${sharedParticipantsHtml()}</span></button>`;
   }
@@ -3267,6 +3266,12 @@ async function selectLocalList(id){
 async function selectSharedList(){
   expandedId=null;clearSearchBox();
   await sbSetMode("shared");
+}
+// Pulsar la lista compartida ya activa abre su hoja de compartir; si no
+// es la activa, cambia a ella (como con las locales).
+function onSharedChip(){
+  if(sbState().mode==="shared")openShare();
+  else selectSharedList();
 }
 function onListChip(id){
   if(Date.now()-lpListFiredAt<700)return;
@@ -3304,6 +3309,7 @@ function openCreateList(){
   $("listModalNote").textContent="Cada lista tiene sus productos y su historial, separados de las demás.";
   $("listModalPrimary").textContent="Crear lista";
   $("listShareBtn").classList.add("hidden");
+  $("listHistoryBtn").classList.add("hidden");
   $("listDeleteBtn").classList.add("hidden");
   openModal("listModal");
   setTimeout(()=>$("listNameInput").focus(),350);
@@ -3316,9 +3322,10 @@ function openManageList(id){
   $("listNameInput").value=list.name;
   $("listModalNote").textContent=store.lists.length<=1
     ?"Es tu única lista local: no se puede borrar, pero sí renombrar."
-    :"Renómbrala, compártela o bórrala (con sus productos e historial).";
+    :"Renómbrala, compártela, mira su historial o bórrala (con sus productos e historial).";
   $("listModalPrimary").textContent="Guardar nombre";
   $("listShareBtn").classList.remove("hidden");
+  $("listHistoryBtn").classList.remove("hidden");
   $("listDeleteBtn").classList.toggle("hidden",store.lists.length<=1);
   openModal("listModal");
 }
@@ -3369,6 +3376,13 @@ async function shareManagedList(){
   if(id&&(sbState().mode==="shared"||loadListsStore().activeListId!==id))
     await selectLocalList(id);
   openShare();
+}
+async function historyManagedList(){
+  const id=manageListId;
+  closeModal("listModal");
+  if(id&&(sbState().mode==="shared"||loadListsStore().activeListId!==id))
+    await selectLocalList(id);
+  setTab("history");
 }
 // --- Cuenta: perfil, nombre de usuario e invitaciones recibidas ---
 function openAccount(){
