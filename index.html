@@ -61,7 +61,9 @@ h1{font-size:28px;font-weight:700;letter-spacing:-.02em;margin:0;flex:1;min-widt
 .memberchip{display:inline-flex;align-items:center;gap:6px;background:var(--fill);border-radius:999px;padding:4px 12px 4px 4px;font-size:14px;font-weight:500}
 .avsmall{width:24px;height:24px;font-size:12px;box-shadow:none;cursor:default}
 .invitecode{font-size:26px;font-weight:700;letter-spacing:.18em;text-align:center;background:var(--fill);border-radius:14px;padding:14px 8px;margin:6px 0}
-.summaryrow{display:flex;align-items:center;gap:8px}
+/* Fila del resumen separada de los iconos de arriba para no pulsar
+   «Actualizar» queriendo tocar un icono (ni al revés) */
+.summaryrow{display:flex;align-items:center;gap:8px;margin-top:12px}
 .summaryrow .summary{flex:1;min-width:0}
 .updatebtn{flex:none;border:none;background:var(--fill);color:var(--blue);border-radius:999px;
   padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:6px}
@@ -543,7 +545,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   • El precio puede darse como <b>total, €/ud, €/kg o €/bolsa</b>; la app calcula el total.<br>
   • «En casa» y «Comprar» pueden quedar a <b>0</b>: escribe 0 o baja con −.<br>
   • Con <b>+</b> y <b>−</b> sumas de <b>1 en 1</b>; <b>deja pulsado</b> el botón para elegir <b>0,5, 1, 2 o 5</b>. Tocando el número puedes escribir la cantidad que quieras.<br>
-  • Con 📷 añades un ticket a mano o, si guardas tu clave gratuita de Gemini aquí abajo, la IA lee la foto del ticket o de la receta y tú revisas el resultado antes de guardar.<br>
+  • Con 📷 añades un ticket a mano o la IA lee la foto del ticket o de la receta y tú revisas el resultado antes de guardar: con sesión iniciada se usa la <b>IA central gratuita</b> (sin clave tuya); sin sesión, puedes guardar aquí abajo tu propia clave gratuita de Gemini como alternativa.<br>
   • Añade esta página a la <b>pantalla de inicio</b> desde Safari (Compartir → Añadir a pantalla de inicio) y se abrirá como una app.<br>
   • Con <b>↻ Actualizar</b>, junto al resumen, buscas y aplicas la última versión sin cerrar la app.<br>
   • Arriba, donde antes ponía «Productos», están tus <b>listas</b> (Casa, Trabajo…): toca una para cambiar, el <b>+</b> crea otra. Junto al nombre ves los <b>círculos de quienes participan</b> y tocando la lista activa (o dejándola pulsada) se abre su menú: renombrar, <b>compartir</b>, <b>historial</b> o borrar. Cada lista tiene sus productos y su historial.<br>
@@ -553,9 +555,11 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   <div class="rowbtns"><button class="btn primary" onclick="closeModal('infoModal');openAccount()">👨‍👩‍👧 Cuenta y lista compartida</button>
   <button class="btn" onclick="closeModal('infoModal');setTab('history')">🕘 Historial de la lista activa</button></div>
   <h3>🤖 Lectura de fotos con IA (opcional)</h3>
-  <p class="muted">Sin clave, la app funciona como siempre y ninguna foto sale del iPhone. Si guardas tu propia clave gratuita de Gemini, al pulsar «Analizar con IA» la foto del ticket o de la receta se enviará a Google Gemini para leerla; siempre revisarás el resultado antes de guardar nada. La clave se guarda solo en este teléfono: no va en la copia de datos ni sale de aquí salvo para hablar con Google.</p>
+  <p class="muted"><b>IA central (con registro, gratuita):</b> si inicias sesión o te registras desde el círculo de cuenta de arriba a la derecha (Google o correo), no necesitas ninguna clave: al pulsar «Analizar con IA», la foto del ticket o de la receta pasa por el servidor de la app (el servidor de Alvaro, en Supabase) camino de Google Gemini, que la lee con la clave del servidor. Solo se envía esa foto y solo cuando pulsas el botón; siempre revisarás el resultado antes de guardar nada. Puede haber un límite diario de fotos por persona.</p>
+  <p class="muted"><b>Clave propia (opcional, sin registro):</b> si no quieres registrarte, puedes guardar aquí abajo tu propia clave gratuita de Gemini; en ese caso la foto va directa de tu iPhone a Google Gemini con tu clave, sin pasar por el servidor de la app. La clave se guarda solo en este teléfono: no va en la copia de datos ni sale de aquí salvo para hablar con Google. Con sesión iniciada se usa primero la IA central y tu clave queda solo como alternativa si la central falla (la app te lo dirá y te dejará elegir, nunca cambia de vía en silencio).</p>
+  <p class="muted">Sin sesión ni clave propia, la app funciona como siempre y ninguna foto sale del iPhone.</p>
   <p class="muted"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Crear mi clave gratuita de Gemini</a> (con tu cuenta de Google, sin tarjeta).</p>
-  <label>Clave de Gemini</label>
+  <label>Clave propia de Gemini (opcional)</label>
   <input id="geminiKeyInput" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Pega aquí tu clave">
   <p class="muted" id="geminiKeyStatus"></p>
   <div class="rowbtns">
@@ -1562,41 +1566,70 @@ async function confirmSearch(){
   }catch(e){toast(e.message)}
 }
 
-// ---------- IA Gemini con la clave de cada usuario (opcional) ----------
-// La clave vive solo en el almacenamiento local de este teléfono, en una
-// clave separada de los datos: nunca va en el repositorio ni en la copia
-// de datos exportable. Sin clave, ninguna foto sale del iPhone.
+// ---------- IA de fotos: central (con sesión) o clave propia ----------
+// Con sesión iniciada se usa primero la IA central: la foto pasa por el
+// servidor de la app (Supabase, Edge Function «analizar-foto») camino de
+// Google Gemini, que la lee con la clave del servidor (secreto de
+// Supabase, nunca en esta app). Sin sesión, alternativa: la clave
+// gratuita de Gemini de cada usuario, guardada solo en su teléfono, en
+// una clave separada de los datos: nunca va en el repositorio ni en la
+// copia de datos exportable, y la foto va directa a Google. Sin sesión
+// ni clave propia, ninguna foto sale del iPhone. Si la IA central falla,
+// se avisa y la persona elige seguir a mano o con su clave propia:
+// nunca se cambia de vía en silencio.
 const GEMINI_MODEL="gemini-3.8-flash";
 const GEMINI_FALLBACK_MODEL="gemini-2.5-flash";
 const GEMINI_KEY_STORAGE="listaCompraGeminiKeyV1";
 const GEMINI_CONSENT_STORAGE="listaCompraGeminiConsentV1";
+const CENTRAL_CONSENT_STORAGE="listaCompraIaCentralConsentV1";
 function getGeminiKey(){try{return (localStorage.getItem(GEMINI_KEY_STORAGE)||"").trim()}catch(e){return ""}}
 function maskGeminiKey(k){return k?"••••••••"+k.slice(-4):""}
+// sbSession/sbConfig se definen más abajo (sección Supabase); al pulsar
+// botones ya están inicializadas. El try/catch cubre cualquier llamada
+// anterior a esa inicialización.
+function hasCentralSession(){
+  try{const s=sbSession();return !!(s&&s.access_token)}catch(e){return false}
+}
+// Vía que se usará al analizar una foto: "central" con sesión, "propia"
+// sin sesión pero con clave guardada, null si no hay ninguna.
+function aiPhotoRoute(){
+  if(hasCentralSession())return "central";
+  if(getGeminiKey())return "propia";
+  return null;
+}
+const AI_NO_ROUTE_MSG="Para que la IA lea la foto tienes dos opciones: registrarte o iniciar sesión desde el círculo de cuenta (arriba a la derecha) para usar la IA central gratuita, o guardar tu propia clave gratuita de Gemini en ⓘ Información. Sin ninguna de las dos, la foto no sale de tu iPhone y puedes añadir las líneas a mano.";
 function refreshGeminiUi(){
-  const k=getGeminiKey(),input=$("geminiKeyInput");
+  const k=getGeminiKey(),input=$("geminiKeyInput"),session=hasCentralSession();
   if(input)input.value="";
   if($("geminiKeyStatus"))$("geminiKeyStatus").textContent=k
-    ?"Clave guardada en este teléfono ("+maskGeminiKey(k)+"). Pega otra y pulsa Guardar para cambiarla."
-    :"Sin clave guardada: las fotos no se analizan ni salen del iPhone.";
+    ?"Clave propia guardada en este teléfono ("+maskGeminiKey(k)+"). Es opcional: con sesión se usa primero la IA central y tu clave queda como alternativa. Pega otra y pulsa Guardar para cambiarla."
+    :session
+      ?"Sin clave propia guardada: no la necesitas, con tu sesión usas la IA central gratuita. La clave propia es solo una alternativa para usar la IA sin registro."
+      :"Sin clave propia guardada. Regístrate desde el círculo de cuenta para usar la IA central gratuita, o guarda aquí tu clave para usar la IA sin registro.";
   if($("geminiDeleteBtn"))$("geminiDeleteBtn").style.display=k?"":"none";
-  if($("scanNote"))$("scanNote").textContent=k
-    ?"Haz o elige la foto del ticket y pulsa «Analizar con IA» en la revisión: la foto se enviará a Google Gemini con tu clave y revisarás las líneas antes de guardar. También puedes añadirlas a mano."
-    :"Añade las líneas a mano en la revisión. Si quieres que la IA lea la foto del ticket, guarda tu clave gratuita de Gemini en ⓘ Información; sin clave, la foto no sale del iPhone.";
-  if($("recipeNote"))$("recipeNote").textContent=k
-    ?"Pega el texto de la receta o sube una foto y pulsa «Analizar con IA»: la foto se enviará a Google Gemini con tu clave. Siempre revisas antes de añadir nada: lo que ya hay en casa, los básicos de despensa y lo opcional vienen desmarcados."
-    :"Pega el texto de la receta y la app lee los ingredientes en tu iPhone, sin enviar nada a internet. La foto no se analiza sin clave de Gemini (puedes guardarla en ⓘ Información): si subes una, pasarás a escribir los ingredientes a mano y la foto no saldrá del iPhone. Siempre revisas antes de añadir nada: lo que ya hay en casa, los básicos de despensa y lo opcional vienen desmarcados.";
+  if($("scanNote"))$("scanNote").textContent=session
+    ?"Haz o elige la foto del ticket y pulsa «Analizar con IA» en la revisión: la leerá la IA central gratuita de tu sesión (la foto pasa por el servidor de la app camino de Google Gemini) y revisarás las líneas antes de guardar. También puedes añadirlas a mano."
+    :k
+      ?"Haz o elige la foto del ticket y pulsa «Analizar con IA» en la revisión: la foto se enviará a Google Gemini con tu clave y revisarás las líneas antes de guardar. También puedes añadirlas a mano."
+      :"Añade las líneas a mano en la revisión, o deja que la IA lea la foto: regístrate desde el círculo de cuenta para la IA central gratuita, o guarda tu clave gratuita de Gemini en ⓘ Información. Sin sesión ni clave, la foto no sale del iPhone.";
+  if($("recipeNote"))$("recipeNote").textContent=session
+    ?"Pega el texto de la receta o sube una foto y pulsa «Analizar con IA»: la leerá la IA central gratuita de tu sesión (la foto pasa por el servidor de la app camino de Google Gemini). Siempre revisas antes de añadir nada: lo que ya hay en casa, los básicos de despensa y lo opcional vienen desmarcados."
+    :k
+      ?"Pega el texto de la receta o sube una foto y pulsa «Analizar con IA»: la foto se enviará a Google Gemini con tu clave. Siempre revisas antes de añadir nada: lo que ya hay en casa, los básicos de despensa y lo opcional vienen desmarcados."
+      :"Pega el texto de la receta y la app lee los ingredientes en tu iPhone, sin enviar nada a internet. Para que la IA lea la foto: regístrate desde el círculo de cuenta para la IA central gratuita, o guarda tu clave gratuita de Gemini en ⓘ Información; sin sesión ni clave, si subes una foto pasarás a escribir los ingredientes a mano y la foto no saldrá del iPhone. Siempre revisas antes de añadir nada: lo que ya hay en casa, los básicos de despensa y lo opcional vienen desmarcados.";
 }
+function refreshAiUi(){refreshGeminiUi();renderTicketAiRow();renderRecipeAiRow()}
 function openInfo(){refreshGeminiUi();openModal("infoModal")}
 function openScan(){refreshGeminiUi();openModal("scanModal")}
 function saveGeminiKey(){
   const v=$("geminiKeyInput").value.trim();
   if(!v){toast("Pega primero tu clave de Gemini");return}
   try{localStorage.setItem(GEMINI_KEY_STORAGE,v)}catch(e){toast("No se pudo guardar la clave en este teléfono");return}
-  refreshGeminiUi();toast("Clave guardada solo en este teléfono");
+  refreshAiUi();toast("Clave guardada solo en este teléfono");
 }
 function deleteGeminiKey(){
   try{localStorage.removeItem(GEMINI_KEY_STORAGE);localStorage.removeItem(GEMINI_CONSENT_STORAGE)}catch(e){}
-  refreshGeminiUi();toast("Clave borrada de este teléfono");
+  refreshAiUi();toast("Clave borrada de este teléfono");
 }
 function geminiErrorMessage(status,data){
   const msg=(data&&data.error&&data.error.message)||"";
@@ -1652,11 +1685,72 @@ async function testGeminiKey(){
   }catch(e){toast(e.message)}
   btn.disabled=false;btn.textContent="Probar clave";
 }
-function geminiConsentOk(){
-  try{if(localStorage.getItem(GEMINI_CONSENT_STORAGE)==="1")return true}catch(e){}
-  const ok=confirm("La foto se enviará a Google Gemini para leerla, usando tu clave gratuita. Solo se envía esta foto y solo cuando pulsas «Analizar con IA». ¿Seguir?");
-  if(ok){try{localStorage.setItem(GEMINI_CONSENT_STORAGE,"1")}catch(e){}}
+// Aviso de privacidad la primera vez que se usa cada vía: la central y
+// la propia son caminos distintos y se avisan por separado.
+function aiConsentOk(route){
+  const central=route==="central";
+  const storage=central?CENTRAL_CONSENT_STORAGE:GEMINI_CONSENT_STORAGE;
+  try{if(localStorage.getItem(storage)==="1")return true}catch(e){}
+  const ok=confirm(central
+    ?"La foto se enviará a la IA central para leerla: pasa por el servidor de la app (el servidor de Alvaro, en Supabase) camino de Google Gemini. Solo se envía esta foto y solo cuando pulsas «Analizar con IA». ¿Seguir?"
+    :"La foto se enviará a Google Gemini para leerla, usando tu clave gratuita, sin pasar por el servidor de la app. Solo se envía esta foto y solo cuando pulsas «Analizar con IA». ¿Seguir?");
+  if(ok){try{localStorage.setItem(storage,"1")}catch(e){}}
   return ok;
+}
+function centralErrorMessage(codigo,serverMsg){
+  if(serverMsg)return serverMsg;
+  switch(codigo){
+    case "sin_sesion":return "Tu sesión ha caducado. Inicia sesión otra vez desde el círculo de cuenta para usar la IA central.";
+    case "limite_diario":return "Has llegado al límite diario de fotos de la IA central. Mañana podrás volver a usarla.";
+    case "sin_clave_servidor":return "La IA central aún no está disponible en el servidor.";
+    case "foto_grande":return "Esa foto es demasiado grande para la IA central. Prueba con otra foto.";
+    case "cuota_gemini":return "La IA central ha agotado su cuota gratuita por ahora. Inténtalo más tarde.";
+    case "clave_invalida":return "La clave de la IA central no es válida. Avisa para revisarla en el servidor.";
+    case "respuesta_ilegible":return "La IA central devolvió una respuesta que no se entiende. Prueba otra vez o con otra foto.";
+    case "peticion_invalida":return "La IA central no ha aceptado esa foto. Prueba con otra foto.";
+    default:return "La IA central no ha podido leer la foto. Inténtalo más tarde.";
+  }
+}
+// IA central: POST a la Edge Function con el JWT de la sesión. Devuelve
+// el mismo JSON que hoy devuelve Gemini (ya parseado por el servidor).
+async function callCentralAi(tipo,b64){
+  let cfg=null,session=null;
+  try{cfg=sbConfig();session=sbSession()}catch(e){}
+  if(!cfg||!session||!session.access_token){
+    const err=new Error(centralErrorMessage("sin_sesion"));
+    err.codigo="sin_sesion";err.central=true;throw err;
+  }
+  // Refresca el JWT si está a punto de caducar; si ya no vale, que el
+  // servidor responda sin_sesion y se avise con claridad.
+  try{await sbEnsureSession();session=sbSession()||session}catch(e){}
+  let res;
+  try{
+    res=await fetch(cfg.url+"/functions/v1/analizar-foto",{
+      method:"POST",
+      headers:{"Authorization":"Bearer "+session.access_token,
+        "apikey":cfg.anonKey,"Content-Type":"application/json"},
+      body:JSON.stringify({tipo:tipo,imagenBase64:b64,mimeType:"image/jpeg"})});
+  }catch(e){
+    const err=new Error("Sin conexión: la IA central necesita internet. Añade las líneas a mano o inténtalo cuando tengas cobertura.");
+    err.codigo="sin_conexion";err.central=true;throw err;
+  }
+  let data=null;try{data=await res.json()}catch(e){}
+  if(res.ok&&data&&data.ok===true&&data.resultado!=null)
+    return typeof data.resultado==="string"?parseGeminiJson(data.resultado):data.resultado;
+  // Sin código del contrato: 401 = sesión no válida; 404 = la función
+  // aún no está desplegada en el servidor.
+  const codigo=(data&&data.codigo)||(res.status===401?"sin_sesion"
+    :res.status===404?"sin_clave_servidor":"error_gemini");
+  const err=new Error(centralErrorMessage(codigo,
+    data&&data.error?String(data.error):""));
+  err.codigo=codigo;err.central=true;throw err;
+}
+// Texto que acompaña a un fallo de la IA central: seguir a mano o, si
+// hay clave propia, usarla pulsando su botón (nunca en silencio).
+function centralFailHint(que){
+  return getGeminiKey()
+    ?" Puedes añadir "+que+" a mano aquí mismo, o pulsar «Usar mi clave propia» para leer la foto con tu clave de Gemini."
+    :" Puedes añadir "+que+" a mano aquí mismo.";
 }
 function normalizeTicketAi(d){
   const valid=new Set(UNITS.map(u=>u[0]));
@@ -1686,16 +1780,27 @@ function normalizeRecipeAi(d){
   return{title:String((d&&d.title)||"").trim(),
     servings:d&&d.servings?parseInt(d.servings,10)||null:null,ingredients:ings};
 }
+function aiNoRouteButtons(){
+  return '<div class="rowbtns">'
+    +'<button class="btn primary" onclick="openAccount()">👤 Registrarme / iniciar sesión</button>'
+    +'<button class="btn" onclick="openInfo()">ⓘ Poner mi clave de Gemini</button></div>';
+}
 // ---------- Ticket ----------
 let ticketLines=[];
 let pendingTicketFile=null;
+let ticketCentralFailed=false;
 function renderTicketAiRow(){
   const row=$("ticketAiRow");if(!row)return;
-  row.innerHTML=(pendingTicketFile&&getGeminiKey())
-    ?'<div class="rowbtns"><button class="btn primary" id="ticketAiBtn" onclick="analyzeTicketAi()">🤖 Analizar con IA</button></div>'
-    :"";
+  if(!pendingTicketFile){row.innerHTML="";return}
+  if(!aiPhotoRoute()){row.innerHTML=aiNoRouteButtons();return}
+  row.innerHTML='<div class="rowbtns"><button class="btn primary" id="ticketAiBtn" onclick="analyzeTicketAi()">🤖 Analizar con IA</button>'
+    +(ticketCentralFailed&&getGeminiKey()
+      ?'<button class="btn" id="ticketAiOwnBtn" onclick="analyzeTicketAi(\'propia\')">🔑 Usar mi clave propia</button>'
+      :"")
+    +'</div>';
 }
 function manualTicket(note){
+  ticketCentralFailed=false;
   closeModal("scanModal");
   $("ticketStore").value="";$("ticketDate").value=new Date().toISOString().slice(0,10);
   ticketLines=[{name:"",quantity:1,price:"",priceMode:"total",priceValue:null,priceBags:null,unit:"ud",category:"Despensa",productId:null,checked:true}];
@@ -1705,37 +1810,59 @@ function manualTicket(note){
 async function onTicketPhoto(input){
   const file=input.files[0];input.value="";if(!file)return;
   pendingTicketFile=file;
-  manualTicket(getGeminiKey()
-    ?"Foto lista. Pulsa «Analizar con IA» para que Gemini lea el ticket, o añade las líneas a mano. Revisa siempre antes de guardar."
-    :"La foto no se analiza sin clave de Gemini ni sale de tu iPhone. Mira el ticket y añade las líneas a mano aquí, o guarda tu clave gratuita en ⓘ Información.");
+  const route=aiPhotoRoute();
+  manualTicket(route==="central"
+    ?"Foto lista. Pulsa «Analizar con IA» para que la IA central gratuita de tu sesión lea el ticket, o añade las líneas a mano. Revisa siempre antes de guardar."
+    :route==="propia"
+      ?"Foto lista. Pulsa «Analizar con IA» para que Gemini lea el ticket con tu clave, o añade las líneas a mano. Revisa siempre antes de guardar."
+      :"La foto no se analiza todavía ni sale de tu iPhone. "+AI_NO_ROUTE_MSG);
 }
-async function analyzeTicketAi(){
+async function analyzeTicketAi(via){
   if(!pendingTicketFile){toast("Elige primero la foto del ticket");return}
-  if(!geminiConsentOk())return;
-  const btn=$("ticketAiBtn");
+  const route=via==="propia"?"propia":aiPhotoRoute();
+  if(!route){$("ticketNote").textContent=AI_NO_ROUTE_MSG;renderTicketAiRow();return}
+  if(route==="propia"&&!getGeminiKey()){toast("No hay clave propia guardada. Añádela en ⓘ Información.");return}
+  if(!aiConsentOk(route))return;
+  const btn=$("ticketAiBtn"),ownBtn=$("ticketAiOwnBtn");
   if(btn){btn.disabled=true;btn.textContent="🤖 Leyendo el ticket…"}
+  if(ownBtn)ownBtn.disabled=true;
   try{
     const b64=await downscale(pendingTicketFile,1600);
-    const prompt="Lee este ticket de compra español y devuelve SOLO JSON con esta forma: "
-      +'{"store":"nombre de la tienda o \"\"","date":"AAAA-MM-DD o \"\"","total":0.00,"lines":[{"name":"producto con nombre claro en español","quantity":1,"unit":"ud","price":0.00,"category":"Despensa"}]}. '
-      +"Unidades permitidas: ud, kg, g, L, ml, paquete, botella, lata, bote, caja, docena, bolsa. "
-      +"Categorías permitidas: Despensa, Fruta y verdura, Carne y pescado, Lácteos, Bebidas, Limpieza, Higiene, Otros. "
-      +"price es el precio total pagado por esa línea en euros (número, con punto decimal). "
-      +"Ignora subtotales, IVA, descuentos, bolsas de la compra y líneas que no sean productos. "
-      +"Si una cantidad viene por peso, usa kg o g según se lea. No inventes productos que no se vean.";
-    const text=await callGemini([{text:prompt},{inlineData:{mimeType:"image/jpeg",data:b64}}]);
-    const d=normalizeTicketAi(parseGeminiJson(text));
+    let d;
+    if(route==="central"){
+      d=normalizeTicketAi(await callCentralAi("ticket",b64));
+    }else{
+      const prompt="Lee este ticket de compra español y devuelve SOLO JSON con esta forma: "
+        +'{"store":"nombre de la tienda o \"\"","date":"AAAA-MM-DD o \"\"","total":0.00,"lines":[{"name":"producto con nombre claro en español","quantity":1,"unit":"ud","price":0.00,"category":"Despensa"}]}. '
+        +"Unidades permitidas: ud, kg, g, L, ml, paquete, botella, lata, bote, caja, docena, bolsa. "
+        +"Categorías permitidas: Despensa, Fruta y verdura, Carne y pescado, Lácteos, Bebidas, Limpieza, Higiene, Otros. "
+        +"price es el precio total pagado por esa línea en euros (número, con punto decimal). "
+        +"Ignora subtotales, IVA, descuentos, bolsas de la compra y líneas que no sean productos. "
+        +"Si una cantidad viene por peso, usa kg o g según se lea. No inventes productos que no se vean.";
+      const text=await callGemini([{text:prompt},{inlineData:{mimeType:"image/jpeg",data:b64}}]);
+      d=normalizeTicketAi(parseGeminiJson(text));
+    }
     if(!d.lines.length)throw new Error("La IA no ha encontrado productos en esa foto. Prueba con una foto más clara o añade las líneas a mano.");
     ticketLines=d.lines;
     if(d.store)$("ticketStore").value=d.store;
     if(d.date)$("ticketDate").value=d.date;
     const sum=d.lines.reduce((a,l)=>a+(l.priceValue||0),0);
-    $("ticketNote").textContent="🤖 Leído con IA: revisa y corrige antes de guardar."
+    $("ticketNote").textContent=(route==="central"
+        ?"🤖 Leído con la IA central: revisa y corrige antes de guardar."
+        :"🤖 Leído con IA (tu clave): revisa y corrige antes de guardar.")
       +(d.total!=null?" Total del ticket: "+eur(d.total)+".":"")
       +(sum?" Suma de líneas: "+eur(Math.round(sum*100)/100)+".":"");
-    pendingTicketFile=null;renderTicketAiRow();renderTicketLines();
+    pendingTicketFile=null;ticketCentralFailed=false;
+    renderTicketAiRow();renderTicketLines();
   }catch(e){
-    $("ticketNote").textContent="⚠️ "+e.message+" Puedes añadir las líneas a mano aquí mismo.";
+    if(e&&e.central){
+      // Sin reintento silencioso con la clave propia: se avisa y la
+      // persona elige seguir a mano o pulsar «Usar mi clave propia».
+      ticketCentralFailed=true;
+      $("ticketNote").textContent="⚠️ "+e.message+centralFailHint("las líneas");
+    }else{
+      $("ticketNote").textContent="⚠️ "+e.message+" Puedes añadir las líneas a mano aquí mismo.";
+    }
     renderTicketAiRow();
   }
 }
@@ -1829,47 +1956,77 @@ document.querySelectorAll(".store-input").forEach(attachStoreSuggest);
 // ---------- Subir receta ----------
 let recipeLines=[];
 let pendingRecipeFile=null;
-function openRecipe(){pendingRecipeFile=null;refreshGeminiUi();$("recipeAiRow").innerHTML="";$("recipeResult").innerHTML="";openModal("recipeModal")}
+let recipeCentralFailed=false;
+function openRecipe(){pendingRecipeFile=null;recipeCentralFailed=false;refreshGeminiUi();$("recipeAiRow").innerHTML="";$("recipeResult").innerHTML="";openModal("recipeModal")}
 function renderRecipeAiRow(){
   const row=$("recipeAiRow");if(!row)return;
-  row.innerHTML=(pendingRecipeFile&&getGeminiKey())
-    ?'<div class="rowbtns"><button class="btn primary" id="recipeAiBtn" onclick="analyzeRecipeAi()">🤖 Analizar con IA</button></div>'
-    :"";
+  if(!pendingRecipeFile){row.innerHTML="";return}
+  if(!aiPhotoRoute()){row.innerHTML=aiNoRouteButtons();return}
+  row.innerHTML='<div class="rowbtns"><button class="btn primary" id="recipeAiBtn" onclick="analyzeRecipeAi()">🤖 Analizar con IA</button>'
+    +(recipeCentralFailed&&getGeminiKey()
+      ?'<button class="btn" id="recipeAiOwnBtn" onclick="analyzeRecipeAi(\'propia\')">🔑 Usar mi clave propia</button>'
+      :"")
+    +'</div>';
 }
 function recipeServings(){const n=parseInt($("recipeServings").value,10);return n>0?n:null}
 async function onRecipePhoto(input){
   const file=input.files[0];input.value="";if(!file)return;
-  pendingRecipeFile=file;renderRecipeAiRow();
-  if(getGeminiKey()){
-    $("recipeResult").innerHTML='<p class="muted">Foto lista. Pulsa «Analizar con IA» para que Gemini lea los ingredientes, o escribe a mano abajo.</p>';
+  pendingRecipeFile=file;recipeCentralFailed=false;renderRecipeAiRow();
+  const route=aiPhotoRoute();
+  if(route){
+    $("recipeResult").innerHTML='<p class="muted">Foto lista. Pulsa «Analizar con IA» para que '
+      +(route==="central"?"la IA central gratuita de tu sesión":"Gemini con tu clave")
+      +' lea los ingredientes, o escribe a mano abajo.</p>';
   }else{
-    showRecipeReview({manual:true,warning:"La foto no se analiza sin clave de Gemini ni sale de tu iPhone. Escribe los ingredientes a mano en la revisión, pega el texto de la receta, o guarda tu clave gratuita en ⓘ Información.",ingredients:[]});
+    showRecipeReview({manual:true,warning:"La foto no se analiza todavía ni sale de tu iPhone. "+AI_NO_ROUTE_MSG,ingredients:[]});
   }
 }
-async function analyzeRecipeAi(){
+async function analyzeRecipeAi(via){
   if(!pendingRecipeFile){toast("Elige primero la foto de la receta");return}
-  if(!geminiConsentOk())return;
-  const btn=$("recipeAiBtn");
+  const route=via==="propia"?"propia":aiPhotoRoute();
+  if(!route){
+    showRecipeReview({manual:true,warning:AI_NO_ROUTE_MSG,ingredients:[]});
+    renderRecipeAiRow();return;
+  }
+  if(route==="propia"&&!getGeminiKey()){toast("No hay clave propia guardada. Añádela en ⓘ Información.");return}
+  if(!aiConsentOk(route))return;
+  const btn=$("recipeAiBtn"),ownBtn=$("recipeAiOwnBtn");
   if(btn){btn.disabled=true;btn.textContent="🤖 Leyendo la receta…"}
+  if(ownBtn)ownBtn.disabled=true;
   try{
     const b64=await downscale(pendingRecipeFile,1600);
     const servings=recipeServings();
-    const prompt="Lee esta receta (foto o captura) y devuelve SOLO JSON con esta forma: "
-      +'{"title":"nombre de la receta o \"\"","servings":4,"ingredients":[{"name":"ingrediente","quantity":1,"unit":"ud","category":"Despensa","optional":false}]}. '
-      +"Unidades permitidas: ud, kg, g, L, ml, paquete, botella, lata, bote, caja, docena, bolsa, cucharada, cucharadita, pizca. "
-      +"Categorías permitidas: Despensa, Fruta y verdura, Carne y pescado, Lácteos, Bebidas, Limpieza, Higiene, Otros. "
-      +"Cantidades como números con punto decimal, tal como vienen en la receta"
-      +(servings?(", sin escalar: la persona quiere "+servings+" raciones y revisará las cantidades"):"")
-      +". Marca optional:true solo si la receta dice que es opcional. No inventes ingredientes que no se vean.";
-    const text=await callGemini([{text:prompt},{inlineData:{mimeType:"image/jpeg",data:b64}}]);
-    const d=normalizeRecipeAi(parseGeminiJson(text));
+    let d;
+    if(route==="central"){
+      d=normalizeRecipeAi(await callCentralAi("receta",b64));
+    }else{
+      const prompt="Lee esta receta (foto o captura) y devuelve SOLO JSON con esta forma: "
+        +'{"title":"nombre de la receta o \"\"","servings":4,"ingredients":[{"name":"ingrediente","quantity":1,"unit":"ud","category":"Despensa","optional":false}]}. '
+        +"Unidades permitidas: ud, kg, g, L, ml, paquete, botella, lata, bote, caja, docena, bolsa, cucharada, cucharadita, pizca. "
+        +"Categorías permitidas: Despensa, Fruta y verdura, Carne y pescado, Lácteos, Bebidas, Limpieza, Higiene, Otros. "
+        +"Cantidades como números con punto decimal, tal como vienen en la receta"
+        +(servings?(", sin escalar: la persona quiere "+servings+" raciones y revisará las cantidades"):"")
+        +". Marca optional:true solo si la receta dice que es opcional. No inventes ingredientes que no se vean.";
+      const text=await callGemini([{text:prompt},{inlineData:{mimeType:"image/jpeg",data:b64}}]);
+      d=normalizeRecipeAi(parseGeminiJson(text));
+    }
     if(!d.ingredients.length)throw new Error("La IA no ha encontrado ingredientes en esa foto. Prueba con una foto más clara o escribe los ingredientes a mano.");
-    pendingRecipeFile=null;renderRecipeAiRow();
+    pendingRecipeFile=null;recipeCentralFailed=false;renderRecipeAiRow();
     showRecipeReview({title:d.title,servings:d.servings||servings,
-      warning:"🤖 Leído con IA: revisa cantidades antes de añadir.",
+      warning:route==="central"
+        ?"🤖 Leído con la IA central: revisa cantidades antes de añadir."
+        :"🤖 Leído con IA (tu clave): revisa cantidades antes de añadir.",
       ingredients:enrichRecipe(loadActiveDb(),d.ingredients)});
   }catch(e){
-    showRecipeReview({manual:true,warning:e.message,ingredients:[]});
+    if(e&&e.central){
+      // Sin reintento silencioso con la clave propia: se avisa y la
+      // persona elige seguir a mano o pulsar «Usar mi clave propia».
+      recipeCentralFailed=true;
+      showRecipeReview({manual:true,
+        warning:e.message+centralFailHint("los ingredientes"),ingredients:[]});
+    }else{
+      showRecipeReview({manual:true,warning:e.message,ingredients:[]});
+    }
     renderRecipeAiRow();
   }
 }
@@ -2425,7 +2582,9 @@ async function addCookMissing(idx,btn){
 // Supabase; solo ese cambio deliberado (marcado custom) manda sobre el de
 // por defecto, una configuración pegada antes de esta versión se ignora.
 // La clave de Gemini de cada usuario NO se sincroniza: sigue solo en su
-// teléfono. Nunca se usa la clave service_role.
+// teléfono (alternativa sin registro a la IA central, que con sesión
+// lee las fotos desde la Edge Function «analizar-foto»). Nunca se usa
+// la clave service_role.
 const SB_DEFAULT_CONFIG={
   url:"https://rdeqknlogundscqtmuob.supabase.co",
   anonKey:"sb_publishable_4Iru8EVD55wIV_wUInm40w_E4CqJPs7"
@@ -2625,7 +2784,7 @@ async function sbAfterLogin(){
   }
   await sbUpsertProfile();
   await sbApplyPendingUsername();
-  renderSharedSection();updateSyncBar();
+  renderSharedSection();updateSyncBar();refreshAiUi();
   await refresh().catch(()=>{});
   if(isSharedMode())syncShared(false);
   sbLoadAccountExtras();
@@ -2741,7 +2900,7 @@ async function sbSignOut(){
   sbGen++;sbRemove(SB_SESSION_KEY);
   sbProfileCache=null;sbMyInvitations=null;sbListInvitations=null;
   const s=sbState();s.mode="local";saveSbState(s);
-  expandedId=null;renderSharedSection();updateSyncBar();
+  expandedId=null;renderSharedSection();updateSyncBar();refreshAiUi();
   await refresh().catch(()=>{});
   sbMsg("Sesión cerrada. Estás en tu lista local.",false);
 }

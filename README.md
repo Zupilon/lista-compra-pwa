@@ -39,11 +39,18 @@ Sin sesión no se intenta conectar a ningún sitio.
 - Subir receta pegando el texto: lee los ingredientes en el propio iPhone,
   desmarca lo que ya hay en casa, básicos de despensa y opcional, y apunta
   solo lo que falta tras tu revisión.
-- Ticket y foto de receta: líneas a mano con revisión, o lectura con IA
-  de Gemini si cada usuario guarda su propia clave gratuita en
-  ⓘ Información. La clave se guarda solo en su teléfono (nunca en este
-  repositorio ni en la copia de datos) y la foto solo se envía a Google
-  cuando pulsa «Analizar con IA». Sin clave, ninguna foto sale del iPhone.
+- Ticket y foto de receta: líneas a mano con revisión, o lectura con IA.
+  Con sesión iniciada se usa la **IA central gratuita**: la foto pasa por
+  el servidor de la app (Supabase, Edge Function `analizar-foto`, con la
+  clave de Gemini como secreto del servidor) camino de Google Gemini, con
+  posible límite diario por persona. Sin sesión, cada usuario puede guardar
+  su propia clave gratuita de Gemini en ⓘ Información como alternativa: la
+  clave se guarda solo en su teléfono (nunca en este repositorio ni en la
+  copia de datos) y la foto va directa a Google. La foto solo se envía
+  cuando pulsa «Analizar con IA», con aviso de privacidad la primera vez en
+  cada vía; si la IA central falla, la app avisa y deja elegir seguir a mano
+  o con la clave propia (nunca cambia de vía en silencio). Sin sesión ni
+  clave, ninguna foto sale del iPhone.
 - Copia de seguridad (descargar/restaurar JSON) desde Historial con todas
   las listas locales; también importa copias antiguas de una sola lista.
 - Círculo de cuenta arriba a la derecha: sin sesión muestra una persona y
@@ -66,7 +73,8 @@ Sin sesión no se intenta conectar a ningún sitio.
   lista se sincroniza entre todos (sondeo cada ~5 s, cola de cambios sin
   conexión, gana el cambio más reciente, inicial de quién tocó cada artículo).
   La lista local se conserva aparte y se puede volver a ella. La clave de
-  Gemini de cada usuario no se sincroniza. En «Cambiar servidor (avanzado)»,
+  Gemini de cada usuario no se sincroniza; con sesión, la lectura de fotos
+  usa la IA central del servidor (ver arriba). En «Cambiar servidor (avanzado)»,
   dentro de la cuenta, se puede usar otro proyecto Supabase pegando su URL y
   su clave pública; solo ese cambio deliberado manda sobre el servidor por
   defecto (una configuración pegada antes de esta versión se ignora) y se
