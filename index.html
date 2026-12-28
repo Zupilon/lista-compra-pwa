@@ -127,6 +127,17 @@ main{padding:14px 16px}
 .tile .qt{font-size:14px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
 /* Inicial de quién tocó el artículo: esquina superior derecha. */
 .tile .av{position:absolute;top:8px;right:8px;width:22px;height:22px;font-size:11px;box-shadow:none}
+/* Cruz para quitar el artículo: esquina superior izquierda (zona táctil
+   de 36×36 px con botón circular discreto de 22×22 px). */
+.delbtn{position:absolute;top:0;left:0;width:36px;height:36px;border:none;
+  background:transparent;padding:7px 0 0 7px;cursor:pointer;display:flex;
+  align-items:flex-start;justify-content:flex-start;z-index:2;
+  -webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.delpill{width:22px;height:22px;border-radius:50%;display:inline-flex;
+  align-items:center;justify-content:center;font-size:15px;font-weight:600;
+  line-height:1;background:rgba(120,120,128,.16);color:var(--muted)}
+.delbtn:hover .delpill,.delbtn:active .delpill{background:var(--red);color:#fff}
+.tile.buy .delpill{background:rgba(120,120,128,.2)}
 /* Flechita de la esquina inferior derecha (libre): pasa el artículo de
    «En casa» a «Comprar» o al revés sin abrir la tarjeta. La zona táctil
    es de 44×44 px aunque la pastilla visible sea pequeña. */
@@ -648,7 +659,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v37";
+const APP_VERSION="v38";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -1860,6 +1871,9 @@ function tileHtml(p){
   // ➜🏠 pasa a «En casa» (blanco). Pulsar el centro abre la tarjeta.
   const dest=buy?"En casa":"Comprar";
   return `<div class="tile ${buy?"buy":""} ${low?"low":""}" onclick="toggleExpand(${p.id},event)">
+    <button type="button" class="delbtn"
+      title="Quitar ${esc(p.name)} de la lista" aria-label="Quitar ${esc(p.name)} de la lista"
+      onclick="removeTile(${p.id},event)"><span class="delpill" aria-hidden="true">×</span></button>
     ${avatarHtml(p)}<div class="ic">${productIconHtml(p.name,p.icon)}</div>
     <div class="nm">${esc(p.name)}</div><div class="qt">${fmt(qty)} ${esc(p.unit)}</div>
     <button type="button" class="swapbtn ${buy?"to-home":"to-buy"}"
@@ -1878,6 +1892,21 @@ async function swapTile(id,ev){
     toast(p.name+(r.dest==="home"?" → En casa (":" → Comprar (")+fmt(r.moved)+" "+p.unit+")");
   }catch(e){toast(e.message);await refresh().catch(()=>{})}
   finally{swappingIds.delete(id)}
+}
+const removingIds=new Set();
+async function removeTile(id,ev){
+  if(ev){ev.stopPropagation();ev.preventDefault()}
+  if(removingIds.has(id))return;
+  const p=byId(id);if(!p)return;
+  if(!confirm(`¿Quitar «${p.name}» de la lista?`))return;
+  removingIds.add(id);
+  try{
+    await api(`/api/products/${id}`,{method:"DELETE"});
+    if(expandedId===id)expandedId=null;
+    await refresh();
+    toast(`«${p.name}» quitado de la lista`);
+  }catch(e){toast(e.message);await refresh().catch(()=>{})}
+  finally{removingIds.delete(id)}
 }
 function stepperHtml(p,field,label){
   const val=field==="stock"?p.stock:p.toBuyQty;
