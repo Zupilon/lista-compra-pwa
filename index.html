@@ -108,14 +108,30 @@ summary{color:var(--blue);font-weight:600;cursor:pointer;font-size:15px;padding:
   padding:7px 14px;font-size:14px;font-weight:500;cursor:pointer}
 .filters button.on{background:var(--blue);color:#fff;font-weight:600}
 main{padding:14px 16px}
-.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-.tile{background:var(--card);border:none;border-radius:20px;padding:12px 4px 10px;
-  text-align:center;cursor:pointer;position:relative;min-height:108px;box-shadow:var(--shadow)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.tile{background:var(--card);border:none;border-radius:22px;padding:16px 8px 14px;
+  text-align:center;cursor:pointer;position:relative;min-height:152px;box-shadow:var(--shadow)}
+/* Hueco inferior para que la flechita nunca tape nombre ni cantidad. */
+.tile{padding-bottom:42px}
 .tile.buy{background:var(--amber);box-shadow:inset 0 0 0 1px var(--amber-b),var(--shadow)}
-.tile .ic{font-size:36px;line-height:1.15}
-.tile .nm{font-size:13px;font-weight:600;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tile .qt{font-size:12px;color:var(--muted);margin-top:1px}
-.tile .av{position:absolute;top:6px;right:6px;width:20px;height:20px;font-size:10px;box-shadow:none}
+.tile .ic{font-size:48px;line-height:1.15}
+.tile .nm{font-size:15px;font-weight:600;margin-top:5px;line-height:1.25;overflow-wrap:anywhere}
+.tile .qt{font-size:14px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
+/* Inicial de quién tocó el artículo: esquina superior derecha. */
+.tile .av{position:absolute;top:8px;right:8px;width:22px;height:22px;font-size:11px;box-shadow:none}
+/* Flechita de la esquina inferior derecha (libre): pasa el artículo de
+   «En casa» a «Comprar» o al revés sin abrir la tarjeta. La zona táctil
+   es de 44×44 px aunque la pastilla visible sea pequeña. */
+.swapbtn{position:absolute;right:2px;bottom:2px;width:44px;height:44px;border:none;
+  background:transparent;padding:0;cursor:pointer;display:flex;align-items:center;
+  justify-content:center;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.swappill{display:inline-flex;align-items:center;gap:1px;height:28px;padding:0 7px;
+  border-radius:999px;font-size:13px;line-height:1;box-shadow:var(--shadow)}
+.swapbtn.to-buy .swappill{background:var(--amber);box-shadow:inset 0 0 0 1px var(--amber-b),var(--shadow)}
+.swapbtn.to-home .swappill{background:var(--card);box-shadow:inset 0 0 0 1px var(--line),var(--shadow)}
+.hist .who{display:inline-flex;width:20px;height:20px;border-radius:50%;color:#fff;
+  font-size:10px;font-weight:600;align-items:center;justify-content:center;
+  vertical-align:-5px;margin-right:5px}
 .tile.low{outline:2px solid var(--orange);outline-offset:-2px}
 .expanded{grid-column:1/-1;background:var(--card);border:none;border-radius:24px;
   padding:16px;box-shadow:var(--shadow)}
@@ -552,9 +568,10 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 <div class="modal" id="infoModal"><div class="sheet">
   <h2>Cómo se usa</h2>
   <p>• Los artículos <b>ámbar</b> están para comprar y van primero; los <b>blancos</b> están en casa.<br>
-  • Toca un artículo para ver su tarjeta grande; toca fuera para que se haga pequeño.<br>
+  • Toca el centro de un artículo para ver su tarjeta grande; toca fuera para que se haga pequeño.<br>
+  • La <b>flechita de la esquina</b> de cada artículo (➜🛒 / ➜🏠) lo pasa de «En casa» a «Comprar» o al revés al momento, sin abrir la tarjeta ni pedir tienda o precio: la cantidad se mueve entera al otro lado (si había en los dos lados, se suma en el destino; si estaba a 0 en los dos, se apunta un paso en «Comprar»). Queda registrado en el historial.<br>
   • Las ventanas se cierran con la <b>✕</b> de arriba, arrastrando hacia abajo desde su cabecera o tocando fuera; el menú de la lista no lleva ✕ ni «Cancelar»: se cierra tocando fuera o arrastrando hacia abajo.<br>
-  • La <b>flecha</b> pasa la cantidad de «Comprar» a «En casa» confirmando tienda y precio, o marca gastado preguntando cuántos comprar.<br>
+  • La <b>flecha grande</b> de la tarjeta abierta pasa la cantidad de «Comprar» a «En casa» confirmando tienda y precio, o marca gastado preguntando cuántos comprar.<br>
   • Abajo tienes los <b>frecuentes</b> (desliza hacia los lados) y la barra para buscar o añadir.<br>
   • Con 🍳 pegas el texto de una receta y solo se apunta lo que falta.<br>
   • Con 👨‍🍳 creas recetas con lo que tienes en casa, con foto de un plato parecido, sin enviar nada a internet.<br>
@@ -690,6 +707,20 @@ const COUNTABLE=new Set(["ud","paquete","botella","lata","bote","caja","bolsa","
 function isCountable(unit){return COUNTABLE.has(unit)}
 function stepFor(unit){return unit==="g"?50:unit==="ml"?100:unit==="kg"?0.1:unit==="L"?0.5:1}
 function hasStepPicker(unit){return isCountable(unit)||unit==="kg"}
+// Flechita de la tarjeta pequeña: cambia el artículo de lado sin abrirlo.
+// Si está «Por comprar» (ámbar, toBuyQty>0) pasa a «En casa» sumando lo de
+// comprar a lo de casa; si no, pasa a «Comprar» sumando lo de casa a lo de
+// comprar. El origen queda a 0 y no se pierden unidades. Si ambos lados
+// están a 0, se apunta un paso de la unidad en «Comprar» (stepFor: 1 ud,
+// 0,1 kg, 0,5 L, 50 g, 100 ml).
+function swapQuantities(stock,toBuyQty,unit){
+  const r=n=>Math.round(Math.max(0,numOr(n,0))*1000)/1000;
+  stock=r(stock);toBuyQty=r(toBuyQty);
+  if(toBuyQty>0)return{stock:r(stock+toBuyQty),toBuyQty:0,dest:"home",moved:toBuyQty};
+  if(stock>0)return{stock:0,toBuyQty:r(toBuyQty+stock),dest:"buy",moved:stock};
+  const step=stepFor(unit);
+  return{stock:0,toBuyQty:step,dest:"buy",moved:step};
+}
 function iconFor(name,fallback){const n=(name||"").toLowerCase();for(const[k,v]of ICONS)if(n.includes(k))return v;return fallback||"🧺"}
 function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",3200)}
 // ---------- Datos locales (solo en este iPhone) ----------
@@ -1004,7 +1035,7 @@ function enrichRecipe(db,ingredients){
 async function api(path,opts={}){
   const method=opts.method||"GET",data=opts.body||{};
   const db=loadActiveDb();let result;
-  const pm=path.match(/^\/api\/products\/(\d+)(?:\/(adjust|buy|finish|price-history))?$/);
+  const pm=path.match(/^\/api\/products\/(\d+)(?:\/(adjust|buy|finish|swap|price-history))?$/);
   if(path==="/api/products"&&method==="GET"){
     result={products:[...db.products].sort((a,b)=>((b.toBuyQty>0)-(a.toBuyQty>0))||(a.sortOrder-b.sortOrder)||a.name.localeCompare(b.name,"es")).map(productOut)};
   }else if(path==="/api/products"&&method==="POST"){
@@ -1046,6 +1077,17 @@ async function api(path,opts={}){
       p.stock=0;p.toBuyQty=data.toBuyQty!=null?Math.max(0,numOr(data.toBuyQty,0)):1;
       addMovement(db,p,"gasto",spent,p.purchasePlace,null,null);
       touchProduct(p);saveActiveDb(db);result={product:productOut(p)};
+    }else if(action==="swap"&&method==="POST"){
+      // Flechita de la tarjeta: mismo movimiento que la flecha grande
+      // (compra/gasto en el historial) pero sin pedir tienda ni precio:
+      // precio nulo, así no entra en el histórico de precios. En lista
+      // compartida addMovement guarda quién lo hizo y saveActiveDb
+      // programa la sincronización (producto + movimiento).
+      const sw=swapQuantities(p.stock,p.toBuyQty,p.unit);
+      p.stock=sw.stock;p.toBuyQty=sw.toBuyQty;
+      addMovement(db,p,sw.dest==="home"?"compra":"gasto",sw.moved,"",null,null);
+      touchProduct(p);saveActiveDb(db);
+      result={product:productOut(p),dest:sw.dest,moved:sw.moved};
     }else if(action==="price-history"&&method==="GET"){
       result={points:localPricePoints(db,p)};
     }else throw new Error("Ruta no encontrada");
@@ -1256,9 +1298,28 @@ function tileHtml(p){
   const buy=p.toBuyQty>0;
   const qty=buy?p.toBuyQty:p.stock;
   const low=p.stock>0&&p.stock<=p.minStock;
+  // La flechita indica el destino: ➜🛒 pasa a «Comprar» (ámbar) y
+  // ➜🏠 pasa a «En casa» (blanco). Pulsar el centro abre la tarjeta.
+  const dest=buy?"En casa":"Comprar";
   return `<div class="tile ${buy?"buy":""} ${low?"low":""}" onclick="toggleExpand(${p.id},event)">
     ${avatarHtml(p)}<div class="ic">${esc(iconFor(p.name,p.icon))}</div>
-    <div class="nm">${esc(p.name)}</div><div class="qt">${fmt(qty)} ${esc(p.unit)}</div></div>`;
+    <div class="nm">${esc(p.name)}</div><div class="qt">${fmt(qty)} ${esc(p.unit)}</div>
+    <button type="button" class="swapbtn ${buy?"to-home":"to-buy"}"
+      title="Pasar ${esc(p.name)} a ${dest}" aria-label="Pasar ${esc(p.name)} a ${dest}"
+      onclick="swapTile(${p.id},event)"><span class="swappill" aria-hidden="true">➜${buy?"🏠":"🛒"}</span></button></div>`;
+}
+const swappingIds=new Set();
+async function swapTile(id,ev){
+  if(ev){ev.stopPropagation();ev.preventDefault()}
+  if(swappingIds.has(id))return;
+  const p=byId(id);if(!p)return;
+  swappingIds.add(id);
+  try{
+    const r=await api(`/api/products/${id}/swap`,{method:"POST"});
+    await refresh();
+    toast(p.name+(r.dest==="home"?" → En casa (":" → Comprar (")+fmt(r.moved)+" "+p.unit+")");
+  }catch(e){toast(e.message);await refresh().catch(()=>{})}
+  finally{swappingIds.delete(id)}
 }
 function stepperHtml(p,field,label){
   const val=field==="stock"?p.stock:p.toBuyQty;
@@ -1537,6 +1598,12 @@ function drawChart(cv,pts,colorOf){
   ctx.stroke();
   pts.forEach((p,i)=>{ctx.fillStyle=colorOf(p.store);ctx.beginPath();ctx.arc(X(i),Y(p.pricePerUnit),8,0,7);ctx.fill()});
 }
+function movementWhoHtml(m){
+  if(!isSharedMode()||!m||!m.createdBy)return "";
+  const name=sbMemberName(m.createdBy);
+  if(!name)return "";
+  return `<span class="who" title="${esc(name)}" style="background:${sbColor(m.createdBy)}">${esc(sbInitial(name))}</span>`;
+}
 async function loadHistory(){
   const title=$("historyTitle");
   if(title)title.textContent="🕘 Historial · "
@@ -1561,7 +1628,7 @@ async function loadHistory(){
         const m=e.m;
         return `<li>
         <div class="d">${new Date(m.createdAt).toLocaleString("es-ES",{dateStyle:"medium",timeStyle:"short"})}</div>
-        ${m.type==="compra"?"🛒 Compra":"📦 Gastado"} · <b>${esc(m.productName)}</b> · ${fmt(m.quantity)} ${esc(m.unit)}
+        ${movementWhoHtml(m)}${m.type==="compra"?"🛒 Compra":"📦 Gastado"} · <b>${esc(m.productName)}</b> · ${fmt(m.quantity)} ${esc(m.unit)}
         ${m.store?"· "+esc(m.store):""} ${m.price!=null?"· "+eur(m.price):""}
         ${m.priceLabel?`<div class="sub">${esc(m.priceLabel)}</div>`:""}</li>`;
       }

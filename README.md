@@ -19,12 +19,22 @@ Sin sesión no se intenta conectar a ningún sitio.
   renombrar o borrar (nunca la última), sin botón de cancelar ni ✕: la
   hoja se cierra tocando fuera o arrastrando hacia abajo. Cada lista
   tiene sus productos e historial separados; los datos anteriores se migran solos a «Casa».
-- Lista unificada, 4 artículos por fila; primero lo de comprar (ámbar).
+- Lista unificada, 3 artículos por fila con tarjetas grandes; primero lo de
+  comprar (ámbar). Cada tarjeta lleva una flechita en la esquina inferior
+  derecha (➜🛒 / ➜🏠, zona táctil de 44 px; la inicial de quién tocó el
+  artículo va arriba a la derecha) que lo pasa de «En casa» a «Comprar» o al
+  revés sin abrir la tarjeta ni pedir tienda/precio: la cantidad se mueve
+  entera (si había en ambos lados se suma en el destino y el origen queda a
+  0; si ambos están a 0 se apunta un paso de la unidad en «Comprar»). Queda
+  en el historial como compra/gasto sin precio (no entra en el histórico de
+  precios), con la inicial de quién lo hizo en lista compartida, y se
+  sincroniza como cualquier cambio. Pulsar el centro abre la tarjeta grande.
 - Filtros: Todo / Por comprar / Queda poco / Agotados.
 - Tarjeta expandida con «En casa» y «Comprar» (−/+, escribir la cantidad,
   0 válido en ambos, mitades y unidades kg/g/L/ml/paquete/bolsa…).
-- Flecha para pasar la compra a casa confirmando tienda y precio, o marcar
-  gastado preguntando cuántos comprar (0 = sin comprar).
+- Flecha grande de la tarjeta abierta para pasar la compra a casa
+  confirmando tienda y precio, o marcar gastado preguntando cuántos comprar
+  (0 = sin comprar).
 - Precio como total, €/ud, €/kg o €/bolsa, con el total calculado.
 - Autorrelleno de tiendas ya introducidas.
 - Historial de la lista activa desde su menú (tocar el nombre de la lista
