@@ -3847,8 +3847,13 @@ async function sbSyncAllCloudLists(opts={}){
   const u=sbUser();
   if(!sbConfig()||!u||sbAllSyncing)return [];
   sbAllSyncing=true;
+  if(!isSharedMode()){sbStatus={kind:"loading",msg:"Buscando tus listas en la nube…"};updateSyncBar()}
   try{
-    if(!await sbEnsureSession())return [];
+    if(!await sbEnsureSession()){
+      sbStatus={kind:"error",msg:"Tu sesión ha caducado. Cierra sesión y vuelve a entrar."};
+      updateSyncBar();
+      return [];
+    }
     if(isSharedMode())sbMirrorActiveToStore();
     const mems=await sbFetch("/rest/v1/list_members?user_id=eq."
       +encodeURIComponent(u.id)+"&select=list_id,role");
@@ -3906,6 +3911,7 @@ async function sbSyncAllCloudLists(opts={}){
         &&store.lists.some(x=>x.remoteListId);
       return !isDefaultEmpty;
     });
+    let uploadErr=null;
     for(const l of toUpload){
       try{
         const created=await sbRpc("create_shared_list",{list_name:l.name});
@@ -3921,7 +3927,7 @@ async function sbSyncAllCloudLists(opts={}){
         l.db=db;
         for(const tk of db.tickets)enqueueTicket(tk);
         sbRemoteLists.push(created);
-      }catch(e){console.warn("upload local list",l.name,e)}
+      }catch(e){uploadErr=e;console.warn("upload local list",l.name,e)}
     }
     saveListsStore(store);
     // Selecciona y activa la lista en la nube correspondiente.
@@ -3931,11 +3937,15 @@ async function sbSyncAllCloudLists(opts={}){
       if(firstCloud)active=firstCloud;
     }
     if(active&&active.remoteListId){
+      sbStatus={kind:"ok",msg:""};
       sbActivateCloudListEntry(active,u,true);
       renderSharedSection();updateSyncBar();
       await syncShared(false);
       await refresh().catch(()=>{});
     }else{
+      sbStatus=uploadErr
+        ?{kind:uploadErr.offline?"offline":"error",msg:sbFriendlyError(uploadErr)}
+        :{kind:"ok",msg:"Sin listas en tu cuenta"};
       renderSharedSection();updateSyncBar();
     }
     // Sincroniza en segundo plano el resto de listas del usuario.
@@ -3946,6 +3956,8 @@ async function sbSyncAllCloudLists(opts={}){
     return sbRemoteLists;
   }catch(e){
     console.warn("sync all cloud lists",e);
+    sbStatus={kind:e&&e.offline?"offline":"error",msg:sbFriendlyError(e)};
+    updateSyncBar();
     return [];
   }finally{
     sbAllSyncing=false;
@@ -4558,6 +4570,8 @@ function scheduleSync(){
 }
 function sbStatusText(){
   const pending=sbPendingCount();
+  if(sbStatus.kind==="loading")
+    return sbStatus.msg||"Sincronizando…";
   if(sbStatus.kind==="offline")
     return "📴 Sin conexión"+(pending?" · "+pending+" pendiente"+(pending===1?"":"s"):"");
   if(sbStatus.kind==="error")
@@ -4569,8 +4583,17 @@ function sbStatusText(){
 function updateSyncBar(){
   renderListTabs();updateAccountAvatar();updateTicketQueueBar();
   const bar=$("syncBar");if(!bar)return;
-  const s=sbState();
-  if(s.mode!=="shared"||!s.list){bar.classList.add("hidden");bar.textContent="";return}
+  const s=sbState(),u=sbUser();
+  if(!u){bar.classList.add("hidden");bar.textContent="";return}
+  if(s.mode!=="shared"||!s.list){
+    bar.classList.remove("hidden");
+    if(sbStatus.kind==="loading")bar.textContent="☁️ "+(sbStatus.msg||"Buscando tus listas en la nube…");
+    else if(sbStatus.kind==="error")bar.textContent="⚠️ "+sbStatus.msg+" · toca para reintentar";
+    else if(sbStatus.kind==="offline")bar.textContent="📴 Sin conexión · toca para reintentar";
+    else bar.textContent="☁️ Conectado · toca para sincronizar tus listas";
+    bar.title="Toca para buscar y sincronizar tus listas en la nube";
+    return;
+  }
   const shared=(s.members||[]).length>1;
   bar.classList.remove("hidden");
   bar.textContent=(shared?"👨‍👩‍👧 ":"☁️ ")+s.list.name+" · "+sbStatusText();
@@ -4583,6 +4606,12 @@ function updateSyncBar(){
 // exacto; sin pendientes abre la cuenta (también accesible por el
 // círculo de iniciales de arriba a la derecha).
 async function onSyncBar(){
+  if(sbUser()&&!isSharedMode()){
+    await sbSyncAllCloudLists({autoSelect:true});
+    if(sbStatus.kind==="error")toast("⚠️ "+sbStatus.msg);
+    else if(isSharedMode())toast("✓ Listas sincronizadas");
+    return;
+  }
   if(sbStatus.kind==="error"||sbStatus.kind==="offline"
       ||sbPendingCount()>0){
     if(sbStatus.kind==="error")toast("⚠️ "+sbStatus.msg);
@@ -5359,17 +5388,22 @@ function applyUpdate(){
 async function checkForUpdate(){
   const btn=$("manualUpdateBtn");
   if(waitingWorker){applyUpdate();return}
-  if(!swReg){location.reload();return}
   btn.disabled=true;btn.textContent="Buscando…";
   try{
-    await swReg.update();
-    for(let i=0;i<30&&!waitingWorker;i++){
-      if(swReg.waiting){waitingWorker=swReg.waiting;break}
-      if(!swReg.installing)break;
-      await new Promise(r=>setTimeout(r,200));
+    if(swReg){
+      await swReg.update();
+      for(let i=0;i<30&&!waitingWorker;i++){
+        if(swReg.waiting){waitingWorker=swReg.waiting;break}
+        if(!swReg.installing)break;
+        await new Promise(r=>setTimeout(r,200));
+      }
+      if(waitingWorker){btn.textContent="Actualizando…";applyUpdate();return}
     }
-    if(waitingWorker){btn.textContent="Actualizando…";applyUpdate();return}
-    toast("Ya tienes la última versión ✓");
+    if(sbUser()){
+      if(isSharedMode())await syncShared(false);
+      else await sbSyncAllCloudLists({autoSelect:true});
+    }
+    toast("Ya tienes la última versión (v30) ✓");
   }catch(e){toast("No se pudo buscar la actualización. ¿Hay conexión?")}
   btn.disabled=false;btn.textContent="↻ Actualizar";
 }
