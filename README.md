@@ -21,10 +21,9 @@ Sin sesión no se intenta conectar a ningún sitio.
   tiene sus productos e historial separados; los datos anteriores se migran solos a «Casa».
 - Lista unificada, 3 artículos por fila con tarjetas grandes; primero lo de
   comprar (borde ámbar). Cada tarjeta lleva la ✕ para quitarla y un
-  pie con tres botones (la inicial de quién tocó el artículo va arriba a la
-  derecha): «−» y «+» cambian la cantidad visible; el central es 🛒 (apunta un
-  paso en «Comprar» sin tocar lo de casa) o ✓ (pasa todo lo comprado a casa y
-  queda en el historial). 🛒 y ✓ permiten «Deshacer». Pulsar el centro abre la tarjeta grande.
+  pie con dos filas «−/+»: 🏠 lo que hay en casa y 🛒 lo que hay que comprar
+  (un artículo puede estar en ambos). «✓ Comprado» pasa lo de la compra a
+  casa, queda en el historial y permite «Deshacer». Pulsar el centro abre la tarjeta grande.
 - Filtros: Todo / Por comprar / Queda poco / Agotados.
 - Tarjeta expandida con «En casa» y «Comprar» (−/+, escribir la cantidad,
   0 válido en ambos, mitades y unidades kg/g/L/ml/paquete/bolsa…).
