@@ -115,13 +115,13 @@ h1{font-size:28px;font-weight:700;letter-spacing:-.02em;margin:0;flex:1;min-widt
 .inviterow .grow{flex:1;min-width:0}
 details{margin-top:16px}
 summary{color:var(--blue);font-weight:600;cursor:pointer;font-size:15px;padding:6px 0}
-.filters{display:flex;gap:7px;flex-wrap:wrap}
+.filters{display:flex;gap:5px;flex-wrap:wrap}
 .filters button{border:none;background:var(--fill);color:var(--ink);border-radius:999px;
-  padding:6px 10px 6px 12px;font-size:13.5px;font-weight:500;cursor:pointer;
-  display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  padding:5px 7px 5px 10px;font-size:12.5px;font-weight:500;cursor:pointer;
+  display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .filters button.on{background:var(--blue);color:#fff;font-weight:600}
-.fbadge{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;
-  padding:0 6px;border-radius:999px;font-size:12px;font-weight:700;line-height:1;
+.fbadge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;
+  padding:0 5px;border-radius:999px;font-size:11px;font-weight:700;line-height:1;
   font-variant-numeric:tabular-nums;background:rgba(120,120,128,.18);color:var(--ink)}
 .filters button.on .fbadge{background:rgba(255,255,255,.26);color:#fff}
 .fbadge.warn{background:rgba(255,149,0,.22);color:#c26700}
@@ -225,6 +225,7 @@ label{font-size:13px;color:var(--muted);display:block;margin:12px 0 5px;font-wei
   border-top:.5px solid var(--line);
   padding:8px 16px calc(env(safe-area-inset-bottom) + 10px)}
 .bottombar.kb-open{padding-bottom:8px}
+.bottombar.kb-open.kb-ios-pad{padding-bottom:58px}
 .freqwrap.kb-hide{display:none}
 .freq{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .freq::-webkit-scrollbar{display:none}
@@ -241,7 +242,8 @@ label{font-size:13px;color:var(--muted);display:block;margin:12px 0 5px;font-wei
   padding:5px 8px;font-size:13px;gap:4px}
 #searchAction .ministep button{width:28px;height:28px;font-size:16px}
 #searchAction .confirmbtn{padding:9px 14px;font-size:14px;flex:1 1 calc(50% - 4px);
-  min-width:0;text-align:center;box-shadow:none}
+  min-width:0;text-align:center;box-shadow:none;overflow:hidden;text-overflow:ellipsis}
+#searchAction .confirmbtn.sec{background:var(--fill);color:var(--blue)}
 #searchAction [data-price-history]{display:flex;flex:1 1 calc(50% - 4px);min-width:0}
 #searchAction [data-price-history] .confirmbtn{width:100%;background:var(--fill);color:var(--blue)}
 .confirmbtn{border:none;background:var(--green);color:#fff;border-radius:999px;padding:12px 20px;font-size:16px;font-weight:700;cursor:pointer;box-shadow:var(--shadow);white-space:nowrap}
@@ -718,7 +720,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v44";
+const APP_VERSION="v45";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -3105,13 +3107,23 @@ async function openPriceHistory(name){
       ?'<p class="muted">Hay tickets en cola en este teléfono: al iniciar sesión se subirán a la nube y este histórico se podrá consultar desde cualquier dispositivo.</p>'
       :"");
 }
+function searchTargetProduct(q){
+  const nq=normName(q);if(!nq)return{exact:null,target:null};
+  const exact=products.find(p=>normName(p.name)===nq)||null;
+  if(exact)return{exact,target:exact};
+  const allMatches=products.filter(p=>normName(p.name).includes(nq));
+  if(allMatches.length===1)return{exact:null,target:allMatches[0]};
+  const vis=visibleProducts();
+  if(vis.length===1)return{exact:null,target:vis[0]};
+  return{exact:null,target:null};
+}
 function onSearch(){
   render();
   const q=$("search").value.trim();
   const box=$("searchAction");
   if(!q){box.innerHTML="";searchDraft={name:"",unit:"ud",buy:0,home:0};return}
-  const exact=products.find(p=>normName(p.name)===normName(q));
-  if(!exact){
+  const{exact,target}=searchTargetProduct(q);
+  if(!target){
     const unit=$("addUnit").value||"ud";
     const d=ensureSearchDraft(q,unit);
     const lp=hasStepPicker(unit)?` data-lp="1" data-draft="1" data-name="${esc(q)}" data-unit="${esc(unit)}"`:"";
@@ -3124,11 +3136,12 @@ function onSearch(){
         ?`<span data-price-history="1">${priceHistoryButtonHtml(q,priceMatches.length)}</span>`:"")
       +`<button class="confirmbtn" onclick="confirmSearch()">✓ Añadir</button>`;
     scheduleCloudPriceLookup(q);return}
-  const lp=hasStepPicker(exact.unit)?` data-lp="1" data-id="${exact.id}" data-name="${esc(exact.name)}" data-unit="${esc(exact.unit)}"`:"";
+  const lp=hasStepPicker(target.unit)?` data-lp="1" data-id="${target.id}" data-name="${esc(target.name)}" data-unit="${esc(target.unit)}"`:"";
   const mini=(label,field,val)=>`<span class="ministep">${label}
-    <button class="stepbtn" data-dir="-1" data-field="${field}" data-label="${label}"${lp} onclick="adjust(${exact.id},'${field}',-1,event)">−</button>${fmt(val)} ${esc(exact.unit)}
-    <button class="stepbtn" data-dir="1" data-field="${field}" data-label="${label}"${lp} onclick="adjust(${exact.id},'${field}',1,event)">+</button></span>`;
-  box.innerHTML=mini("Comprar","toBuy",exact.toBuyQty)+mini("En casa","stock",exact.stock)
+    <button class="stepbtn" data-dir="-1" data-field="${field}" data-label="${label}"${lp} onclick="adjust(${target.id},'${field}',-1,event)">−</button>${fmt(val)} ${esc(target.unit)}
+    <button class="stepbtn" data-dir="1" data-field="${field}" data-label="${label}"${lp} onclick="adjust(${target.id},'${field}',1,event)">+</button></span>`;
+  box.innerHTML=mini("Comprar","toBuy",target.toBuyQty)+mini("En casa","stock",target.stock)
+    +(exact?"":`<button class="confirmbtn sec" onclick="confirmSearch(true)">+ Crear «${esc(q)}»</button>`)
     +`<button class="confirmbtn" onclick="confirmSearch()">✓ Listo</button>`;
 }
 function draftAdjust(field,dir,ev,amount){
@@ -3149,15 +3162,16 @@ function showProduct(id){
   expandedId=id;render();
   scheduleCenterExpanded(id);
 }
-async function confirmSearch(){
+async function confirmSearch(forceCreate){
   const name=$("search").value.trim();if(!name)return;
-  const exact=products.find(p=>normName(p.name)===normName(name));
-  if(exact){
+  const{exact,target}=searchTargetProduct(name);
+  const picked=forceCreate?exact:target;
+  if(picked){
     $("search").value="";$("searchAction").innerHTML="";
     searchDraft={name:"",unit:"ud",buy:0,home:0};
     $("addPanel").classList.add("hidden");
     $("search").blur();
-    showProduct(exact.id);
+    showProduct(picked.id);
     return;
   }
   const unit=$("addUnit").value||"ud";
@@ -6873,15 +6887,18 @@ if("serviceWorker" in navigator){
   });
 }
 // Levantar la barra inferior cuando el teclado virtual está abierto (iOS Safari / PWA).
+const IS_IOS_KB=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 function updateBottomBarForKeyboard(){
   const bar=$("bottomBar");if(!bar)return;
   const vv=window.visualViewport;
   const kb=vv?Math.max(0,Math.round(window.innerHeight-(vv.offsetTop+vv.height))):0;
   const open=kb>80;
+  const typing=open&&document.activeElement===$("search");
   bar.classList.toggle("kb-open",open);
+  bar.classList.toggle("kb-ios-pad",typing&&IS_IOS_KB);
   bar.style.bottom=open?kb+"px":"";
   const freq=bar.querySelector(".freqwrap");
-  if(freq)freq.classList.toggle("kb-hide",open&&document.activeElement===$("search"));
+  if(freq)freq.classList.toggle("kb-hide",typing);
   const t=$("toast");
   if(t&&t.style.display!=="none")positionToast();
 }
