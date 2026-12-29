@@ -56,14 +56,16 @@ h1{font-size:28px;font-weight:700;letter-spacing:-.02em;margin:0;flex:1;min-widt
   display:inline-flex;align-items:center;justify-content:center;font-size:15px;flex:none;
   border:none;cursor:pointer;box-shadow:var(--shadow)}
 .summary{color:var(--muted);font-size:13px;margin:4px 2px 10px}
-.syncbar{color:var(--blue);font-size:13px;font-weight:600;margin:-4px 2px 10px;cursor:pointer}
+.syncbar{color:var(--blue);font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer}
+.syncbar.long{order:3;flex-basis:100%;white-space:normal}
+@media (max-width:389px){.summaryrow .updatebtn{padding-left:8px;padding-right:8px}.summaryrow .sright{gap:4px}.summaryrow .depttoggle{padding-left:8px;padding-right:8px}}
 .memberchips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .memberchip{display:inline-flex;align-items:center;gap:6px;background:var(--fill);border-radius:999px;padding:4px 12px 4px 4px;font-size:14px;font-weight:500}
 .avsmall{width:24px;height:24px;font-size:12px;box-shadow:none;cursor:default}
 .invitecode{font-size:26px;font-weight:700;letter-spacing:.18em;text-align:center;background:var(--fill);border-radius:14px;padding:14px 8px;margin:6px 0}
 /* Fila del resumen separada de los iconos de arriba para no pulsar
    «Actualizar» queriendo tocar un icono (ni al revés) */
-.summaryrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
+.summaryrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;margin-bottom:8px}
 .summaryrow .sright{display:inline-flex;align-items:center;gap:8px;margin-left:auto}
 .depttoggle{border:none;background:var(--fill);color:var(--muted);border-radius:999px;
   padding:5px 11px;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;
@@ -493,8 +495,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
     <button class="iconbtn" title="Información" onclick="openInfo()">ⓘ</button>
     <button class="avatar account-avatar" id="accountAvatar" title="Cuenta: iniciar sesión o registrarse" aria-label="Cuenta: iniciar sesión o registrarse" onclick="openAccount()"></button>
   </div>
-  <div class="summaryrow"><button type="button" class="depttoggle on" id="deptToggleBtn" title="Activar o desactivar la agrupación por departamentos" onclick="toggleDeptView()">▤ Departamentos</button><span class="sright"><span class="appver" id="appVersion" title="Versión instalada de la app"></span><button class="updatebtn" id="manualUpdateBtn" title="Buscar y aplicar la última versión sin cerrar la app" onclick="checkForUpdate()">↻ Actualizar</button></span></div>
-  <div class="syncbar hidden" id="syncBar" title="Lista compartida" onclick="onSyncBar()"></div>
+  <div class="summaryrow"><button type="button" class="depttoggle on" id="deptToggleBtn" title="Activar o desactivar la agrupación por departamentos" onclick="toggleDeptView()">▤ Departamentos</button><div class="syncbar hidden" id="syncBar" title="Lista compartida" onclick="onSyncBar()"></div><span class="sright"><span class="appver" id="appVersion" title="Versión instalada de la app"></span><button class="updatebtn" id="manualUpdateBtn" title="Buscar y aplicar la última versión sin cerrar la app" onclick="checkForUpdate()">↻ Actualizar</button></span></div>
   <div class="queuebar hidden" id="ticketQueueBar" title="Tickets pendientes de subir a la nube" onclick="retryTicketQueue()"></div>
   <div class="listrow">
     <div class="listtabs" id="listTabs"></div>
@@ -762,7 +763,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v54";
+const APP_VERSION="v55";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -5931,7 +5932,7 @@ function updateSyncBar(){
   const s=sbState(),u=sbUser();
   if(!u){bar.classList.add("hidden");bar.textContent="";return}
   if(s.mode!=="shared"||!s.list){
-    bar.classList.remove("hidden");
+    bar.classList.remove("hidden");bar.classList.add("long");
     if(sbStatus.kind==="loading")bar.textContent="☁️ "+(sbStatus.msg||"Buscando tus listas en la nube…");
     else if(sbStatus.kind==="error")bar.textContent="⚠️ "+sbStatus.msg+" · toca para reintentar";
     else if(sbStatus.kind==="offline")bar.textContent="📴 Sin conexión · toca para reintentar";
@@ -5941,7 +5942,10 @@ function updateSyncBar(){
   }
   const shared=(s.members||[]).length>1;
   bar.classList.remove("hidden");
-  bar.textContent=(shared?"👨‍👩‍👧 ":"☁️ ")+s.list.name+" · "+sbStatusText();
+  const synced=sbStatus.kind!=="loading"&&sbStatus.kind!=="offline"
+    &&sbStatus.kind!=="error"&&!sbPendingCount();
+  bar.classList.toggle("long",!synced);
+  bar.textContent=synced?"☁️ Sincronizado":"☁️ "+sbStatusText();
   bar.title=(sbStatus.kind==="error"||sbStatus.kind==="offline"
     ||sbPendingCount()>0)
     ?"Toca para reintentar la sincronización"
