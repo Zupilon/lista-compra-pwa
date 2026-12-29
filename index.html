@@ -718,7 +718,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v43";
+const APP_VERSION="v44";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -2367,6 +2367,12 @@ function avatarHtml(p,cls){
   if(!name)return "";
   return `<span class="avatar ${cls||"av"}" title="Último cambio: ${esc(name)}" style="background:${sbColor(p.updatedBy)}">${esc(sbInitial(name))}</span>`;
 }
+function compareProductsBuyFirst(a,b){
+  const ab=a.toBuyQty>0?0:1;
+  const bb=b.toBuyQty>0?0:1;
+  if(ab!==bb)return ab-bb;
+  return a.name.localeCompare(b.name,"es");
+}
 function render(){
   const all=products.length;
   const buy=products.filter(p=>p.toBuyQty>0).length;
@@ -2380,7 +2386,7 @@ function render(){
   const list=visibleProducts();
   $("emptyMsg").classList.toggle("hidden",list.length>0||tab!=="products");
   if(!groupByDept){
-    const flat=[...list].sort((a,b)=>a.name.localeCompare(b.name,"es"));
+    const flat=[...list].sort(compareProductsBuyFirst);
     $("grid").innerHTML=flat.map(p=>p.id===expandedId?expandedHtml(p):tileHtml(p)).join("");
   }else{
     const q=normName($("search").value);
@@ -2394,7 +2400,7 @@ function render(){
     for(const d of DEPARTMENTS){
       const items=groups.get(d.id);
       if(!items||!items.length)continue;
-      items.sort((a,b)=>a.name.localeCompare(b.name,"es"));
+      items.sort(compareProductsBuyFirst);
       const buyCount=items.filter(x=>x.toBuyQty>0).length;
       const isCollapsed=!q&&collapsedDepts.has(d.id)&&!items.some(x=>x.id===expandedId);
       parts.push(`<button type="button" class="dept-hdr" aria-expanded="${isCollapsed?"false":"true"}" onclick="toggleDept('${esc(d.id)}')">
