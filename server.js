@@ -21,6 +21,8 @@ app.get("/sw.js", (_req, res) => {
   res.sendFile(path.join(__dirname, "sw.js"));
 });
 
+app.use("/img", express.static(path.join(__dirname, "img")));
+
 app.get(["/", "/index.html"], (_req, res) => {
   res.setHeader("Cache-Control", "no-cache");
   res.sendFile(path.join(__dirname, "index.html"));

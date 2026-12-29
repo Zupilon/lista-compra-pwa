@@ -1,10 +1,26 @@
 // Lista de la compra PWA: carcasa en caché para funcionar sin conexión.
 // Los datos NO pasan por aquí: viven en localStorage del iPhone.
-const VERSION = "lista-compra-pwa-v48";
+const VERSION = "lista-compra-pwa-v49";
 const ASSETS = [
   "./",
   "index.html",
-  "manifest.webmanifest"
+  "manifest.webmanifest",
+  "img/recetas/tortilla.jpg",
+  "img/recetas/pasta.jpg",
+  "img/recetas/arroz.jpg",
+  "img/recetas/ensalada.jpg",
+  "img/recetas/sopa.jpg",
+  "img/recetas/salteado.jpg",
+  "img/recetas/horno.jpg",
+  "img/recetas/pescado.jpg",
+  "img/recetas/legumbre.jpg",
+  "img/recetas/tostada.jpg",
+  "img/apple-touch-icon.png",
+  "img/favicon.png",
+  "img/icono-1.png",
+  "img/icono-2.png",
+  "img/icono-3.png",
+  "img/icono-4.png"
 ];
 
 self.addEventListener("install", (event) => {
