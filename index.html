@@ -145,7 +145,7 @@ main{padding:14px 16px}
 .tile{background:var(--card);border:none;border-radius:22px;padding:16px 8px 14px;
   text-align:center;cursor:pointer;position:relative;min-height:152px;box-shadow:var(--shadow)}
 /* Hueco inferior para que el botón nunca tape nombre ni cantidad. */
-.tile{padding-bottom:124px;overflow:hidden}
+.tile{padding-bottom:52px;overflow:hidden}
 .tile.buy{box-shadow:inset 0 0 0 2px var(--orange),var(--shadow)}
 .tile .ic{font-size:48px;line-height:1.15}
 /* Tubo de dentífrico (SVG): escala con el tamaño de letra del sitio */
@@ -165,23 +165,16 @@ main{padding:14px 16px}
   align-items:center;justify-content:center;font-size:15px;font-weight:600;
   line-height:1;background:rgba(120,120,128,.16);color:var(--muted)}
 .delbtn:hover .delpill,.delbtn:active .delpill{background:var(--red);color:#fff}
-/* Pie de la tarjeta: fila «en casa», fila «comprar» y «✓ Comprado». */
-.qrows{position:absolute;left:0;right:0;bottom:0;cursor:default}
-.qrow{display:flex;align-items:center;height:40px;border-top:1px solid var(--line)}
-.qrow button{width:32px;flex:none;height:100%;border:none;background:transparent;color:var(--ink);padding:0;
+/* Pie de la tarjeta: restar, botón central (🛒 / 🏠) y sumar. */
+.act{position:absolute;left:0;right:0;bottom:0;height:44px;display:flex;background:var(--fill);cursor:default}
+.act button{flex:1;min-width:0;border:none;background:transparent;color:var(--ink);padding:0;
   font-family:inherit;font-size:22px;font-weight:600;cursor:pointer;
   -webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-.qrow button:active{background:var(--fill)}
-.qrow span{flex:1;min-width:0;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden}
-.qrow.on{background:var(--amber)}
-.qrow.low span{color:var(--orange)}
-.done{display:block;width:100%;height:36px;border:none;font-family:inherit;font-size:13px;font-weight:700;
-  background:var(--orange);color:#1c1c1e;cursor:pointer;padding:0}
-.done.off{background:transparent;cursor:default;border-top:1px solid var(--line)}
+.act button:active{background:var(--fill)}
+.act .mid{font-size:18px;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+.tile.buy .act .mid{background:var(--orange)}
 .tile .sub{font-size:12px;color:var(--muted);margin-top:1px}
-.tile .sub b{color:var(--orange)}
-@media (max-width:400px){.qrow button{width:28px}.qrow span{font-size:13px;letter-spacing:-.03em}}
-@media (max-width:340px){.qrow button{width:22px;font-size:20px}.qrow span{font-size:11px}}
+.tile.low .sub{color:var(--orange);font-weight:700}
 .hist .who{display:inline-flex;width:20px;height:20px;border-radius:50%;color:#fff;
   font-size:10px;font-weight:600;align-items:center;justify-content:center;
   vertical-align:-5px;margin-right:5px}
@@ -250,7 +243,7 @@ body.kb-typing header .filters::-webkit-scrollbar{display:none}
 body.kb-typing main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overflow-x:hidden;
   -webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:10px 14px 12px}
 body.kb-typing .grid{gap:8px}
-body.kb-typing .tile{min-height:122px;padding:10px 6px 124px;border-radius:18px}
+body.kb-typing .tile{min-height:122px;padding:10px 6px 42px;border-radius:18px}
 body.kb-typing .tile .ic{font-size:38px}
 body.kb-typing .tile .nm{font-size:14px;margin-top:3px}
 body.kb-typing .tile .qt{font-size:14px}
@@ -285,7 +278,12 @@ body.kb-typing #bottomBar #addPanel{max-height:40vh;overflow-y:auto;-webkit-over
 #searchAction [data-price-history]{display:flex;flex:1 1 calc(50% - 4px);min-width:0}
 #searchAction [data-price-history] .confirmbtn{width:100%;background:var(--fill);color:var(--blue)}
 .confirmbtn{border:none;background:var(--green);color:#fff;border-radius:999px;padding:12px 20px;font-size:16px;font-weight:700;cursor:pointer;box-shadow:var(--shadow);white-space:nowrap}
-.searchrow input{flex:1;min-width:0;border-radius:999px;padding:12px 18px}
+.searchwrap{flex:1 1 0;min-width:0;position:relative;display:flex}
+.searchrow input{flex:1;min-width:0;width:100%;border-radius:999px;padding:12px 18px}
+.searchrow input:not(:placeholder-shown){padding-right:40px}
+.searchclear{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:none;
+  background:transparent;color:var(--muted);font-size:20px;line-height:1;cursor:pointer;padding:0}
+.searchrow input:placeholder-shown+.searchclear{display:none}
 .searchrow input::placeholder{color:var(--muted)}
 .iconbtn.undobtn{font-size:20px;line-height:1}
 .iconbtn.undobtn:disabled{color:var(--muted);opacity:.36;cursor:default}
@@ -450,7 +448,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   .stepper .valinput{font-size:17px!important}
   .stepper .unitlab{font-size:11.5px}
   .arrowbtn{width:44px;height:44px;font-size:20px}
-  .searchrow input{flex:1 1 150px}
+  .searchwrap{flex:1 1 150px}
   #searchAction{flex:1 1 100%;order:3;justify-content:space-between}
   .ministep{flex:1;justify-content:space-between;padding:5px 8px}
   .confirmbtn{flex:1 1 100%;padding:13px 20px}
@@ -551,7 +549,8 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   </div>
   <div class="freqwrap"><div class="freq" id="freqRow"></div></div>
   <div class="searchrow">
-    <input id="search" type="text" placeholder="Buscar o añadir…" oninput="onSearch()" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmSearch()}">
+    <span class="searchwrap"><input id="search" type="text" placeholder="Buscar o añadir…" oninput="onSearch()" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmSearch()}"><button type="button" class="searchclear" aria-label="Borrar búsqueda" title="Borrar"
+      onpointerdown="event.preventDefault()" onclick="clearSearchBox();onSearch()">×</button></span>
     <span id="searchAction"></span>
     <button class="iconbtn undobtn" id="undoBtn" type="button" title="Nada que deshacer" aria-label="Deshacer último borrado" disabled onclick="undoLastRemove()">↶</button>
     <button class="iconbtn" title="Ajustes al añadir" onclick="togglePanel()">🎛️</button>
@@ -690,7 +689,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   <h2>Cómo se usa</h2>
   <p>• Los artículos <b>ámbar</b> están para comprar y van primero; los <b>blancos</b> están en casa.<br>
   • Toca el centro de un artículo para ver su tarjeta grande; toca fuera para que se haga pequeño.<br>
-  • Cada artículo tiene dos filas con <b>−</b> y <b>+</b>: <b>🏠</b> lo que tienes en casa y <b>🛒</b> lo que hay que comprar, así puede estar en los dos. <b>✓ Comprado</b> pasa lo de la compra a casa (se puede «Deshacer»). La <b>✕</b> quita el artículo.<br>
+  • Abajo de cada tarjeta, <b>−</b> y <b>+</b> cambian su cantidad. En las de casa, <b>🛒</b> apunta a comprar sin tocar lo de casa; en las de compra, <b>🏠</b> pasa lo comprado a casa. Si un artículo está en las dos, sale repetido. La <b>✕</b> quita esa tarjeta.<br>
   • Las ventanas se cierran con la <b>✕</b> de arriba, arrastrando hacia abajo desde su cabecera o tocando fuera; el menú de la lista no lleva ✕ ni «Cancelar»: se cierra tocando fuera o arrastrando hacia abajo.<br>
   • La <b>flecha grande</b> de la tarjeta abierta pasa la cantidad de «Comprar» a «En casa» confirmando tienda y precio, o marca gastado preguntando cuántos comprar.<br>
   • Abajo tienes los <b>frecuentes</b> (desliza hacia los lados) y la barra para buscar o añadir.<br>
@@ -761,7 +760,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v50";
+const APP_VERSION="v52";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -1073,15 +1072,15 @@ const COUNTABLE=new Set(["ud","paquete","botella","lata","bote","caja","bolsa","
 function isCountable(unit){return COUNTABLE.has(unit)}
 function stepFor(unit){return unit==="g"?50:unit==="ml"?100:unit==="kg"?0.1:unit==="L"?0.5:1}
 function hasStepPicker(unit){return isCountable(unit)||unit==="kg"}
-// Botón de la tarjeta pequeña. «✓ Comprado» suma lo de comprar a lo de casa.
-// «+ A la compra» apunta un paso de la unidad (stepFor: 1 ud, 0,1 kg, 0,5 L,
+// Botón central de la tarjeta. «🏠» suma lo de comprar a lo de casa.
+// «🛒» apunta un paso de la unidad (stepFor: 1 ud, 0,1 kg, 0,5 L,
 // 50 g, 100 ml) sin tocar lo que hay en casa.
-function swapQuantities(stock,toBuyQty,unit){
+function swapQuantities(stock,toBuyQty,unit,dir){
   const r=n=>Math.round(Math.max(0,numOr(n,0))*1000)/1000;
   stock=r(stock);toBuyQty=r(toBuyQty);
-  if(toBuyQty>0)return{stock:r(stock+toBuyQty),toBuyQty:0,dest:"home",moved:toBuyQty};
+  if(dir==="home")return{stock:r(stock+toBuyQty),toBuyQty:0,dest:"home",moved:toBuyQty};
   const step=stepFor(unit);
-  return{stock,toBuyQty:step,dest:"buy",moved:step};
+  return{stock,toBuyQty:r(toBuyQty+step),dest:"buy",moved:step};
 }
 // Dentífrico (con las grafías que usa Alvaro: «dentrifico»…), cepillo de
 // dientes, papel de horno y papel film transparente se reconocen por el
@@ -2205,7 +2204,7 @@ async function api(path,opts={}){
       // queda en el historial (precio nulo: no entra en el de precios);
       // apuntar a la compra no gasta nada de casa.
       const before={stock:p.stock,toBuyQty:p.toBuyQty};
-      const sw=swapQuantities(p.stock,p.toBuyQty,p.unit);
+      const sw=swapQuantities(p.stock,p.toBuyQty,p.unit,data.dir);
       p.stock=sw.stock;p.toBuyQty=sw.toBuyQty;
       let movementId=null;
       if(sw.dest==="home"){
@@ -2439,8 +2438,7 @@ function render(){
   const list=visibleProducts();
   $("emptyMsg").classList.toggle("hidden",list.length>0||tab!=="products");
   if(!groupByDept){
-    const flat=[...list].sort(compareProductsBuyFirst);
-    $("grid").innerHTML=flat.map(p=>p.id===expandedId?expandedHtml(p):tileHtml(p)).join("");
+    $("grid").innerHTML=entriesHtml(entriesFor(list));
   }else{
     const q=normName($("search").value);
     const groups=new Map();
@@ -2461,9 +2459,7 @@ function render(){
         <span class="dept-meta">${items.length}${buyCount?` · <span class="dept-buy">${buyCount} comprar</span>`:""} <span class="dept-chev" aria-hidden="true">${isCollapsed?"▸":"▾"}</span></span>
       </button>`);
       if(!isCollapsed){
-        for(const p of items){
-          parts.push(p.id===expandedId?expandedHtml(p):tileHtml(p));
-        }
+        parts.push(entriesHtml(entriesFor(items)));
       }
     }
     $("grid").innerHTML=parts.join("");
@@ -2471,28 +2467,62 @@ function render(){
   if(!expandedId||!list.some(p=>p.id===expandedId))$("expandSpacer").style.height="0px";
   if(expandedId&&list.some(p=>p.id===expandedId))loadEvolution(expandedId);
 }
-function tileHtml(p){
-  const buy=p.toBuyQty>0;
-  const low=p.stock>0&&p.stock<=p.minStock;
-  const row=(field,icon,label,val,cls)=>`<div class="qrow ${cls}">
-      <button type="button" aria-label="Restar ${label}: ${esc(p.name)}" onclick="adjust(${p.id},'${field}',-1,event)">−</button>
-      <span title="${label}">${icon} ${fmt(val)}</span>
-      <button type="button" aria-label="Sumar ${label}: ${esc(p.name)}" onclick="adjust(${p.id},'${field}',1,event)">+</button></div>`;
-  return `<div class="tile ${buy?"buy":""}" onclick="toggleExpand(${p.id},event)">
+// Un artículo que está en casa y a la vez por comprar sale dos veces:
+// una tarjeta de «En casa» y otra de «Comprar».
+function sidesOf(p){
+  const sides=[];
+  if(p.toBuyQty>0&&filter!=="low")sides.push("buy");
+  if((p.stock>0||p.toBuyQty<=0)&&filter!=="buy")sides.push("home");
+  return sides.length?sides:["buy"];
+}
+function entriesFor(list){
+  return list.flatMap(p=>sidesOf(p).map(side=>({p,side})))
+    .sort((a,b)=>(a.side==="buy"?0:1)-(b.side==="buy"?0:1)||a.p.name.localeCompare(b.p.name,"es"));
+}
+function entriesHtml(entries){
+  let opened=false;
+  return entries.map(({p,side})=>{
+    const here=p.id===expandedId&&!opened&&(side===expandedSide||!sidesOf(p).includes(expandedSide));
+    if(here){opened=true;return expandedHtml(p)}
+    return tileHtml(p,side);
+  }).join("");
+}
+function tileHtml(p,side){
+  const buy=side==="buy";
+  const low=!buy&&p.stock>0&&p.stock<=p.minStock;
+  const field=buy?"toBuy":"stock";
+  const sub=buy?"para comprar":(low?"queda poco":p.stock>0?"en casa":"agotado");
+  const mid=buy?"Comprado: pasar a casa":"Comprar más";
+  return `<div class="tile ${buy?"buy":""} ${low?"low":""}" onclick="toggleExpand(${p.id},event,'${side}')">
     <button type="button" class="delbtn"
-      title="Quitar ${esc(p.name)} de la lista" aria-label="Quitar ${esc(p.name)} de la lista"
-      onclick="removeTile(${p.id},event)"><span class="delpill" aria-hidden="true">×</span></button>
+      title="Quitar ${esc(p.name)} de ${buy?"la compra":"casa"}" aria-label="Quitar ${esc(p.name)} de ${buy?"la compra":"casa"}"
+      onclick="removeSide(${p.id},'${side}',event)"><span class="delpill" aria-hidden="true">×</span></button>
     ${avatarHtml(p)}<div class="ic">${productIconHtml(p.name,p.icon)}</div>
-    <div class="nm">${esc(p.name)}</div>
-    <div class="sub">${esc(p.unit)}${low?' · <b>queda poco</b>':""}</div>
-    <div class="qrows" onclick="event.stopPropagation()">
-      ${row("stock","🏠","en casa",p.stock,low?"low":"")}
-      ${row("toBuy","🛒","para comprar",p.toBuyQty,buy?"on":"")}
-      ${buy?`<button type="button" class="done" onclick="swapTile(${p.id},event)">✓ Comprado</button>`:'<div class="done off"></div>'}
+    <div class="nm">${esc(p.name)}</div><div class="qt">${fmt(buy?p.toBuyQty:p.stock)} ${esc(p.unit)}</div>
+    <div class="sub">${sub}</div>
+    <div class="act" onclick="event.stopPropagation()">
+      <button type="button" aria-label="Restar ${esc(p.name)}" onclick="adjust(${p.id},'${field}',-1,event)">−</button>
+      <button type="button" class="mid" title="${mid}" aria-label="${mid}: ${esc(p.name)}"
+        onclick="swapTile(${p.id},'${buy?"home":"buy"}',event)">${buy?"🏠":"🛒"}</button>
+      <button type="button" aria-label="Sumar ${esc(p.name)}" onclick="adjust(${p.id},'${field}',1,event)">+</button>
     </div></div>`;
 }
+// La ✕ de una tarjeta repetida quita solo ese lado; si es la única,
+// quita el artículo.
+async function removeSide(id,side,ev){
+  if(ev){ev.stopPropagation();ev.preventDefault()}
+  const p=byId(id);if(!p)return;
+  if(!(p.stock>0&&p.toBuyQty>0))return removeProductWithUndo(id);
+  const field=side==="buy"?"toBuyQty":"stock",before=p[field];
+  try{
+    await api(`/api/products/${id}`,{method:"PUT",body:{[field]:0}});
+    await refresh();
+    toast(`«${p.name}» quitado de ${side==="buy"?"la compra":"casa"}`,{actionLabel:"Deshacer",duration:5500,
+      onAction:async()=>{await api(`/api/products/${id}`,{method:"PUT",body:{[field]:before}});await refresh()}});
+  }catch(e){toast(e.message);await refresh().catch(()=>{})}
+}
 const swappingIds=new Set();
-async function swapTile(id,ev){
+async function swapTile(id,dir,ev){
   if(ev){ev.stopPropagation();ev.preventDefault()}
   if(swappingIds.has(id))return;
   const p=byId(id);if(!p)return;
@@ -2500,10 +2530,10 @@ async function swapTile(id,ev){
   const listKey=()=>isSharedMode()?"s:"+sbState().list.id:"l:"+loadListsStore().activeListId;
   try{
     const key=listKey();
-    const r=await api(`/api/products/${id}/swap`,{method:"POST"});
+    const r=await api(`/api/products/${id}/swap`,{method:"POST",body:{dir}});
     const after={stock:r.product.stock,toBuyQty:r.product.toBuyQty};
     await refresh();
-    toast(p.name+(r.dest==="home"?" → En casa (":" → Comprar (")+fmt(r.moved)+" "+p.unit+")",{
+    toast(p.name+(r.dest==="home"?" → En casa (":" → Comprar (+")+fmt(r.moved)+" "+p.unit+")",{
       actionLabel:"Deshacer",duration:5500,
       onAction:async()=>{
         if(listKey()!==key)throw new Error("Vuelve a la lista anterior para deshacer");
@@ -2697,7 +2727,9 @@ function centerAfterEvolution(id){
   centerPendingId=null;
   requestAnimationFrame(()=>{if(expandedId===id)centerExpanded()});
 }
-function toggleExpand(id,ev){if(ev)ev.stopPropagation();
+let expandedSide="buy";
+function toggleExpand(id,ev,side){if(ev)ev.stopPropagation();
+  if(side)expandedSide=side;
   expandedId=expandedId===id?null:id;render();
   if(expandedId===id)scheduleCenterExpanded(id)}
 document.addEventListener("click",e=>{
