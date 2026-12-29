@@ -225,8 +225,40 @@ label{font-size:13px;color:var(--muted);display:block;margin:12px 0 5px;font-wei
   border-top:.5px solid var(--line);
   padding:8px 16px calc(env(safe-area-inset-bottom) + 10px)}
 .bottombar.kb-open{padding-bottom:8px}
-.bottombar.kb-open.kb-ios-pad{padding-bottom:58px}
+.bottombar.kb-open.kb-ios-pad{padding-bottom:54px}
 .freqwrap.kb-hide{display:none}
+/* Modo búsqueda con teclado abierto: fija el área visible exacta (visualViewport)
+   para que iOS Safari no empuje los productos ni la cabecera fuera de pantalla. */
+html.kb-typing,body.kb-typing{overflow:hidden;overscroll-behavior:none;height:100%}
+body.kb-typing{padding-bottom:0}
+body.kb-typing #appView{position:fixed;left:0;right:0;top:var(--vv-top,0px);height:var(--vv-h,100dvh);
+  display:flex;flex-direction:column;overflow:hidden;background:var(--bg);z-index:10}
+body.kb-typing header{flex:none;position:relative;top:auto;
+  padding:max(6px,calc(env(safe-area-inset-top) - var(--vv-top,0px) + 4px)) 14px 6px}
+body.kb-typing header .hrow,
+body.kb-typing header .summaryrow,
+body.kb-typing header .syncbar,
+body.kb-typing header .queuebar,
+body.kb-typing header .listrow{display:none!important}
+body.kb-typing header .filters{margin-top:0!important;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+body.kb-typing header .filters::-webkit-scrollbar{display:none}
+body.kb-typing main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overflow-x:hidden;
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:10px 14px 12px}
+body.kb-typing .grid{gap:8px}
+body.kb-typing .tile{min-height:122px;padding:10px 6px 34px;border-radius:18px}
+body.kb-typing .tile .ic{font-size:38px}
+body.kb-typing .tile .nm{font-size:14px;margin-top:3px}
+body.kb-typing .tile .qt{font-size:12.5px}
+body.kb-typing #bottomBar{flex:none;position:relative;left:auto;right:auto;bottom:auto;
+  padding:6px 14px 8px;border-top:.5px solid var(--line)}
+body.kb-typing.kb-ios-kb #bottomBar{padding-bottom:54px}
+body.kb-typing #bottomBar .freqwrap{display:none}
+body.kb-typing #bottomBar .searchrow input{padding:9px 15px}
+body.kb-typing #bottomBar #searchAction{gap:5px;padding-top:1px}
+body.kb-typing #bottomBar #searchAction .ministep{padding:4px 7px;font-size:12.5px}
+body.kb-typing #bottomBar #searchAction .ministep button{width:26px;height:26px;font-size:15px}
+body.kb-typing #bottomBar #searchAction .confirmbtn{padding:8px 12px;font-size:13.5px}
+body.kb-typing #bottomBar #addPanel{max-height:40vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .freq{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .freq::-webkit-scrollbar{display:none}
 .chip{flex:none;background:var(--card);border:none;border-radius:999px;padding:8px 14px;
@@ -720,7 +752,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v45";
+const APP_VERSION="v46";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -3117,9 +3149,17 @@ function searchTargetProduct(q){
   if(vis.length===1)return{exact:null,target:vis[0]};
   return{exact:null,target:null};
 }
+let lastSearchQuery="";
 function onSearch(){
   render();
   const q=$("search").value.trim();
+  if(q!==lastSearchQuery){
+    lastSearchQuery=q;
+    if(document.body.classList.contains("kb-typing")){
+      const m=document.querySelector("main");
+      if(m)m.scrollTop=0;
+    }
+  }
   const box=$("searchAction");
   if(!q){box.innerHTML="";searchDraft={name:"",unit:"ud",buy:0,home:0};return}
   const{exact,target}=searchTargetProduct(q);
@@ -6886,19 +6926,71 @@ if("serviceWorker" in navigator){
     if(wanted&&!reloading){reloading=true;location.reload()}
   });
 }
-// Levantar la barra inferior cuando el teclado virtual está abierto (iOS Safari / PWA).
+// Levantar la barra inferior y fijar el área visible cuando el teclado virtual está abierto (iOS Safari / PWA).
 const IS_IOS_KB=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
-function updateBottomBarForKeyboard(){
-  const bar=$("bottomBar");if(!bar)return;
+let kbExitTimer=null,kbSavedScrollY=0,kbWasTyping=false;
+function isSoftwareKeyboardVisible(){
   const vv=window.visualViewport;
   const kb=vv?Math.max(0,Math.round(window.innerHeight-(vv.offsetTop+vv.height))):0;
-  const open=kb>80;
-  const typing=open&&document.activeElement===$("search");
+  if(kb>80)return{open:true,kb,vvTop:vv?Math.max(0,Math.round(vv.offsetTop)):0,vvH:vv?Math.round(vv.height):window.innerHeight};
+  const screenH=window.innerWidth>window.innerHeight
+    ?Math.min(window.screen.width,window.screen.height)
+    :Math.max(window.screen.width,window.screen.height);
+  const shrunk=!!(IS_IOS_KB&&vv&&screenH>0&&vv.height<screenH*0.78);
+  return{open:shrunk,kb,vvTop:vv?Math.max(0,Math.round(vv.offsetTop)):0,vvH:vv?Math.round(vv.height):window.innerHeight};
+}
+function applyKbTypingMode(active){
+  const root=document.documentElement;
+  const body=document.body;
+  if(active&&!kbWasTyping){
+    kbSavedScrollY=window.scrollY||0;
+    kbWasTyping=true;
+    root.classList.add("kb-typing");
+    body.classList.add("kb-typing");
+    const m=document.querySelector("main");
+    if(m)m.scrollTop=0;
+    if(window.scrollY>0)window.scrollTo(0,0);
+  }else if(!active&&kbWasTyping){
+    kbWasTyping=false;
+    root.classList.remove("kb-typing");
+    body.classList.remove("kb-typing");
+    body.classList.remove("kb-ios-kb");
+    root.style.removeProperty("--vv-top");
+    root.style.removeProperty("--vv-h");
+    const q=$("search")?$("search").value.trim():"";
+    if(!q&&kbSavedScrollY>0)window.scrollTo(0,kbSavedScrollY);
+    kbSavedScrollY=0;
+  }
+}
+function updateBottomBarForKeyboard(){
+  const bar=$("bottomBar");if(!bar)return;
+  const root=document.documentElement;
+  const body=document.body;
+  const{open,kb,vvTop,vvH}=isSoftwareKeyboardVisible();
+  const focused=document.activeElement===$("search");
+  const mobileLike=IS_IOS_KB||open||window.innerWidth<700;
+  const typing=focused&&mobileLike;
+  if(typing&&kbExitTimer){clearTimeout(kbExitTimer);kbExitTimer=null}
+  if(typing){
+    applyKbTypingMode(true);
+  }else if(kbWasTyping&&!kbExitTimer&&!focused){
+    applyKbTypingMode(false);
+  }
+  const activeTyping=kbWasTyping;
+  if(activeTyping){
+    root.style.setProperty("--vv-top",vvTop+"px");
+    root.style.setProperty("--vv-h",vvH+"px");
+    if(window.scrollY>0)window.scrollTo(0,0);
+    body.classList.toggle("kb-ios-kb",IS_IOS_KB&&open);
+    bar.style.bottom="";
+  }else{
+    body.classList.remove("kb-ios-kb");
+    bar.style.bottom=open?kb+"px":"";
+  }
   bar.classList.toggle("kb-open",open);
-  bar.classList.toggle("kb-ios-pad",typing&&IS_IOS_KB);
-  bar.style.bottom=open?kb+"px":"";
+  bar.classList.toggle("kb-ios-pad",!activeTyping&&open&&focused&&IS_IOS_KB);
   const freq=bar.querySelector(".freqwrap");
-  if(freq)freq.classList.toggle("kb-hide",typing);
+  if(freq)freq.classList.toggle("kb-hide",activeTyping||(open&&focused));
   const t=$("toast");
   if(t&&t.style.display!=="none")positionToast();
 }
@@ -6907,15 +6999,25 @@ if(window.visualViewport){
   window.visualViewport.addEventListener("scroll",updateBottomBarForKeyboard);
 }
 window.addEventListener("resize",updateBottomBarForKeyboard);
+window.addEventListener("scroll",()=>{
+  if(kbWasTyping&&window.scrollY>0)window.scrollTo(0,0);
+},{passive:true});
 const searchEl=$("search");
 if(searchEl){
   searchEl.addEventListener("focus",()=>{
+    if(kbExitTimer){clearTimeout(kbExitTimer);kbExitTimer=null}
+    updateBottomBarForKeyboard();
     setTimeout(updateBottomBarForKeyboard,80);
-    setTimeout(updateBottomBarForKeyboard,300);
+    setTimeout(updateBottomBarForKeyboard,250);
+    setTimeout(updateBottomBarForKeyboard,500);
   });
   searchEl.addEventListener("blur",()=>{
-    setTimeout(updateBottomBarForKeyboard,80);
-    setTimeout(updateBottomBarForKeyboard,300);
+    if(kbExitTimer)clearTimeout(kbExitTimer);
+    // Pequeña espera para no mover botones ni tarjetas antes de registrar el toque.
+    kbExitTimer=setTimeout(()=>{
+      kbExitTimer=null;
+      if(document.activeElement!==searchEl)updateBottomBarForKeyboard();
+    },220);
   });
 }
 sbCaptureInviteParam();
