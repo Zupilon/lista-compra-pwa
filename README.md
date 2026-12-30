@@ -21,9 +21,9 @@ Sin sesión no se intenta conectar a ningún sitio.
   tiene sus productos e historial separados; los datos anteriores se migran solos a «Casa».
 - Dos vistas para los artículos, a elegir en el círculo de cuenta →
   ⚙️ Ajustes (se recuerda en cada dispositivo): **Cuadrícula**, con dos
-  tarjetas por fila, «✕» para quitar, «−», cantidad, «+» y «Comprado» o
-  «Comprar»; y **Lista**, una fila por artículo que se quita arrastrándola de
-  derecha a izquierda. «−» y «+» cambian lo que hay en casa en los artículos de
+  tarjetas por fila, «−», cantidad, «+» y «Comprado» o
+  «Comprar»; y **Lista**, una fila por artículo. En las dos, un artículo se quita
+  arrastrándolo de derecha a izquierda. «−» y «+» cambian lo que hay en casa en los artículos de
   casa y lo apuntado en los de compra. Un artículo que está en casa y por
   comprar sale repetido; quitar uno deja el otro. Siempre hay «Deshacer».
 - Filtros: Todo / Por comprar / Queda poco / Agotados.
