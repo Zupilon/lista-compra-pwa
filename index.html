@@ -196,8 +196,7 @@ body.is-dragging #grid .rows .tile{animation-name:jiggle-row!important}
 .drop-on{outline:3px solid var(--blue);outline-offset:-3px}
 .dragpanel{position:fixed;left:0;right:0;bottom:0;z-index:80;background:var(--card);border-radius:22px 22px 0 0;
   box-shadow:0 -6px 24px rgba(0,0,0,.2);padding:10px 12px calc(12px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
-main{overflow-x:clip}
-#grid{min-height:55vh;align-content:start}
+#grid{min-height:90%;align-content:start}
 #grid:not(:has(.expanded)){touch-action:pan-y}
 .listpage{position:fixed;z-index:4;margin:0;pointer-events:none;align-content:start}
 .dp-hint{font-size:13px;color:var(--muted);text-align:center;margin-bottom:8px}
@@ -293,6 +292,16 @@ label{font-size:13px;color:var(--muted);display:block;margin:12px 0 5px;font-wei
 .bottombar.kb-open{padding-bottom:8px}
 .bottombar.kb-open.kb-ios-pad{padding-bottom:54px}
 .freqwrap.kb-hide{display:none}
+/* La página no se desplaza: solo lo hace la zona central. Así el iPhone no
+   arrastra la cabecera ni la barra de abajo al llegar a un extremo. */
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body,body.recipes-tab{padding-bottom:0}
+#appView{position:fixed;inset:0;display:flex;flex-direction:column}
+header{flex:none;position:relative}
+main{flex:1 1 auto;min-height:0;width:100%;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;
+  overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.bottombar{flex:none;position:relative}
+body.recipes-tab main{margin:0 auto}
 /* Modo búsqueda con teclado abierto: fija el área visible exacta (visualViewport)
    para que iOS Safari no empuje los productos ni la cabecera fuera de pantalla. */
 html.kb-typing,body.kb-typing{overflow:hidden;overscroll-behavior:none;height:100%}
@@ -932,7 +941,7 @@ body.recipes-tab main{padding-top:calc(env(safe-area-inset-top) + 14px);max-widt
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v77";
+const APP_VERSION="v78";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -2848,8 +2857,7 @@ let dragging=null,dragEndedAt=0;
       if(d.x>innerWidth-40)tabs.scrollLeft+=8;else if(d.x<40)tabs.scrollLeft-=8;else return;
       place();return;
     }
-    const main=$("grid").closest("main");
-    const box=main&&main.scrollHeight>main.clientHeight+1&&getComputedStyle(main).overflowY==="auto"?main:document.scrollingElement;
+    const box=$("grid").closest("main");
     const top=Math.max(tr.bottom+50,110),bottom=d.panel.getBoundingClientRect().top;
     const step=d.y<top&&d.y>tr.bottom?-9:d.y>bottom-50&&d.y<bottom?9:0;
     if(step){box.scrollTop+=step;place()}
@@ -3133,15 +3141,16 @@ function centerExpanded(){
   const avail=Math.max(120,bottomLimit-topLimit);
   const rect=el.getBoundingClientRect();
   const desiredTop=rect.height<=avail?topLimit+(avail-rect.height)/2:topLimit;
-  const target=Math.max(0,window.scrollY+rect.top-desiredTop);
+  const box=document.querySelector("main");
+  const target=Math.max(0,box.scrollTop+rect.top-desiredTop);
   // Margen al final de la lista para que también la última tarjeta pueda centrarse
   const spacer=$("expandSpacer");
   if(spacer){
-    const maxScroll=Math.max(0,document.documentElement.scrollHeight-window.innerHeight);
+    const maxScroll=Math.max(0,box.scrollHeight-box.clientHeight);
     const need=Math.ceil(target-maxScroll);
     if(need>0)spacer.style.height=(spacer.offsetHeight+need+24)+"px";
   }
-  window.scrollTo({top:target,behavior:"smooth"});
+  box.scrollTo({top:target,behavior:"smooth"});
 }
 function scheduleCenterExpanded(id){
   centerPendingId=id;
@@ -3174,7 +3183,7 @@ function updateRecipesTab(){
   document.body.classList.toggle("recipes-tab",on);
   $("recipesView").classList.toggle("hidden",!on);
   $("recNav").innerHTML=on?'<span class="navic">📋</span>Listas':'<span class="navic">📖</span>Recetas';
-  if(on){expandedId=null;$("addPanel").classList.add("hidden");window.scrollTo(0,0)}
+  if(on){expandedId=null;$("addPanel").classList.add("hidden");document.querySelector("main").scrollTop=0}
 }
 function setTab(t){tab=t;
   $("grid").classList.toggle("hidden",t!=="products");$("historyView").classList.toggle("hidden",t!=="history");
@@ -7893,7 +7902,7 @@ function applyKbTypingMode(active){
   const root=document.documentElement;
   const body=document.body;
   if(active&&!kbWasTyping){
-    kbSavedScrollY=window.scrollY||0;
+    kbSavedScrollY=document.querySelector("main").scrollTop;
     kbWasTyping=true;
     root.classList.add("kb-typing");
     body.classList.add("kb-typing");
@@ -7908,7 +7917,7 @@ function applyKbTypingMode(active){
     root.style.removeProperty("--vv-top");
     root.style.removeProperty("--vv-h");
     const q=$("search")?$("search").value.trim():"";
-    if(!q&&kbSavedScrollY>0)window.scrollTo(0,kbSavedScrollY);
+    if(!q&&kbSavedScrollY>0)document.querySelector("main").scrollTop=kbSavedScrollY;
     kbSavedScrollY=0;
   }
 }
