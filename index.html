@@ -630,7 +630,8 @@ body.recipes-tab main,body.cal-tab main{padding-top:calc(env(safe-area-inset-top
 .cal-day.big .cal-meal+.cal-meal{border-top:.5px solid var(--line)}
 .cal-day.big .cal-label{flex:1;font-size:16px;font-weight:700;color:var(--ink)}
 .cal-day.big .cal-items{order:3;flex-basis:100%}
-.cal-month{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal-month{display:grid;grid-template-columns:30px repeat(7,minmax(0,1fr));gap:4px}
+.cal-wk{border:none;border-radius:10px;background:var(--fill);color:var(--blue);font-size:13px;font-weight:700;padding:0;cursor:pointer}
 .cal-wd{text-align:center;font-size:12px;color:var(--muted)}
 .cal-cell{min-height:52px;border:none;border-radius:12px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:2px;box-shadow:var(--shadow)}
 .cal-cell.off{opacity:.4}
@@ -1015,7 +1016,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v88";
+const APP_VERSION="v89";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -5399,6 +5400,15 @@ function calMove(n){
 }
 function calToday(){calDate=new Date();calRender()}
 function calOpenDay(key){calDate=calFromKey(key);calSetView("day")}
+function calOpenWeek(key){
+  calDate=calFromKey(key);calSetView("week");
+  document.querySelector("main").scrollTop=0;
+}
+// Número de semana ISO: la semana 1 es la que tiene el primer jueves del año.
+function calWeekNum(d){
+  const t=calAddDays(calMonday(d),3),jan4=new Date(t.getFullYear(),0,4);
+  return 1+Math.round((calMonday(t)-calMonday(jan4))/6048e5);
+}
 let calOpenCard="",calJustOpened=false;
 function calCardHtml(r){
   if(!r)return"";
@@ -5452,11 +5462,12 @@ function calRender(){
     const cells=[];
     for(let d=start;d<=last||d.getDay()!==1;d=calAddDays(d,1)){
       const key=calKey(d),n=CAL_MEALS.filter(([m])=>calEntries(plan,key,m).length);
+      if(d.getDay()===1)cells.push(`<button type="button" class="cal-wk" aria-label="Ver la semana ${calWeekNum(d)}" onclick="calOpenWeek('${key}')">${calWeekNum(d)}</button>`);
       cells.push(`<button type="button" class="cal-cell ${d.getMonth()!==calDate.getMonth()?"off":""} ${key===today?"today":""}"
         aria-label="${calFmt(d,{day:"numeric",month:"long"})}: ${n.length?n.map(x=>x[1]).join(", "):"sin comidas"}" onclick="calOpenDay('${key}')">
         <b>${d.getDate()}</b><span class="cal-dots">${n.map(([m])=>`<i class="cal-${m}"></i>`).join("")}</span></button>`);
     }
-    body=`<div class="cal-month">${["L","M","X","J","V","S","D"].map(x=>`<span class="cal-wd">${x}</span>`).join("")}${cells.join("")}</div>
+    body=`<div class="cal-month"><span class="cal-wd">Sem</span>${["L","M","X","J","V","S","D"].map(x=>`<span class="cal-wd">${x}</span>`).join("")}${cells.join("")}</div>
       <div class="cal-legend">${CAL_MEALS.map(([m,l])=>`<span><i class="cal-${m}"></i>${l}</span>`).join("")}</div>`;
   }else if(calView==="week"){
     const start=calMonday(calDate),end=calAddDays(start,6);
