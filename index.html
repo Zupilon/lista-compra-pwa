@@ -1022,7 +1022,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v90";
+const APP_VERSION="v91";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -2683,14 +2683,17 @@ async function refresh(){
   render();renderFreq();onSearch();
   if(tab==="history")loadHistory();
 }
+// Agotado: se ha gastado y no está apuntado para comprar. Solo sale en «Agotados»
+// (y al buscarlo por su nombre).
+const isGone=p=>p.stock<=0&&!(p.toBuyQty>0);
 function visibleProducts(){
   const q=normName($("search").value);
   return products.filter(p=>{
     if(q&&!normName(p.name).includes(q))return false;
     if(filter==="buy")return p.toBuyQty>0;
     if(filter==="low")return p.stock>0&&p.stock<=p.minStock;
-    if(filter==="out")return p.stock<=0;
-    return true;
+    if(filter==="out")return isGone(p);
+    return !!q||!isGone(p);
   });
 }
 function avatarHtml(p,cls){
@@ -2707,10 +2710,10 @@ function compareProductsBuyFirst(a,b){
 }
 function render(){
   if(dragging)return; // no rehacer la pantalla bajo el dedo
-  const all=products.length;
+  const all=products.filter(p=>!isGone(p)).length;
   const buy=products.filter(p=>p.toBuyQty>0).length;
   const low=products.filter(p=>p.stock>0&&p.stock<=p.minStock).length;
-  const out=products.filter(p=>p.stock<=0).length;
+  const out=products.filter(isGone).length;
   if($("cntAll"))$("cntAll").textContent=all;
   if($("cntBuy"))$("cntBuy").textContent=buy;
   if($("cntLow")){$("cntLow").textContent=low;$("cntLow").classList.toggle("warn",low>0)}
@@ -3289,8 +3292,11 @@ async function adjust(id,field,dir,ev,amount){
   const p=byId(id);if(!p)return;
   const step=(amount!=null?amount:stepFor(p.unit))*dir;
   // Bajar con − llega hasta 0 y se queda en 0 (no apunta a comprar solo)
-  try{await api(`/api/products/${id}/adjust`,{method:"POST",body:{field:field==="stock"?"stock":"toBuy",delta:step}});await refresh()}
-  catch(e){toast(e.message)}
+  try{await api(`/api/products/${id}/adjust`,{method:"POST",body:{field:field==="stock"?"stock":"toBuy",delta:step}});await refresh();
+    const now=byId(id);
+    if(dir<0&&now&&isGone(now)&&filter!=="out")
+      toast(now.name+" está en Agotados",{actionLabel:"Comprar",onAction:()=>adjust(id,"toBuy",1,null,1)});
+  }catch(e){toast(e.message)}
 }
 // Dejar pulsado +/−: contables elegir 0,5 · 1 · 2 · 5; kilos elegir 100 g · 250 g · 500 g · 1 kg
 let lpTimer=null,lpStart=null,lpFiredAt=0,pickerOpenedAt=0;
