@@ -397,10 +397,19 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 .ticketmatch{margin:0 0 12px 30px}.ticketmatch select{padding:9px;background:var(--card);width:100%;min-width:0}
 .pendingbadge{color:var(--orange,#ff9500);font-weight:600}
 .muted{color:var(--muted);font-size:13px;line-height:1.45}
-.mr-item{display:flex;gap:12px;align-items:center;width:100%;border:none;background:var(--card);color:inherit;font:inherit;text-align:left;border-radius:14px;padding:10px;margin-top:8px;cursor:pointer}
-.mr-thumb{width:58px;height:58px;flex:none;border-radius:10px;background:var(--fill);display:flex;align-items:center;justify-content:center;font-size:26px;overflow:hidden}
+.mr-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:12px;margin-top:12px}
+.mr-item{display:flex;flex-direction:column;width:100%;border:none;background:var(--card);color:inherit;font:inherit;text-align:left;border-radius:18px;padding:0;overflow:hidden;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.mr-thumb{width:100%;height:140px;flex:none;background:var(--fill);display:flex;align-items:center;justify-content:center;font-size:54px;overflow:hidden}
 .mr-thumb img{width:100%;height:100%;object-fit:cover}
-.mr-item b{display:block;overflow-wrap:anywhere}
+.mr-info{display:flex;flex-direction:column;gap:6px;padding:12px 14px}
+.mr-item b{display:block;font-size:17px;overflow-wrap:anywhere}
+.mr-tags{display:flex;flex-wrap:wrap;gap:6px}
+.mr-tag{background:rgba(0,122,255,.14);color:var(--blue);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600}
+.mr-hits{color:var(--blue);font-weight:600}
+.mr-picked{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;font-weight:600}
+.mr-picked button{border:none;background:var(--fill);border-radius:50%;width:30px;height:30px;flex:none;cursor:pointer}
+#mrSearch,#mrPickFilter{width:100%;margin-top:4px;padding:11px 14px;border:none;border-radius:12px;background:var(--fill);color:var(--ink);font-family:inherit;-webkit-appearance:none;appearance:none}
+#mrSearch{margin-top:8px}
 .mr-photo{display:block;width:100%;max-height:260px;object-fit:cover;border-radius:14px}
 .mr-ing{display:flex;gap:8px;align-items:center;padding:7px 0;margin:0;color:inherit;font-size:15px;font-weight:400}
 .mr-ing small{display:block;color:var(--muted)}
@@ -553,6 +562,9 @@ body.recipes-tab main{padding-top:calc(env(safe-area-inset-top) + 14px);max-widt
       <button class="btn" onclick="openRecipe()">🍳 Subir receta</button>
       <button class="btn" onclick="openCook()">👨‍🍳 Crear con lo de casa</button>
     </div>
+    <input id="mrSearch" type="search" placeholder="Buscar recetas por palabras…" aria-label="Buscar recetas por palabras" autocomplete="off" oninput="mrRenderList()">
+    <div class="rowbtns" style="margin:8px 0 0"><button class="btn" onclick="mrOpenPick()">🥕 Buscar por ingredientes</button></div>
+    <div id="mrPicked"></div>
     <div id="myRecipesBody"></div>
   </div>
   <p id="emptyMsg" class="muted hidden" style="text-align:center;padding:24px">No hay artículos aquí. Añade el primero desde la barra de abajo.</p>
@@ -635,6 +647,15 @@ body.recipes-tab main{padding-top:calc(env(safe-area-inset-top) + 14px);max-widt
 </div></div>
 
 
+<div class="modal" id="mrPickModal"><div class="sheet">
+  <h2>🥕 Ingredientes</h2>
+  <input id="mrPickFilter" type="search" placeholder="Filtrar ingredientes…" aria-label="Filtrar ingredientes" autocomplete="off" oninput="mrRenderPick()">
+  <div class="rowbtns" style="margin-top:8px"><button class="btn" onclick="mrPickHome()">🏠 Marcar lo que tengo en casa</button></div>
+  <div id="mrPickList"></div>
+  <div class="rowbtns"><button class="btn primary" onclick="mrApplyPick()">Ver recetas</button>
+  <button class="btn" onclick="mrClearPick()">Quitar selección</button></div>
+</div></div>
+
 <div class="modal" id="recipeViewModal"><div class="sheet">
   <h2>🍽 Receta</h2>
   <div id="recipeViewBody"></div>
@@ -643,6 +664,10 @@ body.recipes-tab main{padding-top:calc(env(safe-area-inset-top) + 14px);max-widt
 <div class="modal" id="recipeEditModal"><div class="sheet">
   <h2>✏️ Receta</h2>
   <label>Nombre</label><input id="mrName" type="text" maxlength="120" autocomplete="off" placeholder="Ej.: Lentejas de casa">
+  <div class="mr-two"><div><label>País</label><input id="mrCountry" type="text" maxlength="40" list="mrCountries" autocomplete="off" placeholder="Ej.: España"></div>
+  <div><label>Tipo de receta</label><input id="mrCategory" type="text" maxlength="40" list="mrCategories" autocomplete="off" placeholder="Ej.: Postre"></div></div>
+  <datalist id="mrCountries"><option>España</option><option>Italia</option><option>México</option><option>Francia</option><option>Grecia</option><option>Perú</option><option>Argentina</option><option>Marruecos</option><option>China</option><option>Japón</option><option>India</option><option>Estados Unidos</option></datalist>
+  <datalist id="mrCategories"><option>Entrante</option><option>Plato principal</option><option>Guiso</option><option>Ensalada</option><option>Sopa</option><option>Pasta</option><option>Arroz</option><option>Carne</option><option>Pescado</option><option>Verdura</option><option>Postre</option><option>Desayuno</option><option>Cena</option></datalist>
   <label>Foto (opcional)</label>
   <div id="mrPhotoBox"></div>
   <input id="mrFile" type="file" accept="image/*" hidden onchange="mrPickPhoto(this)">
@@ -840,7 +865,7 @@ body.recipes-tab main{padding-top:calc(env(safe-area-inset-top) + 14px);max-widt
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v67";
+const APP_VERSION="v68";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -4724,7 +4749,10 @@ async function openMyRecipes(){
     const[recipes,lists]=await Promise.all([
       sbFetch("/rest/v1/recipes?select=*&order=name.asc"),
       sbFetch("/rest/v1/lists?select=id,name&order=name.asc")]);
-    mrList=recipes||[];mrNames=Object.fromEntries((lists||[]).map(l=>[l.id,l.name]));
+    mrList=(recipes||[]).map(r=>{
+      const x=MR_EXAMPLES.find(e=>e.name===r.name&&e.steps===r.steps);
+      return x?{...r,country:r.country||x.country,category:r.category||x.category}:r;
+    });mrNames=Object.fromEntries((lists||[]).map(l=>[l.id,l.name]));
     mrRenderList();
   }catch(e){
     box.innerHTML=`<p class="muted">No se pudieron cargar las recetas: ${esc(e.message)}</p><div class="rowbtns"><button class="btn" onclick="openMyRecipes()">Reintentar</button></div>`;
@@ -4735,15 +4763,64 @@ function mrShareText(r){
   const name=mrNames[r.list_id]||"una lista";
   return r.owner_id===sbUser().id?"👨‍👩‍👧 Compartida con "+name:"👨‍👩‍👧 Compartida contigo en "+name;
 }
+// Ingredientes comparables: sin acentos ni plurales simples («Huevos» = «huevo»).
+const mrKey=name=>normName(name).split(" ").map(w=>w.length>3?w.replace(/s$/,""):w).join(" ");
+let mrSel=new Map(),mrPickDraft=new Map();
+function mrTags(r){
+  return [r.country?"🌍 "+r.country:"",r.category?"🍴 "+r.category:""].filter(Boolean)
+    .map(t=>`<span class="mr-tag">${esc(t)}</span>`).join("");
+}
+function mrIngredientsOf(r){return Array.isArray(r.ingredients)?r.ingredients:[]}
+function mrFiltered(){
+  const words=normName($("mrSearch").value).split(" ").filter(Boolean);
+  let found=mrList.filter(r=>{
+    const text=normName([r.name,r.country,r.category,r.steps,...mrIngredientsOf(r).map(i=>i.name)].filter(Boolean).join(" "));
+    return words.every(w=>text.includes(w));
+  }).map(r=>({r,hits:0}));
+  if(mrSel.size){
+    found.forEach(x=>{const keys=new Set(mrIngredientsOf(x.r).map(i=>mrKey(i.name)));x.hits=[...mrSel.keys()].filter(k=>keys.has(k)).length});
+    found=found.filter(x=>x.hits>0).sort((a,b)=>b.hits-a.hits||a.r.name.localeCompare(b.r.name,"es"));
+  }
+  return found;
+}
 function mrRenderList(){
-  const box=$("myRecipesBody");
-  box.innerHTML=(mrList.length?mrList.map(r=>`<button type="button" class="mr-item" onclick="openRecipeView('${esc(r.id)}')">
+  const box=$("myRecipesBody"),found=mrFiltered();
+  $("mrPicked").innerHTML=mrSel.size?`<div class="mr-picked">Con: ${esc([...mrSel.values()].join(", "))} <button type="button" aria-label="Quitar filtro de ingredientes" onclick="mrClearPick()">✕</button></div>`:"";
+  box.innerHTML=(found.length?'<div class="mr-cards">'+found.map(({r,hits})=>`<button type="button" class="mr-item" onclick="openRecipeView('${esc(r.id)}')">
       <span class="mr-thumb">${r.photo_path?`<img data-photo="${esc(r.photo_path)}" alt="">`:"🍽"}</span>
-      <span><b>${esc(r.name)}</b><small class="muted">${[r.servings?r.servings+" raciones":"",r.minutes?r.minutes+" min":"",r.video_url?"▶ vídeo":""].filter(Boolean).map(esc).join(" · ")}<br>${esc(mrShareText(r))}</small></span></button>`).join("")
-    :'<p class="muted">Todavía no has guardado ninguna receta.</p>')
+      <span class="mr-info"><b>${esc(r.name)}</b><span class="mr-tags">${mrTags(r)}</span>
+      <small class="muted">${[r.servings?r.servings+" raciones":"",r.minutes?r.minutes+" min":"",r.video_url?"▶ vídeo":""].filter(Boolean).map(esc).join(" · ")}<br>${esc(mrShareText(r))}</small>
+      ${mrSel.size?`<small class="mr-hits">Tiene ${hits} de ${mrSel.size} ingredientes elegidos</small>`:""}</span></button>`).join("")+'</div>'
+    :`<p class="muted">${mrList.length?"Ninguna receta coincide con la búsqueda.":"Todavía no has guardado ninguna receta."}</p>`)
     +(mrExamplesPending().length===MR_EXAMPLES.length?'<div class="rowbtns"><button class="btn" onclick="mrAddExamples(this)">✨ Añadir 5 recetas de ejemplo</button></div>':"");
   mrFillPhotos(box);
 }
+function mrAllIngredients(){
+  const all=new Map();
+  mrList.forEach(r=>mrIngredientsOf(r).forEach(i=>{const k=mrKey(i.name);if(k&&!all.has(k))all.set(k,i.name)}));
+  return [...all].sort((a,b)=>a[1].localeCompare(b[1],"es"));
+}
+function mrOpenPick(){
+  if(!mrList.length){toast("Primero guarda alguna receta");return}
+  mrPickDraft=new Map(mrSel);$("mrPickFilter").value="";mrRenderPick();openModal("mrPickModal");
+}
+function mrRenderPick(){
+  const q=normName($("mrPickFilter").value),box=$("mrPickList");
+  const items=mrAllIngredients().filter(([,n])=>!q||normName(n).includes(q));
+  box.innerHTML=items.length?items.map(([k,n])=>`<label class="mr-ing"><input type="checkbox" value="${esc(k)}"${mrPickDraft.has(k)?" checked":""}><span>${esc(n)}</span></label>`).join("")
+    :'<p class="muted">No hay ingredientes con ese nombre.</p>';
+  box.querySelectorAll("input").forEach(c=>c.onchange=()=>{
+    if(c.checked)mrPickDraft.set(c.value,c.parentElement.textContent.trim());else mrPickDraft.delete(c.value);
+  });
+}
+function mrPickHome(){
+  const home=new Set(products.filter(p=>p.stock>0).map(p=>mrKey(p.name)));
+  const found=mrAllIngredients().filter(([k])=>home.has(k));
+  if(!found.length){toast("Nada de lo que tienes en casa aparece en tus recetas");return}
+  found.forEach(([k,n])=>mrPickDraft.set(k,n));mrRenderPick();
+}
+function mrApplyPick(){mrSel=new Map(mrPickDraft);closeModal("mrPickModal");mrRenderList()}
+function mrClearPick(){mrSel=new Map();mrPickDraft=new Map();closeModal("mrPickModal");mrRenderList()}
 function openRecipeView(id){
   const r=mrList.find(x=>x.id===id);if(!r)return;
   mrCurrent=r;
@@ -4753,6 +4830,7 @@ function openRecipeView(id){
   const box=$("recipeViewBody");
   box.innerHTML=`<h3 style="margin:0 0 4px;overflow-wrap:anywhere">${esc(r.name)}</h3>
     <p class="muted" style="margin:0 0 10px">${[r.servings?r.servings+" raciones":"",r.minutes?r.minutes+" min":""].filter(Boolean).map(esc).join(" · ")} ${esc(mrShareText(r))}</p>
+    <div class="mr-tags" style="margin-bottom:10px">${mrTags(r)}</div>
     ${r.photo_path?`<img class="mr-photo" data-photo="${esc(r.photo_path)}" alt="Foto de ${esc(r.name)}">`:""}
     ${/^https:\/\//.test(r.source_url||"")?`<div class="rowbtns"><a class="btn" style="text-decoration:none" href="${esc(r.source_url)}" target="_blank" rel="noopener noreferrer">🔗 Ver receta en la web</a></div>`:""}
     ${video?`<div class="rowbtns"><a class="btn" style="text-decoration:none" href="${esc(video)}" target="_blank" rel="noopener noreferrer">▶ Ver vídeo</a></div>`:""}
@@ -4819,19 +4897,19 @@ function mrPasteIngredients(){
 // Recetas de ejemplo, escritas para la app. Se guardan como privadas.
 const mrI=(name,qty,unit)=>({name,qty,unit});
 const MR_EXAMPLES=[
-  {name:"Tortilla de patatas",servings:4,minutes:40,
+  {name:"Tortilla de patatas",country:"España",category:"Plato principal",servings:4,minutes:40,
    ingredients:[mrI("Patata",600,"g"),mrI("Huevos",6,"ud"),mrI("Cebolla",1,"ud"),mrI("Aceite de oliva",150,"ml"),mrI("Sal",5,"g")],
    steps:"Pela las patatas y la cebolla y córtalas en láminas finas.\nPóchalas a fuego suave en el aceite hasta que estén tiernas y escúrrelas.\nBate los huevos con la sal y mézclalos con la patata.\nCuaja en la sartén unos 3 minutos, da la vuelta y cuaja por el otro lado."},
-  {name:"Lentejas con verduras",servings:4,minutes:50,
+  {name:"Lentejas con verduras",country:"España",category:"Guiso",servings:4,minutes:50,
    ingredients:[mrI("Lentejas",320,"g"),mrI("Zanahoria",2,"ud"),mrI("Cebolla",1,"ud"),mrI("Pimiento verde",1,"ud"),mrI("Tomate",2,"ud"),mrI("Ajo",2,"ud"),mrI("Aceite de oliva",30,"ml")],
    steps:"Pica la cebolla, el ajo y el pimiento y sofríelos en el aceite.\nAñade la zanahoria en rodajas y el tomate rallado.\nIncorpora las lentejas y cubre con agua.\nCuece a fuego suave unos 35 minutos y ajusta de sal."},
-  {name:"Pasta con atún y tomate",servings:2,minutes:20,
+  {name:"Pasta con atún y tomate",country:"Italia",category:"Pasta",servings:2,minutes:20,
    ingredients:[mrI("Pasta",200,"g"),mrI("Atún",2,"lata"),mrI("Tomate frito",200,"g"),mrI("Cebolla",1,"ud"),mrI("Queso rallado",40,"g")],
    steps:"Cuece la pasta en agua con sal.\nSofríe la cebolla picada, añade el tomate y el atún escurrido y calienta 5 minutos.\nMezcla con la pasta escurrida y reparte el queso por encima."},
-  {name:"Ensalada mixta",servings:2,minutes:10,
+  {name:"Ensalada mixta",country:"España",category:"Ensalada",servings:2,minutes:10,
    ingredients:[mrI("Lechuga",1,"ud"),mrI("Tomate",2,"ud"),mrI("Huevos",2,"ud"),mrI("Atún",1,"lata"),mrI("Aceitunas",50,"g"),mrI("Aceite de oliva",30,"ml")],
    steps:"Cuece los huevos 10 minutos, enfríalos y pélalos.\nLava y trocea la lechuga y el tomate.\nAñade el atún, las aceitunas y el huevo en cuartos.\nAliña con aceite, vinagre y sal."},
-  {name:"Arroz con pollo",servings:4,minutes:45,
+  {name:"Arroz con pollo",country:"España",category:"Arroz",servings:4,minutes:45,
    ingredients:[mrI("Arroz",320,"g"),mrI("Pollo",600,"g"),mrI("Pimiento rojo",1,"ud"),mrI("Cebolla",1,"ud"),mrI("Tomate",2,"ud"),mrI("Caldo de pollo",1,"L"),mrI("Aceite de oliva",40,"ml")],
    steps:"Dora el pollo troceado en el aceite y resérvalo.\nSofríe la cebolla y el pimiento y añade el tomate rallado.\nDevuelve el pollo, incorpora el arroz y vierte el caldo caliente.\nCuece unos 18 minutos y deja reposar 5."}
 ];
@@ -4874,6 +4952,7 @@ function openRecipeEdit(id){
     $("mrName").value=r?r.name:"";
     $("mrVideo").value=r&&r.video_url||"";
     $("mrSource").value=r&&r.source_url||"";$("mrPaste").value="";
+    $("mrCountry").value=r&&r.country||"";$("mrCategory").value=r&&r.category||"";
     $("mrServings").value=r&&r.servings||"";
     $("mrMinutes").value=r&&r.minutes||"";
     $("mrSteps").value=r&&r.steps||"";
@@ -4941,6 +5020,7 @@ async function mrSaveRecipe(){
       photo=uploaded;
     }
     const body={name,ingredients,steps:$("mrSteps").value.trim(),video_url:video||null,source_url:source||null,
+      country:$("mrCountry").value.trim()||null,category:$("mrCategory").value.trim()||null,
       servings:int($("mrServings").value),minutes:int($("mrMinutes").value),
       list_id:$("mrShare").value||null,photo_path:photo};
     const rows=await sbFetch(r?"/rest/v1/recipes?id=eq."+encodeURIComponent(r.id):"/rest/v1/recipes",
