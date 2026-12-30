@@ -941,7 +941,7 @@ body.recipes-tab main{padding-top:calc(env(safe-area-inset-top) + 14px);max-widt
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v78";
+const APP_VERSION="v79";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -7067,9 +7067,11 @@ function listPage(entry){
   [products,expandedId]=keep;render();
   page.removeAttribute("id");page.classList.add("listpage");
   if(!entry.db.products.length)page.innerHTML=`<p class="muted" style="grid-column:1/-1;text-align:center">${esc(entry.name)}: sin artículos</p>`;
-  const r=$("grid").getBoundingClientRect(),head=document.querySelector("header").getBoundingClientRect().bottom;
-  Object.assign(page.style,{left:r.left+"px",top:r.top+"px",width:r.width+"px",
-    clipPath:`inset(${Math.max(0,head-r.top)}px -20px -20px -20px)`,transform:"translateX(200vw)"});
+  // Entra ya desde arriba y se queda entre la cabecera y la barra de abajo.
+  const main=document.querySelector("main"),m=main.getBoundingClientRect(),r=$("grid").getBoundingClientRect();
+  const top=m.top+parseFloat(getComputedStyle(main).paddingTop);
+  Object.assign(page.style,{left:r.left+"px",top:top+"px",width:r.width+"px",
+    height:Math.max(0,m.bottom-top)+"px",minHeight:"0",overflow:"hidden",transform:"translateX(200vw)"});
   document.body.appendChild(page);
   return page;
 }
@@ -7092,6 +7094,7 @@ async function slideToList(id,dir,from=0,page){
     }
     grid.style.transform="";
     await selectLocalList(id);
+    document.querySelector("main").scrollTop=0;
   }finally{
     if(out)out.cancel();
     if(page)page.remove();
