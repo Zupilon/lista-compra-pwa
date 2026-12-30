@@ -587,6 +587,12 @@ body.recipes-tab main,body.cal-tab main{padding-top:calc(env(safe-area-inset-top
 .cal-nav{display:flex;align-items:center;gap:8px;margin:12px 0 4px;text-align:center}
 .cal-nav b{flex:1;font-size:17px}
 .cal-nav button{width:44px;height:44px;border:none;border-radius:50%;background:var(--fill);color:var(--blue);font-size:24px;line-height:1}
+.cal-card{display:flex;flex-direction:column;gap:8px;margin:6px 0 10px;padding:12px;border-radius:14px;background:rgba(127,127,127,.1);overflow:hidden;text-align:left}
+.cal-card ul{margin:0;padding-left:20px;line-height:1.5}
+.cal-card label{margin:4px 0 0}
+.cal-card .mr-photo{margin:0;width:100%}
+.cal-card.opening{animation:calopen .25s ease}
+@keyframes calopen{from{max-height:0;opacity:0;padding-top:0;padding-bottom:0}to{max-height:900px;opacity:1}}
 .cal-import{width:100%;margin-bottom:12px}
 .cal-imp{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(127,127,127,.25)}
 .cal-imp input[type=checkbox]{width:22px;height:22px;margin:0}
@@ -994,7 +1000,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v85";
+const APP_VERSION="v86";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -5378,15 +5384,32 @@ function calMove(n){
 }
 function calToday(){calDate=new Date();calRender()}
 function calOpenDay(key){calDate=calFromKey(key);calSetView("day")}
+let calOpenCard="",calJustOpened=false;
+function calCardHtml(r){
+  if(!r)return"";
+  const meta=[r.servings?r.servings+(r.servings===1?" ración":" raciones"):"",r.minutes?r.minutes+" min":""].filter(Boolean).join(" · ");
+  const ings=mrIngredientsOf(r).map(i=>`<li>${esc(fmt(numOr(i.qty,1)))} ${esc(i.unit||"ud")} · ${esc(i.name)}</li>`).join("");
+  return `<div class="cal-card${calJustOpened?" opening":""}">
+    ${r.photo_path?`<img class="mr-photo" data-photo="${esc(r.photo_path)}" alt="Foto de ${esc(r.name)}">`:""}
+    <b>${esc(r.name)}</b>
+    ${meta?`<small class="muted">${esc(meta)}</small>`:""}
+    <div class="mr-tags">${mrTags(r)}</div>
+    ${ings?`<label>Ingredientes</label><ul>${ings}</ul>`:""}
+    <label>Preparación</label><div class="mr-steps">${esc(r.steps||"Sin explicación.")}</div>
+    <button type="button" class="btn primary" data-id="${esc(r.id)}" onclick="openRecipeView(this.dataset.id)">🛒 Añadir a la compra</button>
+  </div>`;
+}
 const calHasRecipe=x=>!!x.recipeId&&!String(x.recipeId).startsWith("ex:");
 function calMealRows(plan,key){
   return CAL_MEALS.map(([m,label,icon])=>{
+    const open=calEntries(plan,key,m).find(x=>`${key}|${m}|${x.id}`===calOpenCard);
+    const card=open?calCardHtml(mrList.find(r=>r.id===open.recipeId)):"";
     const items=calEntries(plan,key,m).map(x=>`<span class="cal-item">
       <button type="button" class="cal-name" onclick="calOpenEntry('${key}','${m}','${x.id}')">${esc(x.name)}${calHasRecipe(x)?" 📖":""}</button>
       <button type="button" class="cal-x" aria-label="Quitar ${esc(x.name)}" onclick="calRemove('${key}','${m}','${x.id}')">✕</button></span>`).join("");
     return `<div class="cal-meal cal-${m}"><span class="cal-label">${icon} ${label}</span>
       <div class="cal-items">${items}</div>
-      <button type="button" class="cal-add" aria-label="Añadir a ${label.toLowerCase()} del ${calFmt(calFromKey(key),{day:"numeric",month:"long"})}" onclick="calPick('${key}','${m}')">+</button></div>`;
+      <button type="button" class="cal-add" aria-label="Añadir a ${label.toLowerCase()} del ${calFmt(calFromKey(key),{day:"numeric",month:"long"})}" onclick="calPick('${key}','${m}')">+</button></div>${card}`;
   }).join("");
 }
 function calRender(){
@@ -5426,6 +5449,7 @@ function calRender(){
       <b>${title}</b><button type="button" aria-label="Siguiente" onclick="calMove(1)">›</button></div>
     <div class="cal-todayrow"><button type="button" onclick="calToday()">Hoy</button></div>
     <button type="button" class="btn cal-import" onclick="document.getElementById('calFile').click()">📷 Rellenar con foto o archivo</button>${body}`;
+  calJustOpened=false;mrFillPhotos(box);
 }
 async function calLoadRecipes(){
   calRecipesState="";
@@ -5476,6 +5500,8 @@ function calRemove(key,meal,id){
     const p=calLoad();p[key]=p[key]||{};p[key][meal]=calEntries(p,key,meal).concat(gone);calSave(p);calRender()}});
 }
 async function calOpenEntry(key,meal,id){
+  const tag=`${key}|${meal}|${id}`;
+  if(calOpenCard===tag){calOpenCard="";calRender();return}
   await calLink();
   const x=calEntries(calLoad(),key,meal).find(e=>e.id===id);if(!x)return;
   if(!calHasRecipe(x)){toast(await mrLogged()?"No hay ninguna receta con ese nombre":"Inicia sesión para ver la receta");return}
@@ -5483,7 +5509,9 @@ async function calOpenEntry(key,meal,id){
   if(!mrList.some(r=>r.id===x.recipeId)){
     toast(await mrLogged()?"Esa receta ya no está disponible":"Inicia sesión para ver la receta");return;
   }
-  openRecipeView(x.recipeId);
+  calOpenCard=tag;calJustOpened=true;calRender();
+  const card=document.querySelector(".cal-card");
+  if(card)setTimeout(()=>card.scrollIntoView({block:"nearest",behavior:"smooth"}),260);
 }
 // ----- Rellenar el calendario con la foto o el archivo de un menú -----
 let calImport=[];
