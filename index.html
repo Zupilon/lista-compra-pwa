@@ -587,6 +587,11 @@ body.recipes-tab main,body.cal-tab main{padding-top:calc(env(safe-area-inset-top
 .cal-nav{display:flex;align-items:center;gap:8px;margin:12px 0 4px;text-align:center}
 .cal-nav b{flex:1;font-size:17px}
 .cal-nav button{width:44px;height:44px;border:none;border-radius:50%;background:var(--fill);color:var(--blue);font-size:24px;line-height:1}
+.cal-import{width:100%;margin-bottom:12px}
+.cal-imp{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(127,127,127,.25)}
+.cal-imp input[type=checkbox]{width:22px;height:22px;margin:0}
+.cal-imp .cal-impname{grid-column:2/-1}
+.cal-imp input:not([type=checkbox]),.cal-imp select{margin:0;min-width:0;width:100%}
 .cal-todayrow{text-align:center;margin-bottom:8px}
 .cal-todayrow button{border:none;background:transparent;color:var(--blue);font-weight:600;padding:8px 16px;font-size:14px}
 .cal-day{background:var(--card);border-radius:18px;padding:4px 12px 8px;margin-bottom:10px;box-shadow:var(--shadow)}
@@ -655,6 +660,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
     <ul id="histList" class="hist"></ul>
   </div>
   <div id="calendarView" class="hidden"></div>
+  <input type="file" id="calFile" class="hidden" accept="image/*,application/pdf,text/plain,text/csv,.txt,.csv" onchange="calImportFile(this)">
   <div id="recipesView" class="hidden">
     <h2>📖 Mis recetas</h2>
     <div class="toolgrid">
@@ -748,6 +754,11 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 </div></div>
 
 
+<div class="modal" id="calImportModal"><div class="sheet">
+  <h2>📷 Rellenar calendario</h2>
+  <div id="calImportBody"></div>
+  <div class="rowbtns"><button class="btn" onclick="closeModal('calImportModal')">Cerrar</button></div>
+</div></div>
 <div class="modal" id="mrPickModal"><div class="sheet">
   <h2>🥕 Ingredientes</h2>
   <input id="mrPickFilter" type="search" placeholder="Filtrar ingredientes…" aria-label="Filtrar ingredientes" autocomplete="off" oninput="mrRenderPick()">
@@ -983,7 +994,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v81";
+const APP_VERSION="v82";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -3957,7 +3968,7 @@ function centralErrorMessage(codigo,serverMsg){
 }
 // IA central: POST a la Edge Function con el JWT de la sesión. Devuelve
 // el mismo JSON que hoy devuelve Gemini (ya parseado por el servidor).
-async function callCentralAi(tipo,b64){
+async function callCentralAi(tipo,b64,mime){
   let cfg=null,session=null;
   try{cfg=sbConfig();session=sbSession()}catch(e){}
   if(!cfg||!session||!session.access_token){
@@ -3974,7 +3985,7 @@ async function callCentralAi(tipo,b64){
         method:"POST",
         headers:{"Authorization":"Bearer "+session.access_token,
           "apikey":cfg.anonKey,"Content-Type":"application/json"},
-        body:JSON.stringify({tipo:tipo,imagenBase64:b64,mimeType:"image/jpeg"})});
+        body:JSON.stringify({tipo:tipo,imagenBase64:b64,mimeType:mime||"image/jpeg"})});
     }catch(e){
       const err=new Error("Sin conexión: la IA central necesita internet. Añade las líneas a mano o inténtalo cuando tengas cobertura.");
       err.codigo="sin_conexion";err.central=true;throw err;
@@ -4031,8 +4042,11 @@ function normalizeRecipeAi(d){
     quantity:Math.max(0,numOr(l.quantity,1)),
     unit:String(l.unit||"ud").trim()||"ud",
     category:l.category||"Despensa",optional:!!l.optional})).filter(l=>l.name);
+  const steps=(Array.isArray(d&&d.steps)?d.steps:String((d&&d.steps)||"").split("\n"))
+    .map(x=>String(x).trim()).filter(Boolean).slice(0,60);
   return{title:String((d&&d.title)||"").trim(),
-    servings:d&&d.servings?parseInt(d.servings,10)||null:null,ingredients:ings};
+    servings:d&&d.servings?parseInt(d.servings,10)||null:null,
+    minutes:d&&d.minutes?parseInt(d.minutes,10)||null:null,steps,ingredients:ings};
 }
 function aiNoRouteButtons(){
   return '<div class="rowbtns">'
@@ -4596,10 +4610,46 @@ function renderRecipeAiRow(){
       :"")
     +'</div>';
 }
+let recipePhoto=null,recipeToSave=null,recipeSaving=false;
+// Lo leído de la foto se guarda en «Mis recetas» (privada) sin pasos extra.
+async function saveScannedRecipe(){
+  const box=$("recipeSaved");if(!box||!recipeToSave||recipeSaving)return;
+  const{data:d,file}=recipeToSave;
+  const steps=d.steps.length?`<label>Preparación</label><div class="mr-steps">${esc(d.steps.join("\n"))}</div>`
+    :'<p class="muted">En la foto no se ha leído la preparación. Puedes escribirla editando la receta.</p>';
+  if(!await mrLogged()){
+    box.innerHTML=steps+'<p class="muted">⚠️ No se ha guardado en «Mis recetas»: inicia sesión desde tu círculo.</p>';return;
+  }
+  recipeSaving=true;box.innerHTML=steps+'<p class="muted">Guardando en «Mis recetas»…</p>';
+  let photo=null;
+  try{
+    if(file){
+      const bytes=Uint8Array.from(atob(await downscale(file,1280)),c=>c.charCodeAt(0));
+      const path=sbUser().id+"/"+sbUuid()+".jpg";
+      await mrStorage("POST",path,new Blob([bytes],{type:"image/jpeg"}));photo=path;
+    }
+    const name=d.title||"Receta del "+new Date().toLocaleDateString("es-ES");
+    const rows=await sbFetch("/rest/v1/recipes",{method:"POST",headers:{"Prefer":"return=representation"},
+      body:{name,ingredients:d.ingredients.map(i=>({name:i.name,qty:i.quantity,unit:i.unit})),
+        steps:d.steps.join("\n"),servings:d.servings,minutes:d.minutes,photo_path:photo,list_id:null}});
+    if(!rows||!rows.length)throw new Error("No se guardó la receta");
+    photo=null;recipeToSave=null;
+    mrList=mrList.concat(rows[0]);
+    box.innerHTML=steps+`<p class="muted">✅ Guardada en «Mis recetas» como «${esc(name)}».</p>
+      <button type="button" class="btn" data-id="${esc(rows[0].id)}" onclick="openSavedRecipe(this.dataset.id)">📖 Ver la receta</button>`;
+  }catch(e){
+    if(photo)mrStorage("DELETE",photo).catch(()=>{});
+    box.innerHTML=steps+`<p class="muted">⚠️ No se ha guardado en «Mis recetas»: ${esc(e.message)}</p>
+      <button type="button" class="btn" onclick="saveScannedRecipe()">Reintentar guardar</button>`;
+  }finally{recipeSaving=false}
+}
+async function openSavedRecipe(id){
+  closeModal("recipeModal");await openMyRecipes();openRecipeView(id);
+}
 function recipeServings(){const n=parseInt($("recipeServings").value,10);return n>0?n:null}
 async function onRecipePhoto(input){
   const file=input.files[0];input.value="";if(!file)return;
-  pendingRecipeFile=file;recipeCentralFailed=false;renderRecipeAiRow();
+  pendingRecipeFile=recipePhoto=file;recipeCentralFailed=false;renderRecipeAiRow();
   const route=aiPhotoRoute();
   if(route){
     $("recipeResult").innerHTML='<p class="muted">'
@@ -4629,7 +4679,8 @@ async function analyzeRecipeAi(via){
       d=normalizeRecipeAi(await callCentralAi("receta",b64));
     }else{
       const prompt="Lee esta receta (foto o captura) y devuelve SOLO JSON con esta forma: "
-        +'{"title":"nombre de la receta o \"\"","servings":4,"ingredients":[{"name":"ingrediente","quantity":1,"unit":"ud","category":"Despensa","optional":false}]}. '
+        +'{"title":"nombre de la receta o \"\"","servings":4,"ingredients":[{"name":"ingrediente","quantity":1,"unit":"ud","category":"Despensa","optional":false}],"minutes":0,"steps":["primer paso","segundo paso"]}. '
+        +"En steps copia la preparación que se lea, un paso por elemento, sin inventar; si no se lee, lista vacía. minutes es el tiempo total si aparece; si no, 0. "
         +"Unidades permitidas: ud, kg, g, L, ml, paquete, botella, lata, bote, caja, docena, bolsa, bandeja, cucharada, cucharadita, pizca. "
         +"Categorías permitidas: Fruta y verdura, Panadería, Carnicería, Pescadería, Charcutería, Lácteos y huevos, Congelados, Despensa, Frutos secos y snacks, Dulces y desayuno, Bebidas, Limpieza, Higiene, Bebé, Mascotas, Otros. "
         +"Cantidades como números con punto decimal, tal como vienen en la receta"
@@ -4640,11 +4691,14 @@ async function analyzeRecipeAi(via){
     }
     if(!d.ingredients.length)throw new Error("La IA no ha encontrado ingredientes en esa foto. Prueba con una foto más clara o escribe los ingredientes a mano.");
     pendingRecipeFile=null;recipeCentralFailed=false;renderRecipeAiRow();
+    const photoFile=recipePhoto;
     showRecipeReview({title:d.title,servings:d.servings||servings,
       warning:route==="central"
         ?"🤖 Leído con la IA central: revisa cantidades antes de añadir."
         :"🤖 Leído con IA (tu clave): revisa cantidades antes de añadir.",
       ingredients:enrichRecipe(loadActiveDb(),d.ingredients)});
+    recipeToSave={data:d,file:photoFile};
+    await saveScannedRecipe();
   }catch(e){
     if(e&&e.central){
       // Sin reintento silencioso con la clave propia: se avisa y la
@@ -4685,9 +4739,10 @@ function showRecipeReview(d){
   const head=[d.title?`<h3>🍳 ${esc(d.title)}${d.servings?` · ${esc(d.servings)} raciones`:""}</h3>`:"",
     d.warning?`<p class="muted">⚠️ ${esc(d.warning)}</p>`:"",
     '<p class="muted">Revisa: desmarcado lo que ya hay en casa, los básicos de despensa y lo opcional. De lo demás solo se apunta lo que falta.</p>'].join("");
+  recipeToSave=null;
   $("recipeResult").innerHTML=head+'<div id="recipeLines"></div>'
     +'<button class="btn" onclick="addRecipeLine()">＋ Añadir ingrediente</button>'
-    +'<div class="rowbtns"><button class="btn primary" onclick="confirmRecipe()">Añadir a la compra</button></div>';
+    +'<div class="rowbtns"><button class="btn primary" onclick="confirmRecipe()">Añadir a la compra</button></div><div id="recipeSaved"></div>';
   renderRecipeLines();
 }
 function renderRecipeLines(){
@@ -5345,7 +5400,8 @@ function calRender(){
     <div class="seg">${[["month","Mes"],["week","Semana"],["day","Día"]].map(([v,l])=>`<button type="button" class="${calView===v?"on":""}" onclick="calSetView('${v}')">${l}</button>`).join("")}</div>
     <div class="cal-nav"><button type="button" aria-label="Anterior" onclick="calMove(-1)">‹</button>
       <b>${title}</b><button type="button" aria-label="Siguiente" onclick="calMove(1)">›</button></div>
-    <div class="cal-todayrow"><button type="button" onclick="calToday()">Hoy</button></div>${body}`;
+    <div class="cal-todayrow"><button type="button" onclick="calToday()">Hoy</button></div>
+    <button type="button" class="btn cal-import" onclick="document.getElementById('calFile').click()">📷 Rellenar con foto o archivo</button>${body}`;
 }
 // Las recetas de ejemplo valen aunque no se haya iniciado sesión.
 function calExample(id){
@@ -5409,6 +5465,81 @@ async function calOpenEntry(key,meal,id){
     toast(await mrLogged()?"Esa receta ya no está disponible":"Inicia sesión para ver la receta");return;
   }
   openRecipeView(x.recipeId);
+}
+// ----- Rellenar el calendario con la foto o el archivo de un menú -----
+let calImport=[];
+const CAL_DAYNAMES=["lunes","martes","miercoles","jueves","viernes","sabado","domingo"];
+function calFileB64(file){
+  return new Promise((ok,ko)=>{
+    const r=new FileReader();r.onload=()=>ok(String(r.result).split(",")[1]||"");
+    r.onerror=()=>ko(new Error("No se pudo leer el archivo"));r.readAsDataURL(file);
+  });
+}
+// Fecha escrita si es válida; si no, ese día de la semana que se está viendo.
+function calImportDate(x){
+  const iso=String(x.date||"");
+  if(/^\d{4}-\d{2}-\d{2}$/.test(iso)&&calKey(calFromKey(iso))===iso)return iso;
+  const i=CAL_DAYNAMES.indexOf(normName(x.weekday||""));
+  return calKey(i<0?calDate:calAddDays(calMonday(calDate),i));
+}
+function calImportMsg(text){$("calImportBody").innerHTML=`<p class="muted">${esc(text)}</p>`}
+async function calImportFile(input){
+  const file=input.files&&input.files[0];input.value="";if(!file)return;
+  calImport=[];openModal("calImportModal");
+  const route=aiPhotoRoute();
+  if(!route){calImportMsg("Para leer un menú hace falta iniciar sesión desde tu círculo (o guardar tu clave propia de Gemini en Información).");return}
+  calImportMsg("🤖 Leyendo el menú…");
+  try{
+    let mime=file.type||"",b64;
+    if(/^image\//.test(mime)){b64=await downscale(file,1600);mime="image/jpeg"}
+    else{
+      if(/\.pdf$/i.test(file.name)||mime==="application/pdf")mime="application/pdf";
+      else if(/\.(txt|csv)$/i.test(file.name)||mime.startsWith("text/"))mime=/csv/i.test(mime+file.name)?"text/csv":"text/plain";
+      else throw new Error("Ese tipo de archivo no se puede leer. Usa una foto, un PDF o un archivo de texto (.txt o .csv). Si es Word o Excel, guárdalo antes como PDF.");
+      if(file.size>3*1024*1024)throw new Error("El archivo es demasiado grande (máximo 3 MB).");
+      b64=await calFileB64(file);
+    }
+    let d;
+    if(route==="central")d=await callCentralAi("menu",b64,mime);
+    else{
+      const prompt='Lee este menú o planificación de comidas y devuelve SOLO JSON: {"meals":[{"date":"AAAA-MM-DD o \\"\\"","weekday":"lunes o \\"\\"","meal":"desayuno|comida|cena","name":"plato"}]}. '
+        +"Pon date solo si se lee la fecha completa; si solo aparece el día de la semana, ponlo en weekday en español. Si no se indica el momento del día, usa comida. No inventes platos ni fechas.";
+      d=parseGeminiJson(await callGemini([{text:prompt},{inlineData:{mimeType:mime,data:b64}}]));
+    }
+    calImport=(Array.isArray(d&&d.meals)?d.meals:[]).slice(0,150).map(x=>{
+      const meal=normName(x.meal||"");
+      return{on:true,date:calImportDate(x),name:String(x.name||"").trim().slice(0,120),
+        meal:meal.startsWith("des")?"b":meal.startsWith("cen")?"d":"l"};
+    }).filter(x=>x.name).sort((a,b)=>a.date.localeCompare(b.date));
+    if(!calImport.length)throw new Error("No se han encontrado comidas. Prueba con una foto más clara.");
+    calImportRender();
+  }catch(e){calImportMsg("⚠️ "+e.message)}
+}
+function calImportRender(){
+  $("calImportBody").innerHTML='<p class="muted">Revisa las fechas y los platos antes de añadirlos. Desmarca lo que no quieras.</p>'
+    +calImport.map((x,i)=>`<div class="cal-imp">
+      <input type="checkbox" aria-label="Incluir" ${x.on?"checked":""} onchange="calImport[${i}].on=this.checked">
+      <input type="date" aria-label="Fecha" value="${x.date}" onchange="calImport[${i}].date=this.value">
+      <select aria-label="Comida" onchange="calImport[${i}].meal=this.value">${CAL_MEALS.map(([m,l])=>`<option value="${m}"${m===x.meal?" selected":""}>${l}</option>`).join("")}</select>
+      <input type="text" class="cal-impname" aria-label="Plato" value="${esc(x.name)}" oninput="calImport[${i}].name=this.value"></div>`).join("")
+    +'<div class="rowbtns"><button type="button" class="btn primary" onclick="calImportApply()">Añadir al calendario</button></div>';
+}
+async function calImportApply(){
+  const rows=calImport.filter(x=>x.on&&x.date&&x.name.trim());
+  if(!rows.length){toast("Nada marcado para añadir");return}
+  await calLoadRecipes();
+  const recipes=calChoices(),plan=calLoad();let added=0;
+  for(const x of rows){
+    const name=x.name.trim(),items=calEntries(plan,x.date,x.meal);
+    if(items.some(e=>normName(e.name)===normName(name)))continue;
+    const r=recipes.find(e=>normName(e.name)===normName(name));
+    plan[x.date]=plan[x.date]||{};
+    plan[x.date][x.meal]=items.concat({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,...(r?{recipeId:r.id}:{})});
+    added++;
+  }
+  calSave(plan);calDate=calFromKey(rows[0].date);calImport=[];
+  closeModal("calImportModal");calRender();
+  toast(added?`Añadidas ${added} comidas al calendario`:"Todo eso ya estaba en el calendario");
 }
 const MR_EXAMPLES=[
   {name:"Tortilla de patatas",country:"España",category:"Plato principal",servings:4,minutes:40,
@@ -5485,7 +5616,7 @@ function mrAddIngredient(ing){
   const row=document.createElement("div");row.className="mr-row";
   row.innerHTML=`<input type="text" class="mr-iname" placeholder="Ingrediente" aria-label="Ingrediente" autocomplete="off">
     <input type="number" class="mr-iqty" min="0" step="any" aria-label="Cantidad">
-    <select class="mr-iunit" aria-label="Unidad">${UNITS.map(([v])=>`<option value="${v}">${v}</option>`).join("")}</select>
+    <select class="mr-iunit" aria-label="Unidad">${[...new Set([...UNITS.map(u=>u[0]),"cucharada","cucharadita","pizca",i.unit||"ud"])].map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join("")}</select>
     <button type="button" aria-label="Quitar ingrediente" onclick="this.parentElement.remove()">✕</button>`;
   row.querySelector(".mr-iname").value=i.name||"";
   row.querySelector(".mr-iqty").value=i.qty!=null?i.qty:1;

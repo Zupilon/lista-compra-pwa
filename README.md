@@ -31,6 +31,8 @@ Sin sesión no se intenta conectar a ningún sitio.
   casa», o sobre el nombre de otra lista para moverlo.
 - Las listas se pasan como páginas: deslizando desde el borde de la pantalla
   o tocando su nombre, la nueva entra por un lado.
+- 📷 La receta leída de una foto se guarda sola en «Mis recetas» (ingredientes y preparación), con sesión iniciada.
+- 📷 El calendario se puede rellenar con la foto, el PDF o el texto de un menú, revisándolo antes.
 - 📅 Calendario de comidas (desayuno, comida y cena) con vista de mes, semana
   y día. A cada comida se le añade una receta o un plato escrito. De momento
   se guarda solo en el dispositivo.
