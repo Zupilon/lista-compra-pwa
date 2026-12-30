@@ -797,6 +797,10 @@ body.kb-typing #bottomBar .navrow{display:none}
     <button class="btn" onclick="closeModal('accountModal');openInfo()">ⓘ Información</button>
   </div>
   <div id="accountSection"></div>
+  <h3>💬 Comentarios y sugerencias</h3>
+  <select id="fbKind" aria-label="Tipo de mensaje"><option value="sugerencia">Sugerencia</option><option value="comentario">Comentario</option></select>
+  <textarea id="fbText" rows="4" maxlength="2000" aria-label="Tu mensaje" placeholder="¿Qué mejorarías?" style="margin-top:8px"></textarea>
+  <div class="rowbtns" style="margin-top:6px"><button class="btn primary" id="fbSend" onclick="sendFeedback()">Enviar</button></div>
   <div class="verrow"><span>Versión <span class="appver" id="appVersion" title="Versión instalada de la app"></span></span><button class="updatebtn" id="manualUpdateBtn" title="Buscar y aplicar la última versión sin cerrar la app" onclick="checkForUpdate()">↻ Actualizar</button></div>
   <div class="rowbtns"><button class="btn" onclick="closeModal('accountModal')">Cerrar</button></div>
 </div></div>
@@ -830,7 +834,7 @@ body.kb-typing #bottomBar .navrow{display:none}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v63";
+const APP_VERSION="v64";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -4866,6 +4870,20 @@ async function mrDeleteRecipe(){
     mrDraft=null;closeModal("recipeViewModal");toast("Receta borrada");
     await openMyRecipes();
   }catch(e){toast(e.message)}
+}
+
+// ---------- Comentarios y sugerencias ----------
+async function sendFeedback(){
+  const message=$("fbText").value.trim(),btn=$("fbSend");
+  if(!message){toast("Escribe tu mensaje");return}
+  if(!await mrLogged()){toast("Inicia sesión para enviar tu mensaje");return}
+  btn.disabled=true;
+  try{
+    await sbFetch("/rest/v1/feedback",{method:"POST",headers:{"Prefer":"return=minimal"},
+      body:{kind:$("fbKind").value,message,app_version:APP_VERSION}});
+    $("fbText").value="";toast("Enviado. ¡Gracias!");
+  }catch(e){toast("No se pudo enviar: "+e.message)}
+  finally{btn.disabled=false}
 }
 
 // ---------- UI: crear recetas ----------
