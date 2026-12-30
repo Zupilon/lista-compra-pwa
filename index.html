@@ -994,7 +994,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v82";
+const APP_VERSION="v83";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -5187,10 +5187,27 @@ async function openMyRecipes(){
       const x=MR_EXAMPLES.find(e=>e.name===r.name&&e.steps===r.steps);
       return x?{...r,country:r.country||x.country,category:r.category||x.category}:r;
     });mrNames=Object.fromEntries((lists||[]).map(l=>[l.id,l.name]));
+    await mrLoadAuthors(mrList);
     mrRenderList();
   }catch(e){
     box.innerHTML=`<p class="muted">No se pudieron cargar las recetas: ${esc(e.message)}</p><div class="rowbtns"><button class="btn" onclick="openMyRecipes()">Reintentar</button></div>`;
   }
+}
+// Nombre de quien creó cada receta (perfiles propios y de miembros de tus listas).
+let mrAuthors={};
+async function mrLoadAuthors(recipes){
+  const ids=[...new Set((recipes||[]).map(r=>r.owner_id).filter(Boolean))];
+  if(!ids.length)return;
+  try{
+    const rows=await sbFetch("/rest/v1/profiles?id=in.("+ids.map(encodeURIComponent).join(",")+")&select=id,display_name,username");
+    for(const p of rows||[]){const n=String(p.display_name||p.username||"").trim();if(n)mrAuthors[p.id]=n}
+  }catch(e){} // sin el nombre la receta se ve igual
+}
+function mrAuthorText(r){
+  if(!r.owner_id)return"";
+  const name=mrAuthors[r.owner_id];
+  if(sbUser()&&r.owner_id===sbUser().id)return"Creada por "+(name||"ti");
+  return name?"Creada por "+name:"";
 }
 function mrShareText(r){
   if(!r.owner_id)return"Receta de ejemplo";
@@ -5224,7 +5241,7 @@ function mrRenderList(){
   box.innerHTML=(found.length?'<div class="mr-cards">'+found.map(({r,hits})=>`<button type="button" class="mr-item" onclick="openRecipeView('${esc(r.id)}')">
       <span class="mr-thumb">${r.photo_path?`<img data-photo="${esc(r.photo_path)}" alt="">`:"🍽"}</span>
       <span class="mr-info"><b>${esc(r.name)}</b><span class="mr-tags">${mrTags(r)}</span>
-      <small class="muted">${[r.servings?r.servings+" raciones":"",r.minutes?r.minutes+" min":"",r.video_url?"▶ vídeo":""].filter(Boolean).map(esc).join(" · ")}<br>${esc(mrShareText(r))}</small>
+      <small class="muted">${[r.servings?r.servings+" raciones":"",r.minutes?r.minutes+" min":"",r.video_url?"▶ vídeo":""].filter(Boolean).map(esc).join(" · ")}<br>${esc(mrShareText(r))}${mrAuthorText(r)?"<br>"+esc(mrAuthorText(r)):""}</small>
       ${mrSel.size?`<small class="mr-hits">Tiene ${hits} de ${mrSel.size} ingredientes elegidos</small>`:""}</span></button>`).join("")+'</div>'
     :`<p class="muted">${mrList.length?"Ninguna receta coincide con la búsqueda.":"Todavía no has guardado ninguna receta."}</p>`)
     +(mrExamplesPending().length===MR_EXAMPLES.length?'<div class="rowbtns"><button class="btn" onclick="mrAddExamples(this)">✨ Añadir 5 recetas de ejemplo</button></div>':"");
@@ -5267,6 +5284,7 @@ function openRecipeView(id){
   const box=$("recipeViewBody");
   box.innerHTML=`<h3 style="margin:0 0 4px;overflow-wrap:anywhere">${esc(r.name)}</h3>
     <p class="muted" style="margin:0 0 10px">${[r.servings?r.servings+" raciones":"",r.minutes?r.minutes+" min":""].filter(Boolean).map(esc).join(" · ")} ${esc(mrShareText(r))}</p>
+    ${mrAuthorText(r)?`<p class="muted" style="margin:-6px 0 10px">👤 ${esc(mrAuthorText(r))}</p>`:""}
     <div class="mr-tags" style="margin-bottom:10px">${mrTags(r)}</div>
     ${r.photo_path?`<img class="mr-photo" data-photo="${esc(r.photo_path)}" alt="Foto de ${esc(r.name)}">`:""}
     ${/^https:\/\//.test(r.source_url||"")?`<div class="rowbtns"><a class="btn" style="text-decoration:none" href="${esc(r.source_url)}" target="_blank" rel="noopener noreferrer">🔗 Ver receta en la web</a></div>`:""}
@@ -5416,6 +5434,7 @@ async function calLoadRecipes(){
       sbFetch("/rest/v1/recipes?select=*&order=name.asc"),
       sbFetch("/rest/v1/lists?select=id,name&order=name.asc")]);
     mrList=recipes||[];mrNames=Object.fromEntries((lists||[]).map(l=>[l.id,l.name]));
+    await mrLoadAuthors(mrList);
   }catch(e){calRecipesState="No se pudieron cargar tus recetas: "+e.message}
 }
 async function calPick(key,meal){
