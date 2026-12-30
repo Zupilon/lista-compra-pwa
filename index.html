@@ -409,6 +409,9 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 .mr-row button{border:none;background:var(--fill);color:var(--red);border-radius:10px;cursor:pointer}
 .mr-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .mr-two input{width:100%}
+.mr-portions{display:flex;align-items:center;gap:12px;margin-top:14px;font-weight:600}
+.mr-portions button{width:36px;height:36px;border:none;border-radius:50%;background:var(--fill);color:var(--blue);font-size:20px;cursor:pointer}
+.mr-portions b{min-width:24px;text-align:center}
 .mr-steps{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
 .hidden{display:none!important}
 .updatebar{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 10px);z-index:90;background:var(--toast-bg);color:var(--toast-ink);border-radius:16px;padding:12px 14px;display:none;align-items:center;gap:10px;box-shadow:0 8px 30px rgba(0,0,0,.28);font-size:15px}
@@ -546,6 +549,7 @@ body.recipes-tab main{padding-top:calc(env(safe-area-inset-top) + 14px);max-widt
   <div id="recipesView" class="hidden">
     <h2>📖 Mis recetas</h2>
     <div class="toolgrid">
+      <button class="btn primary" style="grid-column:1/-1" onclick="mrNewRecipe()">✍️ Añadir receta a mano</button>
       <button class="btn" onclick="openRecipe()">🍳 Subir receta</button>
       <button class="btn" onclick="openCook()">👨‍🍳 Crear con lo de casa</button>
     </div>
@@ -648,8 +652,13 @@ body.recipes-tab main{padding-top:calc(env(safe-area-inset-top) + 14px);max-widt
   <input id="mrVideo" type="url" autocomplete="off" placeholder="https://youtu.be/…">
   <div class="mr-two"><div><label>Raciones</label><input id="mrServings" type="number" min="1" step="1"></div>
   <div><label>Minutos</label><input id="mrMinutes" type="number" min="1" step="1"></div></div>
+  <label>Web de la receta (opcional): enlace que empiece por https://</label>
+  <input id="mrSource" type="url" autocomplete="off" placeholder="https://…">
   <label>Ingredientes (nombre, cantidad y unidad)</label>
   <div id="mrIngredients"></div>
+  <details><summary>Pegar lista de ingredientes</summary>
+    <textarea id="mrPaste" rows="4" placeholder="500 g de patata&#10;4 huevos"></textarea>
+    <button class="btn" type="button" style="margin-top:6px" onclick="mrPasteIngredients()">Separar en ingredientes</button></details>
   <div class="rowbtns" style="margin-top:6px"><button class="btn" onclick="mrAddIngredient()">+ Ingrediente</button></div>
   <label>Preparación</label>
   <textarea id="mrSteps" rows="7" placeholder="Un paso por línea"></textarea>
@@ -831,7 +840,7 @@ body.recipes-tab main{padding-top:calc(env(safe-area-inset-top) + 14px);max-widt
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v66";
+const APP_VERSION="v67";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -4680,7 +4689,7 @@ function buildCookRecipes(rawItems,servings,maxTime,offset){
 
 // ---------- Mis recetas (guardadas en Supabase) ----------
 const MR_BUCKET="recetas";
-let mrList=[],mrNames={},mrCurrent=null,mrDraft=null,mrMissing=[],mrSaving=false;
+let mrList=[],mrNames={},mrCurrent=null,mrPortions=null,mrDraft=null,mrMissing=[],mrSaving=false;
 const mrPhotoCache=new Map();
 async function mrLogged(){return !!(sbConfig()&&sbUser()&&await sbEnsureSession())}
 async function mrStorage(method,path,body){
@@ -4728,43 +4737,117 @@ function mrShareText(r){
 }
 function mrRenderList(){
   const box=$("myRecipesBody");
-  box.innerHTML='<div class="rowbtns" style="margin-top:0"><button class="btn primary" onclick="openRecipeEdit()">+ Nueva receta</button></div>'
-    +(mrList.length?mrList.map(r=>`<button type="button" class="mr-item" onclick="openRecipeView('${esc(r.id)}')">
+  box.innerHTML=(mrList.length?mrList.map(r=>`<button type="button" class="mr-item" onclick="openRecipeView('${esc(r.id)}')">
       <span class="mr-thumb">${r.photo_path?`<img data-photo="${esc(r.photo_path)}" alt="">`:"🍽"}</span>
       <span><b>${esc(r.name)}</b><small class="muted">${[r.servings?r.servings+" raciones":"",r.minutes?r.minutes+" min":"",r.video_url?"▶ vídeo":""].filter(Boolean).map(esc).join(" · ")}<br>${esc(mrShareText(r))}</small></span></button>`).join("")
-    :'<p class="muted">Todavía no has guardado ninguna receta.</p>');
+    :'<p class="muted">Todavía no has guardado ninguna receta.</p>')
+    +(mrExamplesPending().length===MR_EXAMPLES.length?'<div class="rowbtns"><button class="btn" onclick="mrAddExamples(this)">✨ Añadir 5 recetas de ejemplo</button></div>':"");
   mrFillPhotos(box);
 }
 function openRecipeView(id){
   const r=mrList.find(x=>x.id===id);if(!r)return;
   mrCurrent=r;
-  const ings=Array.isArray(r.ingredients)?r.ingredients:[];
-  mrMissing=enrichRecipe(loadActiveDb(),ings.map(i=>({name:i.name,quantity:i.qty,unit:i.unit})));
-  mrMissing.forEach(l=>{
-    const p=l.productId?products.find(x=>x.id===l.productId):null;
-    // Con otra unidad no se puede restar: se apunta 1 en la unidad del artículo.
-    if(p&&p.unit!==l.unit){
-      l.add=1;l.addUnit=p.unit;l.checked=!(p.toBuyQty>0)&&!(p.stock>0);
-      l.reason=p.stock>0?`En casa hay ${fmt(p.stock)} ${p.unit}`:p.toBuyQty>0?"Ya está en la compra":`Se apuntará 1 ${p.unit}`;
-    }else{l.add=l.missingQty;l.addUnit=l.unit}
-  });
+  mrPortions=r.servings||null;
   const video=/^https:\/\//i.test(r.video_url||"")?r.video_url:"";
   const mine=r.owner_id===sbUser().id;
   const box=$("recipeViewBody");
   box.innerHTML=`<h3 style="margin:0 0 4px;overflow-wrap:anywhere">${esc(r.name)}</h3>
     <p class="muted" style="margin:0 0 10px">${[r.servings?r.servings+" raciones":"",r.minutes?r.minutes+" min":""].filter(Boolean).map(esc).join(" · ")} ${esc(mrShareText(r))}</p>
     ${r.photo_path?`<img class="mr-photo" data-photo="${esc(r.photo_path)}" alt="Foto de ${esc(r.name)}">`:""}
+    ${/^https:\/\//.test(r.source_url||"")?`<div class="rowbtns"><a class="btn" style="text-decoration:none" href="${esc(r.source_url)}" target="_blank" rel="noopener noreferrer">🔗 Ver receta en la web</a></div>`:""}
     ${video?`<div class="rowbtns"><a class="btn" style="text-decoration:none" href="${esc(video)}" target="_blank" rel="noopener noreferrer">▶ Ver vídeo</a></div>`:""}
-    <label>Ingredientes (marca los que quieras comprar)</label>
-    ${mrMissing.length?mrMissing.map((l,i)=>`<label class="mr-ing"><input type="checkbox" class="mr-check" value="${i}"${l.checked&&l.add>0?" checked":""}${l.add>0?"":" disabled"}>
-      <span>${esc(l.name)} · ${fmt(l.quantity)} ${esc(l.unit)}<small>${esc(l.reason)}</small></span></label>`).join("")
-      :'<p class="muted">Sin ingredientes.</p>'}
-    ${mrMissing.length?'<div class="rowbtns"><button class="btn primary" onclick="mrAddMissing()">🛒 Añadir a la compra lo que falta</button></div>':""}
+    ${mrPortions?`<div class="mr-portions"><span>Raciones</span><button type="button" aria-label="Menos raciones" onclick="mrChangePortions(-1)">−</button><b id="mrPortionsValue"></b><button type="button" aria-label="Más raciones" onclick="mrChangePortions(1)">+</button></div>`:""}
+    <div id="mrIngList"></div>
     <label>Preparación</label><div class="mr-steps">${esc(r.steps||"Sin explicación.")}</div>
     <div class="rowbtns">${mine?`<button class="btn" onclick="openRecipeEdit('${esc(r.id)}')">✏️ Editar</button><button class="btn danger" onclick="mrDeleteRecipe()">Borrar</button>`:""}
     <button class="btn" onclick="closeModal('recipeViewModal')">Cerrar</button></div>`;
+  mrRenderIngredients();
   openModal("recipeViewModal");
   mrFillPhotos(box);
+}
+// Cantidades según las raciones elegidas, y lo que falta comparado con casa y la compra.
+const MR_WHOLE=new Set(["ud","paquete","botella","lata","bote","caja","docena","bolsa","bandeja"]);
+const MR_MEASURE={g:["peso",1],kg:["peso",1000],ml:["volumen",1],L:["volumen",1000]};
+function mrScaled(r,portions){
+  const factor=r.servings&&portions?portions/r.servings:1;
+  return (Array.isArray(r.ingredients)?r.ingredients:[]).map(i=>{
+    const q=numOr(i.qty,1)*factor,unit=i.unit||"ud";
+    return{name:i.name,unit,quantity:unit==="g"||unit==="ml"?Math.round(q):Math.round(q*100)/100};
+  });
+}
+function mrComputeMissing(ingredients){
+  const db=loadActiveDb();
+  // g↔kg y ml↔L se convierten a la unidad del artículo para poder restar.
+  const converted=ingredients.map(i=>{
+    const p=matchRecipe(db,i.name),from=MR_MEASURE[i.unit],to=p&&MR_MEASURE[p.unit];
+    return from&&to&&from[0]===to[0]&&p.unit!==i.unit
+      ?{...i,unit:p.unit,quantity:Math.round(i.quantity*from[1]/to[1]*1000)/1000}:i;
+  });
+  return enrichRecipe(db,converted).map(l=>{
+    const p=l.productId?products.find(x=>x.id===l.productId):null;
+    // Con otra unidad no se puede restar: se apunta 1 en la unidad del artículo.
+    if(p&&p.unit!==l.unit&&!l.pantryBasic){
+      l.add=1;l.addUnit=p.unit;l.checked=!(p.toBuyQty>0)&&!(p.stock>0);
+      l.reason=p.stock>0?`En casa hay ${fmt(p.stock)} ${p.unit}`:p.toBuyQty>0?"Ya está en la compra":`Se apuntará 1 ${p.unit}`;
+    }else{
+      l.addUnit=l.unit;
+      l.add=MR_WHOLE.has(l.unit)?Math.ceil(l.missingQty-1e-9):l.missingQty;
+    }
+    return l;
+  });
+}
+function mrRenderIngredients(){
+  const lines=mrScaled(mrCurrent,mrPortions);
+  mrMissing=mrComputeMissing(lines);
+  if($("mrPortionsValue"))$("mrPortionsValue").textContent=mrPortions;
+  $("mrIngList").innerHTML='<label>Ingredientes (marca los que quieras comprar)</label>'
+    +(mrMissing.length?mrMissing.map((l,i)=>`<label class="mr-ing"><input type="checkbox" class="mr-check" value="${i}"${l.checked&&l.add>0?" checked":""}${l.add>0?"":" disabled"}>
+      <span>${esc(l.name)} · ${fmt(lines[i]?lines[i].quantity:l.quantity)} ${esc(lines[i]?lines[i].unit:l.unit)}<small>${esc(l.reason)}</small></span></label>`).join("")
+      +'<div class="rowbtns"><button class="btn primary" onclick="mrAddMissing()">🛒 Añadir a la compra lo que falta</button></div>'
+      :'<p class="muted">Sin ingredientes.</p>');
+}
+function mrChangePortions(d){mrPortions=Math.min(50,Math.max(1,mrPortions+d));mrRenderIngredients()}
+function mrPasteIngredients(){
+  const found=parseRecipeText($("mrPaste").value);
+  if(!found.length){toast("No he encontrado ingredientes en el texto");return}
+  $("mrIngredients").querySelectorAll(".mr-row").forEach(row=>{if(!row.querySelector(".mr-iname").value.trim())row.remove()});
+  const valid=new Set(UNITS.map(u=>u[0]));
+  found.forEach(i=>mrAddIngredient({name:i.name,qty:i.quantity,unit:valid.has(i.unit)?i.unit:"ud"}));
+  $("mrPaste").value="";
+}
+
+// Recetas de ejemplo, escritas para la app. Se guardan como privadas.
+const mrI=(name,qty,unit)=>({name,qty,unit});
+const MR_EXAMPLES=[
+  {name:"Tortilla de patatas",servings:4,minutes:40,
+   ingredients:[mrI("Patata",600,"g"),mrI("Huevos",6,"ud"),mrI("Cebolla",1,"ud"),mrI("Aceite de oliva",150,"ml"),mrI("Sal",5,"g")],
+   steps:"Pela las patatas y la cebolla y córtalas en láminas finas.\nPóchalas a fuego suave en el aceite hasta que estén tiernas y escúrrelas.\nBate los huevos con la sal y mézclalos con la patata.\nCuaja en la sartén unos 3 minutos, da la vuelta y cuaja por el otro lado."},
+  {name:"Lentejas con verduras",servings:4,minutes:50,
+   ingredients:[mrI("Lentejas",320,"g"),mrI("Zanahoria",2,"ud"),mrI("Cebolla",1,"ud"),mrI("Pimiento verde",1,"ud"),mrI("Tomate",2,"ud"),mrI("Ajo",2,"ud"),mrI("Aceite de oliva",30,"ml")],
+   steps:"Pica la cebolla, el ajo y el pimiento y sofríelos en el aceite.\nAñade la zanahoria en rodajas y el tomate rallado.\nIncorpora las lentejas y cubre con agua.\nCuece a fuego suave unos 35 minutos y ajusta de sal."},
+  {name:"Pasta con atún y tomate",servings:2,minutes:20,
+   ingredients:[mrI("Pasta",200,"g"),mrI("Atún",2,"lata"),mrI("Tomate frito",200,"g"),mrI("Cebolla",1,"ud"),mrI("Queso rallado",40,"g")],
+   steps:"Cuece la pasta en agua con sal.\nSofríe la cebolla picada, añade el tomate y el atún escurrido y calienta 5 minutos.\nMezcla con la pasta escurrida y reparte el queso por encima."},
+  {name:"Ensalada mixta",servings:2,minutes:10,
+   ingredients:[mrI("Lechuga",1,"ud"),mrI("Tomate",2,"ud"),mrI("Huevos",2,"ud"),mrI("Atún",1,"lata"),mrI("Aceitunas",50,"g"),mrI("Aceite de oliva",30,"ml")],
+   steps:"Cuece los huevos 10 minutos, enfríalos y pélalos.\nLava y trocea la lechuga y el tomate.\nAñade el atún, las aceitunas y el huevo en cuartos.\nAliña con aceite, vinagre y sal."},
+  {name:"Arroz con pollo",servings:4,minutes:45,
+   ingredients:[mrI("Arroz",320,"g"),mrI("Pollo",600,"g"),mrI("Pimiento rojo",1,"ud"),mrI("Cebolla",1,"ud"),mrI("Tomate",2,"ud"),mrI("Caldo de pollo",1,"L"),mrI("Aceite de oliva",40,"ml")],
+   steps:"Dora el pollo troceado en el aceite y resérvalo.\nSofríe la cebolla y el pimiento y añade el tomate rallado.\nDevuelve el pollo, incorpora el arroz y vierte el caldo caliente.\nCuece unos 18 minutos y deja reposar 5."}
+];
+function mrExamplesPending(){
+  const u=sbUser();
+  return MR_EXAMPLES.filter(x=>!mrList.some(r=>r.owner_id===u.id&&r.name===x.name));
+}
+async function mrAddExamples(btn){
+  btn.disabled=true;
+  try{
+    if(!await mrLogged())throw new Error("Inicia sesión para guardar");
+    const body=mrExamplesPending().map(x=>({...x,list_id:null}));
+    if(body.length)await sbFetch("/rest/v1/recipes",{method:"POST",headers:{"Prefer":"return=minimal"},body});
+    toast(`Añadidas ${body.length} recetas de ejemplo`);
+    await openMyRecipes();
+  }catch(e){toast(e.message);btn.disabled=false}
 }
 async function mrAddMissing(){
   const actions=[...$("recipeViewBody").querySelectorAll(".mr-check:checked")].map(c=>mrMissing[Number(c.value)])
@@ -4778,6 +4861,10 @@ async function mrAddMissing(){
     await refresh();
   }catch(e){toast(e.message)}
 }
+async function mrNewRecipe(){
+  if(!await mrLogged()){toast("Inicia sesión para guardar recetas");openAccount();return}
+  openRecipeEdit();
+}
 function openRecipeEdit(id){
   const r=id?mrList.find(x=>x.id===id):null;
   const key=r?r.id:"nueva";
@@ -4786,6 +4873,7 @@ function openRecipeEdit(id){
     mrDraft={key,recipe:r,blob:null,preview:null,removePhoto:false};
     $("mrName").value=r?r.name:"";
     $("mrVideo").value=r&&r.video_url||"";
+    $("mrSource").value=r&&r.source_url||"";$("mrPaste").value="";
     $("mrServings").value=r&&r.servings||"";
     $("mrMinutes").value=r&&r.minutes||"";
     $("mrSteps").value=r&&r.steps||"";
@@ -4832,9 +4920,10 @@ async function mrPickPhoto(input){
 function mrRemovePhoto(){mrDraft.blob=null;mrDraft.preview=null;mrDraft.removePhoto=true;mrShowPhoto()}
 async function mrSaveRecipe(){
   if(mrSaving)return;
-  const name=$("mrName").value.trim(),video=$("mrVideo").value.trim();
+  const name=$("mrName").value.trim(),video=$("mrVideo").value.trim(),source=$("mrSource").value.trim();
   if(!name){toast("Ponle un nombre a la receta");return}
   if(video&&!/^https:\/\//i.test(video)){toast("El enlace del vídeo debe empezar por https://");return}
+  if(source&&!/^https:\/\//.test(source)){toast("El enlace de la web debe empezar por https://");return}
   const int=v=>{const n=parseInt(v,10);return n>0?n:null};
   const ingredients=[...$("mrIngredients").querySelectorAll(".mr-row")].map(row=>({
     name:row.querySelector(".mr-iname").value.trim(),
@@ -4851,7 +4940,7 @@ async function mrSaveRecipe(){
       await mrStorage("POST",uploaded,mrDraft.blob);
       photo=uploaded;
     }
-    const body={name,ingredients,steps:$("mrSteps").value.trim(),video_url:video||null,
+    const body={name,ingredients,steps:$("mrSteps").value.trim(),video_url:video||null,source_url:source||null,
       servings:int($("mrServings").value),minutes:int($("mrMinutes").value),
       list_id:$("mrShare").value||null,photo_path:photo};
     const rows=await sbFetch(r?"/rest/v1/recipes?id=eq."+encodeURIComponent(r.id):"/rest/v1/recipes",
