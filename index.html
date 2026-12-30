@@ -865,7 +865,7 @@ body.recipes-tab main{padding-top:calc(env(safe-area-inset-top) + 14px);max-widt
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v68";
+const APP_VERSION="v69";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -4827,6 +4827,8 @@ function openRecipeView(id){
   mrPortions=r.servings||null;
   const video=/^https:\/\//i.test(r.video_url||"")?r.video_url:"";
   const mine=r.owner_id===sbUser().id;
+  // Las recetas que trae la app (ejemplos) se pueden borrar, pero no editar.
+  const editable=mine&&!MR_EXAMPLES.some(e=>e.name===r.name&&e.steps===r.steps);
   const box=$("recipeViewBody");
   box.innerHTML=`<h3 style="margin:0 0 4px;overflow-wrap:anywhere">${esc(r.name)}</h3>
     <p class="muted" style="margin:0 0 10px">${[r.servings?r.servings+" raciones":"",r.minutes?r.minutes+" min":""].filter(Boolean).map(esc).join(" · ")} ${esc(mrShareText(r))}</p>
@@ -4837,7 +4839,7 @@ function openRecipeView(id){
     ${mrPortions?`<div class="mr-portions"><span>Raciones</span><button type="button" aria-label="Menos raciones" onclick="mrChangePortions(-1)">−</button><b id="mrPortionsValue"></b><button type="button" aria-label="Más raciones" onclick="mrChangePortions(1)">+</button></div>`:""}
     <div id="mrIngList"></div>
     <label>Preparación</label><div class="mr-steps">${esc(r.steps||"Sin explicación.")}</div>
-    <div class="rowbtns">${mine?`<button class="btn" onclick="openRecipeEdit('${esc(r.id)}')">✏️ Editar</button><button class="btn danger" onclick="mrDeleteRecipe()">Borrar</button>`:""}
+    <div class="rowbtns">${editable?`<button class="btn" onclick="openRecipeEdit('${esc(r.id)}')">✏️ Editar</button>`:""}${mine?'<button class="btn danger" onclick="mrDeleteRecipe()">Borrar</button>':""}
     <button class="btn" onclick="closeModal('recipeViewModal')">Cerrar</button></div>`;
   mrRenderIngredients();
   openModal("recipeViewModal");
