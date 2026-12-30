@@ -292,8 +292,7 @@ body.kb-typing #bottomBar #addPanel{max-height:40vh;overflow-y:auto;-webkit-over
   background:transparent;color:var(--muted);font-size:20px;line-height:1;cursor:pointer;padding:0}
 .searchrow input:placeholder-shown+.searchclear{display:none}
 .searchrow input::placeholder{color:var(--muted)}
-.iconbtn.undobtn{font-size:20px;line-height:1}
-.iconbtn.undobtn:disabled{color:var(--muted);opacity:.36;cursor:default}
+.iconbtn.addbtn{background:var(--blue);color:#fff;font-size:26px;line-height:1}
 .panel{background:var(--card);border:none;border-radius:20px;padding:14px;margin-bottom:10px;box-shadow:var(--shadow)}
 .panel .cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .panel .cols>*{min-width:0}
@@ -584,8 +583,7 @@ body.recipes-tab main{padding-top:calc(env(safe-area-inset-top) + 14px);max-widt
     <span class="searchwrap"><input id="search" type="text" placeholder="Buscar o añadir…" oninput="onSearch()" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmSearch()}"><button type="button" class="searchclear" aria-label="Borrar búsqueda" title="Borrar"
       onpointerdown="event.preventDefault()" onclick="clearSearchBox();onSearch()">×</button></span>
     <span id="searchAction"></span>
-    <button class="iconbtn undobtn" id="undoBtn" type="button" title="Nada que deshacer" aria-label="Deshacer último borrado" disabled onclick="undoLastRemove()">↶</button>
-    <button class="iconbtn" title="Ajustes al añadir" onclick="togglePanel()">🎛️</button>
+    <button type="button" class="iconbtn addbtn" title="Añadir" aria-label="Añadir" onpointerdown="event.preventDefault()" onclick="$('search').value.trim()?confirmSearch():togglePanel()">+</button>
   </div>
   <nav class="navrow">
     <button type="button" class="navbtn depttoggle on" id="deptToggleBtn" title="Activar o desactivar la agrupación por departamentos" onclick="toggleDeptView()"><span class="navic">▤</span>Departamentos</button>
@@ -833,7 +831,7 @@ body.recipes-tab main{padding-top:calc(env(safe-area-inset-top) + 14px);max-widt
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v64";
+const APP_VERSION="v65";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
