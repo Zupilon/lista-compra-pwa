@@ -576,8 +576,8 @@ body.kb-typing #bottomBar .navrow{display:none}
     <button class="iconbtn" title="Ajustes al añadir" onclick="togglePanel()">🎛️</button>
   </div>
   <nav class="navrow">
-    <button type="button" class="navbtn" onclick="openMyRecipes()"><span class="navic">📖</span>Recetas</button>
     <button type="button" class="navbtn depttoggle on" id="deptToggleBtn" title="Activar o desactivar la agrupación por departamentos" onclick="toggleDeptView()"><span class="navic">▤</span>Departamentos</button>
+    <button type="button" class="navbtn" onclick="openMyRecipes()"><span class="navic">📖</span>Recetas</button>
     <div class="navbtn"><button class="avatar account-avatar" id="accountAvatar" title="Cuenta: iniciar sesión o registrarse" aria-label="Cuenta: iniciar sesión o registrarse" onclick="openAccount()"></button></div>
   </nav>
 </div>
@@ -830,7 +830,7 @@ body.kb-typing #bottomBar .navrow{display:none}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v62";
+const APP_VERSION="v63";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
