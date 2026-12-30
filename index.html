@@ -831,7 +831,7 @@ body.recipes-tab main{padding-top:calc(env(safe-area-inset-top) + 14px);max-widt
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v65";
+const APP_VERSION="v66";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -6313,8 +6313,7 @@ function renderSharedSection(){
         </div>`;
   }else{
     html+='<p class="muted">Opcional: comparte una lista con tu familia en la '
-      +"nube. El servidor ya viene configurado: solo tienes que iniciar sesión "
-      +"o registrarte. Sin sesión, la app sigue en modo local como siempre y "
+      +"nube. Solo tienes que iniciar sesión o registrarte. Sin sesión, la app sigue en modo local como siempre y "
       +"ningún dato sale del teléfono.</p>";
     if(cfg&&u){
       if(sbRemoteLists&&sbRemoteLists.length){
@@ -6359,21 +6358,7 @@ function renderSharedSection(){
       </div>
       <p class="muted">«Continuar con Apple» llegará cuando haya cuenta de Apple Developer de pago; mientras, en iPhone se entra con Google o con correo.</p>`;
   }
-  const configFields=`<label>URL del proyecto Supabase</label>
-    <input id="sbUrlInput" type="text" placeholder="https://tu-proyecto.supabase.co" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(cfg?cfg.url:"")}">
-    <label>Clave pública (anon / publishable)</label>
-    <input id="sbKeyInput" type="password" placeholder="Pega aquí la clave pública" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(cfg?cfg.anonKey:"")}">
-    <p class="muted">Solo la clave pública: nunca pegues la clave <b>service_role</b>. `
-    +(sbCustomConfig()
-      ?"Estás usando un servidor distinto del de por defecto, guardado en este teléfono."
-      :"El servidor por defecto ya viene configurado: no necesitas pegar nada. Cambia esto solo si quieres usar otro servidor.")
-    +`</p>
-    <div class="rowbtns">
-      <button class="btn primary" onclick="sbSaveConfig()">Guardar configuración</button>
-      <button class="btn" onclick="sbTestConfig()">Probar conexión</button>`
-    +(sbCustomConfig()?'<button class="btn danger" onclick="sbDeleteConfig()">Volver al servidor por defecto</button>':"")
-    +`</div>`;
-  html+=`<details><summary>Cambiar servidor (avanzado)</summary>${configFields}</details>`;
+  if(sbCustomConfig())html+='<div class="rowbtns"><button class="btn danger" onclick="sbDeleteConfig()">Volver al servidor por defecto</button></div>';
   html+=`<p class="muted" id="sharedMsg"></p>`;
   box.innerHTML=html;
   updateAccountAvatar();renderListTabs();
