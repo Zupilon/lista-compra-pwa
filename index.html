@@ -20,7 +20,7 @@
   --line:rgba(60,60,67,.14);--fill:rgba(118,118,128,.12);--fill2:rgba(118,118,128,.2);
   --amber:#fff1cf;--amber-b:rgba(255,149,0,.35);
   --bar:rgba(249,249,251,.82);--sheet:#f2f2f7;--counter:#f2f2f7;--stepbtn:#ffffff;
-  --seg-on:#ffffff;--shadow:0 1px 3px rgba(0,0,0,.06),0 4px 14px rgba(0,0,0,.04);
+  --seg-on:#ffffff;--warnink:#8f4500;--softblue:#e4effc;--softink:#0056b3;--shadow:0 1px 3px rgba(0,0,0,.06),0 4px 14px rgba(0,0,0,.04);
   --toast-bg:rgba(28,28,30,.92);--toast-ink:#ffffff;
 }
 @media (prefers-color-scheme:dark){
@@ -30,7 +30,7 @@
     --line:rgba(84,84,88,.6);--fill:rgba(118,118,128,.26);--fill2:rgba(118,118,128,.36);
     --amber:#3a2c0e;--amber-b:rgba(255,159,10,.45);
     --bar:rgba(22,22,24,.82);--sheet:#1c1c1e;--counter:#2c2c2e;--stepbtn:#3a3a3c;
-    --seg-on:#636366;--shadow:0 1px 3px rgba(0,0,0,.5);
+    --seg-on:#636366;--warnink:#ffb340;--softblue:rgba(10,132,255,.24);--softink:#7dbbff;--shadow:0 1px 3px rgba(0,0,0,.5);
     --toast-bg:rgba(242,242,247,.94);--toast-ink:#000000;
   }
 }
@@ -137,7 +137,9 @@ summary{color:var(--blue);font-weight:600;cursor:pointer;font-size:15px;padding:
   .fbadge.warn{background:rgba(255,159,10,.26);color:#ffb340}
 }
 main{padding:14px 16px}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (min-width:600px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.grid.view-list{grid-template-columns:minmax(0,1fr)}
 /* Cabeceras de departamento de supermercado (plegables) */
 .dept-hdr{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;
   gap:8px;width:100%;border:none;background:transparent;padding:12px 4px 3px;
@@ -149,39 +151,58 @@ main{padding:14px 16px}
   color:var(--muted);white-space:nowrap}
 .dept-buy{color:var(--orange);font-weight:700}
 .dept-chev{font-size:13px;opacity:.7;display:inline-block;width:12px;text-align:center}
-.tile{background:var(--card);border:none;border-radius:22px;padding:16px 8px 14px;
-  text-align:center;cursor:pointer;position:relative;min-height:152px;box-shadow:var(--shadow)}
-/* Hueco inferior para que el botón nunca tape nombre ni cantidad. */
-.tile{padding-bottom:52px;overflow:hidden}
-.tile.buy{box-shadow:inset 0 0 0 2px var(--orange),var(--shadow)}
-.tile .ic{font-size:48px;line-height:1.15}
+/* Artículos: misma información en dos vistas, «cuadrícula» y «lista»
+   (se elige en Cuenta → Ajustes). Tocar el artículo abre su ficha. */
+.side-hdr{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;
+  margin:0;padding:10px 4px 0;font-size:17px;font-weight:700}
+.side-hdr:first-child{padding-top:0}
+.side-hdr span{font-size:15px;font-weight:600;color:var(--muted)}
+.tile{background:var(--card);cursor:pointer;position:relative;min-width:0}
+.tile .who{min-width:0;flex:1}
 /* Tubo de dentífrico (SVG): escala con el tamaño de letra del sitio */
 .tp-icon{width:1.08em;height:1.08em;display:inline-block;vertical-align:-.16em}
 .chip .tp-icon{width:1.25em;height:1.25em;vertical-align:-.3em}
-.tile .nm{font-size:15px;font-weight:600;margin-top:5px;line-height:1.25;overflow-wrap:anywhere}
-.tile .qt{font-size:17px;font-weight:700;color:var(--ink);margin-top:2px;overflow-wrap:anywhere}
-/* Inicial de quién tocó el artículo: esquina superior derecha. */
-.tile .av{position:absolute;top:8px;right:8px;width:22px;height:22px;font-size:11px;box-shadow:none}
-/* Cruz para quitar el artículo: esquina superior izquierda (zona táctil
-   de 36×36 px con botón circular discreto de 22×22 px). */
-.delbtn{position:absolute;top:0;left:0;width:36px;height:36px;border:none;
-  background:transparent;padding:7px 0 0 7px;cursor:pointer;display:flex;
-  align-items:flex-start;justify-content:flex-start;z-index:2;
+.tile .nm{font-size:17px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.tile .sub{font-size:13px;line-height:1.35;color:var(--muted);overflow-wrap:anywhere}
+.tile.low .sub{color:var(--warnink);font-weight:600}
+.tile .av{width:22px;height:22px;font-size:11px;box-shadow:none;cursor:pointer}
+.qstep{display:flex;align-items:center;justify-content:space-between;background:var(--fill);border-radius:14px;cursor:default}
+.qstep button{width:44px;height:44px;flex:none;border:none;background:transparent;padding:0;
+  color:var(--blue);font-size:24px;cursor:pointer;
   -webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-.delpill{width:22px;height:22px;border-radius:50%;display:inline-flex;
-  align-items:center;justify-content:center;font-size:15px;font-weight:600;
-  line-height:1;background:rgba(120,120,128,.16);color:var(--muted)}
-.delbtn:hover .delpill,.delbtn:active .delpill{background:var(--red);color:#fff}
-/* Pie de la tarjeta: restar, botón central (🛒 / 🏠) y sumar. */
-.act{position:absolute;left:0;right:0;bottom:0;height:44px;display:flex;background:var(--fill);cursor:default}
-.act button{flex:1;min-width:0;border:none;background:transparent;color:var(--ink);padding:0;
-  font-family:inherit;font-size:22px;font-weight:600;cursor:pointer;
-  -webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-.act button:active{background:var(--fill)}
-.act .mid{font-size:18px;border-left:1px solid var(--line);border-right:1px solid var(--line)}
-.tile.buy .act .mid{background:var(--orange)}
-.tile .sub{font-size:12px;color:var(--muted);margin-top:1px}
-.tile.low .sub{color:var(--orange);font-weight:700}
+.qstep .qt{min-width:0;text-align:center;font-size:17px;line-height:1.15;font-weight:700;font-variant-numeric:tabular-nums}
+.qstep .qt small{display:block;font-size:12px;font-weight:600}
+.tobuy{min-height:44px;border:none;border-radius:14px;background:var(--softblue);color:var(--softink);
+  font-size:16px;font-weight:600;cursor:pointer}
+/* Vista cuadrícula */
+.view-grid .tile{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:22px;box-shadow:var(--shadow)}
+.view-grid .top{display:flex;align-items:center;gap:10px;flex:1}
+.view-grid .ic{flex:none;font-size:34px;line-height:1.2}
+.view-grid .av{position:absolute;top:8px;right:8px}
+.view-grid .tile.has-av .top{padding-right:14px}
+.gotbtn{min-height:44px;border:none;border-radius:14px;background:var(--orange);color:#2b1600;
+  font-size:16px;font-weight:700;cursor:pointer}
+/* Vista lista */
+.rows{grid-column:1/-1;background:var(--card);border-radius:22px;overflow:hidden;box-shadow:var(--shadow)}
+.rows .tile{display:flex;align-items:center;gap:8px;min-height:68px;padding:8px 8px 8px 16px}
+.rows .tile.buy{padding-left:4px;gap:4px}
+.rows .tile+.tile{border-top:.5px solid var(--line)}
+.rows .ic{flex:none;width:36px;font-size:27px;line-height:1.25;text-align:center}
+.rows .av{flex:none}
+.rows .tobuy{flex:none;padding:0 16px;font-size:15px}
+.rows .qstep{flex:none}
+.rows .qstep .qt{width:46px;font-size:16px}
+.checkbtn{width:48px;height:48px;flex:none;border:none;background:transparent;padding:0;cursor:pointer;
+  display:flex;align-items:center;justify-content:center}
+.checkbtn span{width:26px;height:26px;border:2.5px solid var(--orange);border-radius:50%}
+.checkbtn:active span{background:var(--orange)}
+@media (max-width:350px){
+  .rows .tile.buy{gap:2px}
+  .checkbtn{width:40px}
+  .rows .ic{width:30px;font-size:23px}
+  .rows .tile .nm{font-size:16px}
+  .rows .qstep button{width:36px}
+}
 .hist .who{display:inline-flex;width:20px;height:20px;border-radius:50%;color:#fff;
   font-size:10px;font-weight:600;align-items:center;justify-content:center;
   vertical-align:-5px;margin-right:5px}
@@ -250,11 +271,7 @@ body.kb-typing header .filters::-webkit-scrollbar{display:none}
 body.kb-typing main{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overflow-x:hidden;
   -webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:10px 14px 12px}
 body.kb-typing .grid{gap:8px}
-body.kb-typing .tile{min-height:122px;padding:10px 6px 42px;border-radius:18px}
-body.kb-typing .tile .ic{font-size:38px}
-body.kb-typing .tile .nm{font-size:14px;margin-top:3px}
-body.kb-typing .tile .qt{font-size:14px}
-body.kb-typing .act{height:34px;border-radius:0 0 18px 18px}
+body.kb-typing .view-grid .tile{padding:10px;gap:8px;border-radius:18px}
 body.kb-typing #bottomBar{flex:none;position:relative;left:auto;right:auto;bottom:auto;
   padding:6px 14px 8px;border-top:.5px solid var(--line)}
 body.kb-typing.kb-ios-kb #bottomBar{padding-bottom:54px}
@@ -832,6 +849,12 @@ body.recipes-tab main{padding-top:calc(env(safe-area-inset-top) + 14px);max-widt
     <button class="btn" onclick="closeModal('accountModal');openInfo()">ⓘ Información</button>
   </div>
   <div id="accountSection"></div>
+  <h3>⚙️ Ajustes</h3>
+  <label id="viewLabel">Vista de los artículos</label>
+  <div class="seg" role="group" aria-labelledby="viewLabel">
+    <button type="button" id="viewGridBtn" onclick="setItemView('grid')">▦ Cuadrícula</button>
+    <button type="button" id="viewListBtn" onclick="setItemView('list')">☰ Lista</button>
+  </div>
   <h3>💬 Comentarios y sugerencias</h3>
   <select id="fbKind" aria-label="Tipo de mensaje"><option value="sugerencia">Sugerencia</option><option value="comentario">Comentario</option></select>
   <textarea id="fbText" rows="4" maxlength="2000" aria-label="Tu mensaje" placeholder="¿Qué mejorarías?" style="margin-top:8px"></textarea>
@@ -869,7 +892,7 @@ body.recipes-tab main{padding-top:calc(env(safe-area-inset-top) + 14px);max-widt
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v70";
+const APP_VERSION="v71";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -1874,6 +1897,23 @@ function toggleDeptView(){
   updateDeptToggleBtn();
   render();
 }
+// Vista de los artículos: «grid» (cuadrícula) o «list» (lista). Se guarda en este dispositivo.
+const ITEM_VIEW_KEY="listaCompraItemViewV1";
+let itemView="grid";
+try{if(localStorage.getItem(ITEM_VIEW_KEY)==="list")itemView="list"}catch(e){}
+function updateItemView(){
+  const list=itemView==="list";
+  $("grid").classList.toggle("view-list",list);
+  $("grid").classList.toggle("view-grid",!list);
+  for(const [id,on] of [["viewGridBtn",!list],["viewListBtn",list]]){
+    $(id).classList.toggle("on",on);$(id).setAttribute("aria-pressed",on?"true":"false");
+  }
+}
+function setItemView(v){
+  itemView=v==="list"?"list":"grid";
+  try{localStorage.setItem(ITEM_VIEW_KEY,itemView)}catch(e){}
+  updateItemView();render();
+}
 let collapsedDepts=new Set();
 try{const raw=JSON.parse(localStorage.getItem(COLLAPSED_DEPTS_KEY)||"[]");if(Array.isArray(raw))collapsedDepts=new Set(raw)}catch(e){}
 function toggleDept(id){
@@ -2547,7 +2587,11 @@ function render(){
   const list=visibleProducts();
   $("emptyMsg").classList.toggle("hidden",list.length>0||tab!=="products");
   if(!groupByDept){
-    $("grid").innerHTML=entriesHtml(entriesFor(list));
+    const entries=entriesFor(list);
+    $("grid").innerHTML=[["buy","Comprar"],["home","En casa"]].map(([side,label])=>{
+      const part=entries.filter(e=>e.side===side);
+      return part.length?`<h2 class="side-hdr">${label} <span>${part.length}</span></h2>`+entriesHtml(part):"";
+    }).join("");
   }else{
     const q=normName($("search").value);
     const groups=new Map();
@@ -2589,46 +2633,36 @@ function entriesFor(list){
     .sort((a,b)=>(a.side==="buy"?0:1)-(b.side==="buy"?0:1)||a.p.name.localeCompare(b.p.name,"es"));
 }
 function entriesHtml(entries){
-  let opened=false;
-  return entries.map(({p,side})=>{
-    const here=p.id===expandedId&&!opened&&(side===expandedSide||!sidesOf(p).includes(expandedSide));
-    if(here){opened=true;return expandedHtml(p)}
-    return tileHtml(p,side);
-  }).join("");
+  // En la vista lista, las filas seguidas van juntas en un mismo bloque.
+  const out=[];let rows=[];
+  const flush=()=>{if(rows.length)out.push(`<div class="rows">${rows.join("")}</div>`);rows=[]};
+  for(const{p,side}of entries){
+    const here=p.id===expandedId&&(side===expandedSide||!sidesOf(p).includes(expandedSide));
+    if(here){flush();out.push(expandedHtml(p))}
+    else if(itemView==="list")rows.push(tileHtml(p,side));
+    else out.push(tileHtml(p,side));
+  }
+  flush();
+  return out.join("");
 }
 function tileHtml(p,side){
-  const buy=side==="buy";
-  const low=!buy&&p.stock>0&&p.stock<=p.minStock;
-  const field=buy?"toBuy":"stock";
-  const sub=buy?"para comprar":(low?"queda poco":p.stock>0?"en casa":"agotado");
-  const mid=buy?"Comprado: pasar a casa":"Comprar más";
-  return `<div class="tile ${buy?"buy":""} ${low?"low":""}" onclick="toggleExpand(${p.id},event,'${side}')">
-    <button type="button" class="delbtn"
-      title="Quitar ${esc(p.name)} de ${buy?"la compra":"casa"}" aria-label="Quitar ${esc(p.name)} de ${buy?"la compra":"casa"}"
-      onclick="removeSide(${p.id},'${side}',event)"><span class="delpill" aria-hidden="true">×</span></button>
-    ${avatarHtml(p)}<div class="ic">${productIconHtml(p.name,p.icon)}</div>
-    <div class="nm">${esc(p.name)}</div><div class="qt">${fmt(buy?p.toBuyQty:p.stock)} ${esc(p.unit)}</div>
-    <div class="sub">${sub}</div>
-    <div class="act" onclick="event.stopPropagation()">
-      <button type="button" aria-label="Restar ${esc(p.name)}" onclick="adjust(${p.id},'${field}',-1,event)">−</button>
-      <button type="button" class="mid" title="${mid}" aria-label="${mid}: ${esc(p.name)}"
-        onclick="swapTile(${p.id},'${buy?"home":"buy"}',event)">${buy?"🏠":"🛒"}</button>
-      <button type="button" aria-label="Sumar ${esc(p.name)}" onclick="adjust(${p.id},'${field}',1,event)">+</button>
-    </div></div>`;
-}
-// La ✕ de una tarjeta repetida quita solo ese lado; si es la única,
-// quita el artículo.
-async function removeSide(id,side,ev){
-  if(ev){ev.stopPropagation();ev.preventDefault()}
-  const p=byId(id);if(!p)return;
-  if(!(p.stock>0&&p.toBuyQty>0))return removeProductWithUndo(id);
-  const field=side==="buy"?"toBuyQty":"stock",before=p[field];
-  try{
-    await api(`/api/products/${id}`,{method:"PUT",body:{[field]:0}});
-    await refresh();
-    toast(`«${p.name}» quitado de ${side==="buy"?"la compra":"casa"}`,{actionLabel:"Deshacer",duration:5500,
-      onAction:async()=>{await api(`/api/products/${id}`,{method:"PUT",body:{[field]:before}});await refresh()}});
-  }catch(e){toast(e.message);await refresh().catch(()=>{})}
+  const buy=side==="buy",name=esc(p.name),list=itemView==="list";
+  const low=!buy&&p.stock<=p.minStock;
+  const have=`${fmt(p.stock)} ${esc(p.unit)}`;
+  const sub=p.stock<=0?"No queda":buy?`En casa: ${have}`:low?`${have} · queda poco`:have;
+  const av=avatarHtml(p),icon=`<div class="ic">${productIconHtml(p.name,p.icon)}</div>`;
+  const who=`<div class="who"><div class="nm">${name}</div><div class="sub">${sub}</div></div>`;
+  const got=`aria-label="Comprado: pasar ${name} a casa" onclick="swapTile(${p.id},'home',event)"`;
+  const unit=p.unit.length>2||(list&&fmt(p.toBuyQty).length>2)?`<small>${esc(p.unit)}</small>`:" "+esc(p.unit);
+  const step=`<div class="qstep" onclick="event.stopPropagation()">
+      <button type="button" aria-label="Restar ${name}" onclick="adjust(${p.id},'toBuy',-1,event)">−</button>
+      <span class="qt">${fmt(p.toBuyQty)}${unit}</span>
+      <button type="button" aria-label="Sumar ${name}" onclick="adjust(${p.id},'toBuy',1,event)">+</button></div>`;
+  const add=`<button type="button" class="tobuy" aria-label="Comprar ${name}" onclick="swapTile(${p.id},'buy',event)">Comprar</button>`;
+  const body=list
+    ?(buy?`<button type="button" class="checkbtn" ${got}><span></span></button>`:"")+icon+who+av+(buy?step:add)
+    :`${av}<div class="top">${icon}${who}</div>`+(buy?step+`<button type="button" class="gotbtn" ${got}>Comprado</button>`:add);
+  return `<div class="tile ${buy?"buy":""} ${low?"low":""} ${av?"has-av":""}" onclick="toggleExpand(${p.id},event,'${side}')">${body}</div>`;
 }
 const swappingIds=new Set();
 async function swapTile(id,dir,ev){
@@ -2791,6 +2825,7 @@ function expandedHtml(p){
     </div>
     <div class="rowbtns">
       <button class="btn" onclick="openEdit(${p.id})">✏️ Editar</button>
+      <button class="btn danger" onclick="removeTile(${p.id},event)">🗑 Quitar</button>
       <button class="btn" onclick="toggleExpand(${p.id},event)">Cerrar</button>
     </div>
     <div class="evo" id="evo-${p.id}"><h3>Evolución del precio</h3><p class="muted">Cargando…</p></div>
@@ -7545,6 +7580,7 @@ sbCaptureInviteParam();
 sbMigrateLegacyConfig();
 renderSharedSection();updateSyncBar();
 updateDeptToggleBtn();
+updateItemView();
 refresh().catch(e=>toast(e.message));
 sbHandleAuthReturn().then(async()=>{
   updateTicketQueueBar();
