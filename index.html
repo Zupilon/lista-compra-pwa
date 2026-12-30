@@ -94,6 +94,9 @@ h1{font-size:28px;font-weight:700;letter-spacing:-.02em;margin:0;flex:1;min-widt
   border-radius:999px;padding:6px 16px;min-height:38px;cursor:pointer;text-align:left;
   -webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .listchip .lname{font-size:14px;font-weight:600;white-space:nowrap}
+.cloudic{display:inline-flex;align-items:center;justify-content:center;width:18px;flex:none;font-size:14px;margin-left:-3px}
+.cloudic .spin{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 .listchip.on{background:var(--blue);color:#fff;box-shadow:0 2px 8px rgba(0,122,255,.35)}
 .listtabs.reordering{overflow-x:hidden}
 .listchip.drag-ready{transform:scale(1.03);box-shadow:0 6px 16px rgba(0,0,0,.18);transition:transform .12s ease,box-shadow .12s ease}
@@ -825,7 +828,7 @@ body.kb-typing #bottomBar .navrow{display:none}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v60";
+const APP_VERSION="v61";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -6149,12 +6152,13 @@ async function syncShared(manual){
     if(!await sbEnsureSession())
       throw new Error("Tu sesión ha caducado. Cierra sesión y vuelve a entrar.");
     const tok={gen:sbGen,listId:sbState().list.id};
+    if(manual||sbPendingCount()||tok.listId!==sbLoadedListId){sbBusy=true;renderListTabs()}
     let changed=await sbPull(tok);
     if(isSharedMode()&&sbSyncValid(tok)){
       await sbPush(tok);
       if(sbSyncValid(tok))changed=(await sbPull(tok))||changed;
     }
-    sbStatus={kind:"ok",msg:""};
+    sbStatus={kind:"ok",msg:""};sbLoadedListId=tok.listId;
     const queuedTickets=await processTicketQueue();
     if(queuedTickets.uploaded)changed=true;
     if(changed&&isSharedMode()){
@@ -6168,7 +6172,7 @@ async function syncShared(manual){
     sbStatus={kind:e&&e.offline?"offline":"error",msg:sbFriendlyError(e)};
     if(manual)sbMsg(sbStatus.msg,true);
   }finally{
-    sbSyncing=false;updateSyncBar();sbUpdateStatusLine();
+    sbSyncing=false;sbBusy=false;updateSyncBar();sbUpdateStatusLine();
     if(sbSyncQueued){sbSyncQueued=false;syncShared(false)}
   }
 }
@@ -6192,27 +6196,14 @@ function sbStatusText(){
 function updateSyncBar(){
   renderListTabs();updateAccountAvatar();updateTicketQueueBar();
   const bar=$("syncBar");if(!bar)return;
-  const s=sbState(),u=sbUser();
-  if(!u){bar.classList.add("hidden");bar.textContent="";return}
-  if(s.mode!=="shared"||!s.list){
-    bar.classList.remove("hidden");bar.classList.add("long");
-    if(sbStatus.kind==="loading")bar.textContent="☁️ "+(sbStatus.msg||"Buscando tus listas en la nube…");
-    else if(sbStatus.kind==="error")bar.textContent="⚠️ "+sbStatus.msg+" · toca para reintentar";
-    else if(sbStatus.kind==="offline")bar.textContent="📴 Sin conexión · toca para reintentar";
-    else bar.textContent="☁️ Conectado · toca para sincronizar tus listas";
-    bar.title="Toca para buscar y sincronizar tus listas en la nube";
-    return;
-  }
-  const shared=(s.members||[]).length>1;
-  bar.classList.remove("hidden");
-  const synced=sbStatus.kind!=="loading"&&sbStatus.kind!=="offline"
-    &&sbStatus.kind!=="error"&&!sbPendingCount();
-  bar.classList.toggle("long",!synced);
-  bar.textContent=synced?"☁️ Sincronizado":"☁️ "+sbStatusText();
-  bar.title=(sbStatus.kind==="error"||sbStatus.kind==="offline"
-    ||sbPendingCount()>0)
-    ?"Toca para reintentar la sincronización"
-    :(shared?"Lista compartida en la nube":"Lista guardada en tu cuenta");
+  // El estado normal se ve en la nube de cada lista; aquí solo los problemas.
+  const problem=!!sbUser()&&(sbStatus.kind==="error"||sbStatus.kind==="offline");
+  bar.classList.toggle("hidden",!problem);
+  bar.classList.toggle("long",problem);
+  if(!problem){bar.textContent="";return}
+  bar.textContent=isSharedMode()?sbStatusText()
+    :sbStatus.kind==="offline"?"📴 Sin conexión · toca para reintentar":"⚠️ "+sbStatus.msg+" · toca para reintentar";
+  bar.title="Toca para reintentar la sincronización";
 }
 // Tocar la barra con error o pendientes reintenta y muestra el error
 // exacto; sin pendientes abre la cuenta (también accesible por el
@@ -6445,6 +6436,14 @@ function sharedParticipantsHtml(){
     html+=`<span class="pcirc more" title="${members.length} participantes">+${members.length-5}</span>`;
   return html;
 }
+// Nube junto al nombre de cada lista guardada en la cuenta; en la activa,
+// dos flechas mientras carga o sube cambios (no en la revisión periódica).
+let sbBusy=false,sbLoadedListId=null;
+function cloudIconHtml(active){
+  return active&&(sbBusy||sbStatus.kind==="loading")
+    ?'<span class="cloudic" role="img" aria-label="Sincronizando" title="Sincronizando"><svg class="spin" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4.5M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5M20 20v-4h-4"/></svg></span>'
+    :'<span class="cloudic" role="img" aria-label="En la nube" title="En la nube">☁️</span>';
+}
 function renderListTabs(){
   const box=$("listTabs");if(!box)return;
   const store=loadListsStore(),s=sbState(),u=sbUser();
@@ -6464,7 +6463,7 @@ function renderListTabs(){
     return `<button class="listchip${on?" on":""}" data-list-id="${esc(l.id)}"
       title="Lista ${esc(l.name)}${isMulti?" (compartida)":isCloud?" (guardada en la nube)":""}${on?" (activa: toca para compartir, historial, renombrar o borrar)":""}"
       onclick="onListChip('${esc(l.id)}')">
-      <span class="lname">${esc(l.name)}${isMulti?" 👨‍👩‍👧":""}</span>
+      <span class="lname">${esc(l.name)}${isMulti?" 👨‍👩‍👧":""}</span>${isCloud?cloudIconHtml(on):on&&u&&sbStatus.kind==="loading"?cloudIconHtml(true):""}
       <span class="parts">${partsHtml}</span></button>`;
   }).join("");
   // Compatibilidad por si existe una lista compartida aún no reflejada en store.lists
@@ -6472,7 +6471,7 @@ function renderListTabs(){
     const on=s.mode==="shared";
     html+=`<button class="listchip${on?" on":""}" data-shared="1"
       title="Lista compartida ${esc(s.list.name)}" onclick="onSharedChip()">
-      <span class="lname">${esc(s.list.name)} 👨‍👩‍👧</span>
+      <span class="lname">${esc(s.list.name)} 👨‍👩‍👧</span>${cloudIconHtml(on)}
       <span class="parts">${sharedParticipantsHtml()}</span></button>`;
   }
   html+=`<button class="pluschip" title="Crear una lista nueva" aria-label="Crear una lista nueva" onclick="openCreateList()">+</button>`;
