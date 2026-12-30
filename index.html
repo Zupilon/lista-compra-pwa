@@ -180,6 +180,22 @@ main{padding:14px 16px}
 .view-grid .ic{flex:none;font-size:34px;line-height:1.2}
 .view-grid .av{position:absolute;top:8px;right:8px}
 .view-grid .tile{touch-action:pan-y}
+#grid .tile{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+body.is-dragging{cursor:grabbing;-webkit-user-select:none;user-select:none}
+.dragghost{position:fixed;left:0;top:0;z-index:90;pointer-events:none;opacity:.95}
+.dragghost .tile{box-shadow:0 12px 32px rgba(0,0,0,.28)}
+.dragghost.rows{box-shadow:0 12px 32px rgba(0,0,0,.28)}
+.tile.drag-source{opacity:.35}
+.drop-before{box-shadow:inset 3px 3px 0 var(--blue)!important}
+.drop-after{box-shadow:inset -3px -3px 0 var(--blue)!important}
+.drop-on{outline:3px solid var(--blue);outline-offset:-3px}
+.dragpanel{position:fixed;left:0;right:0;bottom:0;z-index:80;background:var(--card);border-radius:22px 22px 0 0;
+  box-shadow:0 -6px 24px rgba(0,0,0,.2);padding:10px 12px calc(12px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
+.dp-hint{font-size:13px;color:var(--muted);text-align:center;margin-bottom:8px}
+.dp-sides{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.dp-sides div,.dp-depts div{background:var(--fill);border-radius:12px;text-align:center;min-height:44px;line-height:44px}
+.dp-sides div{font-weight:600}
+.dp-depts{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;font-size:21px}
 .view-grid .tile.swiping::after{content:"Eliminar";position:absolute;inset:0;border-radius:inherit;z-index:2;
   display:flex;align-items:center;justify-content:center;background:rgba(217,48,37,.9);color:#fff;font-weight:700}
 .view-grid .top .who{width:100%;flex:none}
@@ -907,7 +923,7 @@ body.recipes-tab main{padding-top:calc(env(safe-area-inset-top) + 14px);max-widt
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v73";
+const APP_VERSION="v74";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -1886,6 +1902,7 @@ function inferDepartment(name){
 }
 function departmentFor(name,savedCategory){
   const cat=String(savedCategory||"").trim();
+  if(cat.startsWith("="))return DEPT_BY_ID.has(cat.slice(1))?cat.slice(1):inferDepartment(name);
   if(!cat||cat==="Auto"||cat==="Despensa"||cat==="Otros")return inferDepartment(name);
   if(cat==="Lácteos")return"Lácteos y huevos";
   if(cat==="Carne y pescado"){
@@ -2327,7 +2344,7 @@ async function api(path,opts={}){
   }else if(path==="/api/products"&&method==="POST"){
     result={product:productOut(createProductLocal(db,data))};saveActiveDb(db);
   }else if(path==="/api/products/reorder"&&method==="POST"){
-    (data.ids||[]).forEach((id,i)=>{const p=db.products.find(x=>x.id===Number(id));if(p&&p.sortOrder!==i){p.sortOrder=i;touchProduct(p)}});
+    (data.ids||[]).forEach((id,i)=>{const p=db.products.find(x=>x.id===Number(id));const at=(data.base||0)+i;if(p&&p.sortOrder!==at){p.sortOrder=at;touchProduct(p)}});
     saveActiveDb(db);result={ok:true};
   }else if(pm){
     const p=findProduct(db,pm[1]),action=pm[2];
@@ -2622,7 +2639,7 @@ function render(){
       items.sort(compareProductsBuyFirst);
       const buyCount=items.filter(x=>x.toBuyQty>0).length;
       const isCollapsed=!q&&collapsedDepts.has(d.id)&&!items.some(x=>x.id===expandedId);
-      parts.push(`<button type="button" class="dept-hdr" aria-expanded="${isCollapsed?"false":"true"}" onclick="toggleDept('${esc(d.id)}')">
+      parts.push(`<button type="button" class="dept-hdr" data-dept="${esc(d.id)}" aria-expanded="${isCollapsed?"false":"true"}" onclick="toggleDept('${esc(d.id)}')">
         <span class="dept-title">${d.icon} ${esc(d.label)}</span>
         <span class="dept-meta">${items.length}${buyCount?` · <span class="dept-buy">${buyCount} comprar</span>`:""} <span class="dept-chev" aria-hidden="true">${isCollapsed?"▸":"▾"}</span></span>
       </button>`);
@@ -2645,7 +2662,8 @@ function sidesOf(p){
 }
 function entriesFor(list){
   return list.flatMap(p=>sidesOf(p).map(side=>({p,side})))
-    .sort((a,b)=>(a.side==="buy"?0:1)-(b.side==="buy"?0:1)||a.p.name.localeCompare(b.p.name,"es"));
+    .sort((a,b)=>(a.side==="buy"?0:1)-(b.side==="buy"?0:1)
+      ||Math.min(0,a.p.sortOrder||0)-Math.min(0,b.p.sortOrder||0)||a.p.name.localeCompare(b.p.name,"es"));
 }
 function entriesHtml(entries){
   // En la vista lista, las filas seguidas van juntas en un mismo bloque.
@@ -2707,6 +2725,7 @@ async function removeSide(id,side,ev){
     sw={tile,pid:e.pointerId,x:e.clientX,y:e.clientY,dx:0,on:false};
   });
   document.addEventListener("pointermove",e=>{
+    if(dragging)sw=null;
     if(!sw||e.pointerId!==sw.pid)return;
     const dx=e.clientX-sw.x,dy=e.clientY-sw.y;
     if(!sw.on){
@@ -2732,6 +2751,159 @@ async function removeSide(id,side,ev){
     if(Date.now()-swipedAt<400&&e.target.closest("#grid")){e.preventDefault();e.stopPropagation()}
   },true);
 })();
+// Dejar pulsado un artículo y arrastrarlo: ordenar, cambiar de departamento,
+// pasarlo entre compra y casa o llevarlo a otra lista.
+let dragging=null,dragEndedAt=0;
+(function(){
+  let arm=null,timer=null;
+  const disarm=()=>{clearTimeout(timer);timer=null;arm=null};
+  document.addEventListener("pointerdown",e=>{
+    disarm();
+    if(dragging||e.button!==0)return;
+    const tile=e.target.closest("#grid .tile[data-id]");
+    if(!tile||e.target.closest("button,.qstep"))return;
+    arm={tile,pid:e.pointerId,x:e.clientX,y:e.clientY};
+    timer=setTimeout(start,420);
+  });
+  function start(){
+    const{tile,pid,x,y}=arm;arm=null;
+    const r=tile.getBoundingClientRect();
+    const ghost=document.createElement("div");
+    ghost.className="dragghost "+(tile.closest(".rows")?"rows":"view-grid");
+    ghost.appendChild(tile.cloneNode(true));
+    ghost.style.width=r.width+"px";
+    document.body.appendChild(ghost);
+    const panel=document.createElement("div");
+    panel.className="dragpanel";
+    panel.innerHTML=`<div class="dp-hint">Suéltalo sobre otro artículo para ordenarlo, o sobre una lista</div>
+      <div class="dp-sides"><div data-drop-side="buy">🛒 Para comprar</div><div data-drop-side="home">🏠 En casa</div></div>
+      <div class="dp-depts">${DEPARTMENTS.map(d=>`<div data-drop-dept="${esc(d.id)}" title="${esc(d.label)}">${d.icon}</div>`).join("")}</div>`;
+    document.body.appendChild(panel);
+    dragging={pid,id:Number(tile.dataset.id),side:tile.dataset.side,ghost,panel,dx:x-r.left,dy:y-r.top,x,y,target:null};
+    document.body.classList.add("is-dragging");
+    tile.classList.add("drag-source");
+    if(navigator.vibrate)navigator.vibrate(15);
+    place();
+    dragging.scroll=setInterval(autoScroll,30);
+  }
+  function dropTarget(x,y){
+    const el=document.elementFromPoint(x,y);if(!el)return null;
+    let t=el.closest("[data-drop-side],[data-drop-dept]");
+    if(t)return{el:t,side:t.dataset.dropSide,dept:t.dataset.dropDept};
+    t=el.closest(".listchip[data-list-id]");
+    if(t)return t.classList.contains("on")?null:{el:t,list:t.dataset.listId};
+    t=el.closest(".dept-hdr[data-dept]");
+    if(t)return{el:t,dept:t.dataset.dept};
+    t=el.closest("#grid .tile[data-id]");
+    if(t){
+      const id=Number(t.dataset.id);if(id===dragging.id)return null;
+      const r=t.getBoundingClientRect();
+      // En la lista manda la altura; en la cuadrícula, el lado de la tarjeta.
+      const after=t.closest(".rows")?y>r.top+r.height/2:x>r.left+r.width/2;
+      return{el:t,tile:id,side:t.dataset.side,after};
+    }
+    return null;
+  }
+  function place(){
+    const d=dragging;
+    d.ghost.style.transform=`translate(${d.x-d.dx}px,${d.y-d.dy}px)`;
+    const t=dropTarget(d.x,d.y);
+    document.querySelectorAll(".drop-on,.drop-before,.drop-after").forEach(x=>x.classList.remove("drop-on","drop-before","drop-after"));
+    d.target=t;
+    if(!t)return;
+    t.el.classList.add(t.tile&&t.side===d.side?(t.after?"drop-after":"drop-before"):"drop-on");
+    const name=t.el.getAttribute("title");
+    d.panel.querySelector(".dp-hint").textContent=t.dept&&name?name:t.list?"Mover a esta lista":
+      t.side&&t.side!==d.side?(t.side==="buy"?"Pasar a la compra":"Pasar a casa"):"Suelta para colocarlo aquí";
+  }
+  function autoScroll(){
+    const d=dragging;if(!d)return;
+    const tabs=$("listTabs"),tr=tabs.getBoundingClientRect();
+    if(d.y>tr.top&&d.y<tr.bottom){
+      if(d.x>innerWidth-40)tabs.scrollLeft+=8;else if(d.x<40)tabs.scrollLeft-=8;else return;
+      place();return;
+    }
+    const main=$("grid").closest("main");
+    const box=main&&main.scrollHeight>main.clientHeight+1&&getComputedStyle(main).overflowY==="auto"?main:document.scrollingElement;
+    const top=Math.max(tr.bottom+50,110),bottom=d.panel.getBoundingClientRect().top;
+    const step=d.y<top&&d.y>tr.bottom?-9:d.y>bottom-50&&d.y<bottom?9:0;
+    if(step){box.scrollTop+=step;place()}
+  }
+  function finish(drop){
+    const d=dragging;if(!d)return;
+    dragging=null;dragEndedAt=Date.now();
+    clearInterval(d.scroll);d.ghost.remove();d.panel.remove();
+    document.body.classList.remove("is-dragging");
+    document.querySelectorAll(".drag-source,.drop-on,.drop-before,.drop-after").forEach(x=>x.classList.remove("drag-source","drop-on","drop-before","drop-after"));
+    if(drop&&d.target)applyDrop(d.id,d.side,d.target).catch(e=>toast(e.message));
+  }
+  document.addEventListener("pointermove",e=>{
+    if(dragging){
+      if(e.pointerId===dragging.pid){dragging.x=e.clientX;dragging.y=e.clientY;place()}
+    }else if(arm&&e.pointerId===arm.pid&&Math.hypot(e.clientX-arm.x,e.clientY-arm.y)>8)disarm();
+  });
+  document.addEventListener("pointerup",e=>{disarm();if(dragging&&e.pointerId===dragging.pid)finish(true)});
+  document.addEventListener("pointercancel",()=>{disarm();finish(false)});
+  // Mientras se arrastra, el dedo no desplaza la página.
+  document.addEventListener("touchmove",e=>{if(dragging&&e.cancelable)e.preventDefault()},{passive:false});
+  document.addEventListener("contextmenu",e=>{if(e.target.closest("#grid .tile"))e.preventDefault()});
+  document.addEventListener("click",e=>{
+    if(Date.now()-dragEndedAt<400){e.preventDefault();e.stopPropagation()}
+  },true);
+})();
+async function applyDrop(id,side,t){
+  const p=byId(id);if(!p)return;
+  if(t.list)return moveToList(id,side,t.list);
+  const sideChange=t.side&&t.side!==side;
+  const targetTile=t.tile?byId(t.tile):null;
+  const dept=t.dept||(targetTile&&groupByDept?departmentFor(targetTile.name,targetTile.category):null);
+  if(dept&&dept!==departmentFor(p.name,p.category)){
+    // «Despensa» y «Otros» se adivinan por el nombre: «=» marca que se eligió a mano.
+    const category=departmentFor(p.name,dept)===dept?dept:"="+dept;
+    const before=p.category;
+    await api(`/api/products/${id}`,{method:"PUT",body:{category}});
+    await refresh();
+    if(!sideChange&&!targetTile)toast(`«${p.name}» → ${(DEPARTMENTS.find(d=>d.id===dept)||{}).label||dept}`,{
+      actionLabel:"Deshacer",duration:5500,
+      onAction:async()=>{await api(`/api/products/${id}`,{method:"PUT",body:{category:before}});await refresh()}});
+  }
+  if(sideChange)return swapTile(id,t.side);
+  if(targetTile){
+    const same=x=>sidesOf(x).includes(side)&&(!groupByDept||departmentFor(x.name,x.category)===departmentFor(targetTile.name,targetTile.category));
+    const ids=entriesFor(visibleProducts().filter(same)).filter(e=>e.side===side).map(e=>e.p.id).filter(x=>x!==id);
+    ids.splice(ids.indexOf(targetTile.id)+(t.after?1:0),0,id);
+    await api("/api/products/reorder",{method:"POST",body:{ids,base:-100000}});
+    await refresh();
+  }
+}
+// Lleva el artículo (o solo el lado arrastrado, si está en los dos) a otra lista.
+async function moveToList(id,side,listId){
+  const source=byId(id);if(!source)return;
+  const both=source.stock>0&&source.toBuyQty>0;
+  const stock=both&&side==="buy"?0:source.stock,toBuy=both&&side==="home"?0:source.toBuyQty;
+  if(isSharedMode())sbMirrorActiveToStore();
+  const store=loadListsStore();
+  const target=store.lists.find(l=>l.id===listId);
+  if(!target||target.id===store.activeListId)return;
+  const u=sbUser(),cloud=!!target.remoteListId;
+  let item=target.db.products.find(x=>normName(x.name)===normName(source.name));
+  const before=item?JSON.parse(JSON.stringify(item)):null;
+  if(item){item.stock+=stock;item.toBuyQty+=toBuy}
+  else{
+    item={...JSON.parse(JSON.stringify(source)),id:target.db.nextProductId++,stock,toBuyQty:toBuy,sortOrder:0};
+    delete item.remoteId;delete item.syncedAt;delete item.updatedBy;
+    if(cloud)item.remoteId=sbUuid();
+    target.db.products.push(item);
+  }
+  item.updatedAt=nowIso();if(cloud&&u)item.updatedBy=u.id;
+  saveListsStore(store);
+  if(both){
+    await api(`/api/products/${id}`,{method:"PUT",body:{[side==="buy"?"toBuyQty":"stock"]:0}});
+  }else await api(`/api/products/${id}`,{method:"DELETE"});
+  await refresh();
+  if(cloud)sbSyncSingleList(listId);
+  toast(`«${source.name}» movido a «${target.name}»`);
+}
 const swappingIds=new Set();
 async function swapTile(id,dir,ev){
   if(ev){ev.stopPropagation();ev.preventDefault()}
@@ -3066,7 +3238,8 @@ async function confirmEdit(){
     const r=readPrice("edit");
     const cat=$("editCat")?$("editCat").value:undefined;
     const body={name:$("editName").value.trim(),unit:$("editUnit").value,minStock:Math.max(0,numOr($("editMin").value,1)),purchasePlace:$("editStore").value.trim(),lastPrice:r.price,priceMode:r.priceMode,priceValue:r.priceValue,priceBags:r.priceBags};
-    if(cat)body.category=cat;
+    const old=byId(currentId);
+    if(cat&&!(old&&cat===departmentFor(old.name,old.category)))body.category=cat;
     await api(`/api/products/${currentId}`,{method:"PUT",body});
     closeModal("editModal");await refresh();
   }catch(e){toast(e.message)}

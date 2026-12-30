@@ -26,6 +26,9 @@ Sin sesión no se intenta conectar a ningún sitio.
   arrastrándolo de derecha a izquierda. «−» y «+» cambian lo que hay en casa en los artículos de
   casa y lo apuntado en los de compra. Un artículo que está en casa y por
   comprar sale repetido; quitar uno deja el otro. Siempre hay «Deshacer».
+- Dejando pulsado un artículo se puede arrastrar: sobre otro artículo para
+  ordenarlo, sobre un departamento para cambiarlo, sobre «Para comprar» o «En
+  casa», o sobre el nombre de otra lista para moverlo.
 - Filtros: Todo / Por comprar / Queda poco / Agotados.
 - Tarjeta expandida con «En casa» y «Comprar» (−/+, escribir la cantidad,
   0 válido en ambos, mitades y unidades kg/g/L/ml/paquete/bolsa…).
