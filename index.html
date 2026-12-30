@@ -497,6 +497,8 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 .navic{font-size:21px;line-height:1.1}
 .toolgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
 header .summaryrow{margin-top:0}
+.navrow .depttoggle,.navrow .depttoggle.on{background:none;border-radius:12px;padding:0;font-size:12px}
+.navrow .depttoggle{color:var(--muted)}.navrow .depttoggle.on{color:var(--blue)}
 body.kb-typing #bottomBar .navrow{display:none}
 @media (max-width:430px){header .iconbtn{width:32px;height:32px;font-size:14px}header .hrow{gap:4px}header h1{font-size:clamp(14px,4.4vw,19px)}}
 @media (max-width:340px){header .h1ic{display:none}header .iconbtn{width:29px;height:29px;font-size:13px}}
@@ -506,7 +508,7 @@ body.kb-typing #bottomBar .navrow{display:none}
 <div class="updatebar" id="updateBar"><span>Hay una versión nueva de la app.</span><button onclick="applyUpdate()">Actualizar</button></div>
 <div id="appView">
 <header>
-  <div class="summaryrow"><button type="button" class="depttoggle on" id="deptToggleBtn" title="Activar o desactivar la agrupación por departamentos" onclick="toggleDeptView()">▤ Departamentos</button><div class="syncbar hidden" id="syncBar" title="Lista compartida" onclick="onSyncBar()"></div><span class="sright"><span class="appver" id="appVersion" title="Versión instalada de la app"></span><button class="updatebtn" id="manualUpdateBtn" title="Buscar y aplicar la última versión sin cerrar la app" onclick="checkForUpdate()">↻ Actualizar</button></span></div>
+  <div class="summaryrow"><div class="syncbar hidden" id="syncBar" title="Lista compartida" onclick="onSyncBar()"></div><span class="sright"><span class="appver" id="appVersion" title="Versión instalada de la app"></span><button class="updatebtn" id="manualUpdateBtn" title="Buscar y aplicar la última versión sin cerrar la app" onclick="checkForUpdate()">↻ Actualizar</button></span></div>
   <div class="queuebar hidden" id="ticketQueueBar" title="Tickets pendientes de subir a la nube" onclick="retryTicketQueue()"></div>
   <div class="listrow">
     <div class="listtabs" id="listTabs"></div>
@@ -571,6 +573,7 @@ body.kb-typing #bottomBar .navrow{display:none}
   </div>
   <nav class="navrow">
     <button type="button" class="navbtn" onclick="openMyRecipes()"><span class="navic">📖</span>Recetas</button>
+    <button type="button" class="navbtn depttoggle on" id="deptToggleBtn" title="Activar o desactivar la agrupación por departamentos" onclick="toggleDeptView()"><span class="navic">▤</span>Departamentos</button>
     <div class="navbtn"><button class="avatar account-avatar" id="accountAvatar" title="Cuenta: iniciar sesión o registrarse" aria-label="Cuenta: iniciar sesión o registrarse" onclick="openAccount()"></button></div>
   </nav>
 </div>
@@ -822,7 +825,7 @@ body.kb-typing #bottomBar .navrow{display:none}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v59";
+const APP_VERSION="v60";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -1819,7 +1822,7 @@ function updateDeptToggleBtn(){
   const b=$("deptToggleBtn");if(!b)return;
   b.classList.toggle("on",groupByDept);
   b.setAttribute("aria-pressed",groupByDept?"true":"false");
-  b.textContent=groupByDept?"▤ Departamentos":"▦ Sin agrupar";
+  b.innerHTML=groupByDept?'<span class="navic">▤</span>Departamentos':'<span class="navic">▦</span>Sin agrupar';
 }
 function toggleDeptView(){
   groupByDept=!groupByDept;
