@@ -664,8 +664,8 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
     <div class="listtabs" id="listTabs"></div>
   </div>
   <div class="filters" id="filters" style="margin-top:6px">
-    <button data-f="all" class="on" onclick="setFilter('all')">Todo <span class="fbadge" id="cntAll">0</span></button>
     <button type="button" class="depticon on" id="deptToggleBtn" title="Agrupar por departamentos" aria-label="Agrupar por departamentos" aria-pressed="true" onclick="toggleDeptView()">▤</button>
+    <button data-f="all" class="on" onclick="setFilter('all')">Todo <span class="fbadge" id="cntAll">0</span></button>
     <button data-f="buy" onclick="setFilter('buy')">Compra <span class="fbadge" id="cntBuy">0</span></button>
     <button data-f="low" onclick="setFilter('low')">Escaso <span class="fbadge" id="cntLow">0</span></button>
     <button data-f="out" onclick="setFilter('out')">Agotados <span class="fbadge" id="cntOut">0</span></button>
@@ -1022,7 +1022,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v91";
+const APP_VERSION="v92";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
