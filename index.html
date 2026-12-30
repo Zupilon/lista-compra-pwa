@@ -994,7 +994,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v83";
+const APP_VERSION="v84";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -5183,10 +5183,7 @@ async function openMyRecipes(){
     const[recipes,lists]=await Promise.all([
       sbFetch("/rest/v1/recipes?select=*&order=name.asc"),
       sbFetch("/rest/v1/lists?select=id,name&order=name.asc")]);
-    mrList=(recipes||[]).map(r=>{
-      const x=MR_EXAMPLES.find(e=>e.name===r.name&&e.steps===r.steps);
-      return x?{...r,country:r.country||x.country,category:r.category||x.category}:r;
-    });mrNames=Object.fromEntries((lists||[]).map(l=>[l.id,l.name]));
+    mrList=recipes||[];mrNames=Object.fromEntries((lists||[]).map(l=>[l.id,l.name]));
     await mrLoadAuthors(mrList);
     mrRenderList();
   }catch(e){
@@ -5210,7 +5207,7 @@ function mrAuthorText(r){
   return name?"Creada por "+name:"";
 }
 function mrShareText(r){
-  if(!r.owner_id)return"Receta de ejemplo";
+  if(!r.owner_id)return"";
   if(!r.list_id)return"🔒 Privada";
   const name=mrNames[r.list_id]||"una lista";
   return r.owner_id===sbUser().id?"👨‍👩‍👧 Compartida con "+name:"👨‍👩‍👧 Compartida contigo en "+name;
@@ -5243,8 +5240,7 @@ function mrRenderList(){
       <span class="mr-info"><b>${esc(r.name)}</b><span class="mr-tags">${mrTags(r)}</span>
       <small class="muted">${[r.servings?r.servings+" raciones":"",r.minutes?r.minutes+" min":"",r.video_url?"▶ vídeo":""].filter(Boolean).map(esc).join(" · ")}<br>${esc(mrShareText(r))}${mrAuthorText(r)?"<br>"+esc(mrAuthorText(r)):""}</small>
       ${mrSel.size?`<small class="mr-hits">Tiene ${hits} de ${mrSel.size} ingredientes elegidos</small>`:""}</span></button>`).join("")+'</div>'
-    :`<p class="muted">${mrList.length?"Ninguna receta coincide con la búsqueda.":"Todavía no has guardado ninguna receta."}</p>`)
-    +(mrExamplesPending().length===MR_EXAMPLES.length?'<div class="rowbtns"><button class="btn" onclick="mrAddExamples(this)">✨ Añadir 5 recetas de ejemplo</button></div>':"");
+    :`<p class="muted">${mrList.length?"Ninguna receta coincide con la búsqueda.":"Todavía no has guardado ninguna receta."}</p>`);
   mrFillPhotos(box);
 }
 function mrAllIngredients(){
@@ -5274,13 +5270,11 @@ function mrPickHome(){
 function mrApplyPick(){mrSel=new Map(mrPickDraft);closeModal("mrPickModal");mrRenderList()}
 function mrClearPick(){mrSel=new Map();mrPickDraft=new Map();closeModal("mrPickModal");mrRenderList()}
 function openRecipeView(id){
-  const r=mrList.find(x=>x.id===id)||calExample(id);if(!r)return;
+  const r=mrList.find(x=>x.id===id);if(!r)return;
   mrCurrent=r;
   mrPortions=r.servings||null;
   const video=/^https:\/\//i.test(r.video_url||"")?r.video_url:"";
   const mine=!!r.owner_id&&!!sbUser()&&r.owner_id===sbUser().id;
-  // Las recetas que trae la app (ejemplos) se pueden borrar, pero no editar.
-  const editable=mine&&!MR_EXAMPLES.some(e=>e.name===r.name&&e.steps===r.steps);
   const box=$("recipeViewBody");
   box.innerHTML=`<h3 style="margin:0 0 4px;overflow-wrap:anywhere">${esc(r.name)}</h3>
     <p class="muted" style="margin:0 0 10px">${[r.servings?r.servings+" raciones":"",r.minutes?r.minutes+" min":""].filter(Boolean).map(esc).join(" · ")} ${esc(mrShareText(r))}</p>
@@ -5292,7 +5286,7 @@ function openRecipeView(id){
     ${mrPortions?`<div class="mr-portions"><span>Raciones</span><button type="button" aria-label="Menos raciones" onclick="mrChangePortions(-1)">−</button><b id="mrPortionsValue"></b><button type="button" aria-label="Más raciones" onclick="mrChangePortions(1)">+</button></div>`:""}
     <div id="mrIngList"></div>
     <label>Preparación</label><div class="mr-steps">${esc(r.steps||"Sin explicación.")}</div>
-    <div class="rowbtns">${editable?`<button class="btn" onclick="openRecipeEdit('${esc(r.id)}')">✏️ Editar</button>`:""}${mine?'<button class="btn danger" onclick="mrDeleteRecipe()">Borrar</button>':""}
+    <div class="rowbtns">${mine?`<button class="btn" onclick="openRecipeEdit('${esc(r.id)}')">✏️ Editar</button>`:""}${mine?'<button class="btn danger" onclick="mrDeleteRecipe()">Borrar</button>':""}
     <button class="btn" onclick="closeModal('recipeViewModal')">Cerrar</button></div>`;
   mrRenderIngredients();
   openModal("recipeViewModal");
@@ -5350,7 +5344,6 @@ function mrPasteIngredients(){
 }
 
 // Recetas de ejemplo, escritas para la app. Se guardan como privadas.
-const mrI=(name,qty,unit)=>({name,qty,unit});
 // ===== Calendario de comidas: desayuno, comida y cena por día =====
 const CAL_MEALS=[["b","Desayuno","☕"],["l","Comida","🍽"],["d","Cena","🌙"]];
 let calView=(()=>{try{return localStorage.getItem("calView")||"week"}catch(e){return"week"}})();
@@ -5373,10 +5366,11 @@ function calMove(n){
 }
 function calToday(){calDate=new Date();calRender()}
 function calOpenDay(key){calDate=calFromKey(key);calSetView("day")}
+const calHasRecipe=x=>!!x.recipeId&&!String(x.recipeId).startsWith("ex:");
 function calMealRows(plan,key){
   return CAL_MEALS.map(([m,label,icon])=>{
     const items=calEntries(plan,key,m).map(x=>`<span class="cal-item">
-      <button type="button" class="cal-name" onclick="calOpenEntry('${key}','${m}','${x.id}')">${esc(x.name)}${x.recipeId?" 📖":""}</button>
+      <button type="button" class="cal-name" onclick="calOpenEntry('${key}','${m}','${x.id}')">${esc(x.name)}${calHasRecipe(x)?" 📖":""}</button>
       <button type="button" class="cal-x" aria-label="Quitar ${esc(x.name)}" onclick="calRemove('${key}','${m}','${x.id}')">✕</button></span>`).join("");
     return `<div class="cal-meal cal-${m}"><span class="cal-label">${icon} ${label}</span>
       <div class="cal-items">${items}</div>
@@ -5421,11 +5415,6 @@ function calRender(){
     <div class="cal-todayrow"><button type="button" onclick="calToday()">Hoy</button></div>
     <button type="button" class="btn cal-import" onclick="document.getElementById('calFile').click()">📷 Rellenar con foto o archivo</button>${body}`;
 }
-// Las recetas de ejemplo valen aunque no se haya iniciado sesión.
-function calExample(id){
-  const x=MR_EXAMPLES.find(e=>"ex:"+e.name===id);
-  return x?{...x,id,owner_id:null,list_id:null}:null;
-}
 async function calLoadRecipes(){
   calRecipesState="";
   if(!await mrLogged()){calRecipesState="Inicia sesión para ver también tus recetas.";return}
@@ -5446,16 +5435,14 @@ async function calPick(key,meal){
   openModal("calAddModal");
   await calLoadRecipes();calRenderPick();
 }
-function calChoices(){
-  const own=new Set(mrList.map(r=>normName(r.name)));
-  return mrList.concat(MR_EXAMPLES.filter(e=>!own.has(normName(e.name))).map(e=>calExample("ex:"+e.name)));
-}
+function calChoices(){return mrList}
 function calRenderPick(){
   const q=$("calSearch").value.trim(),words=normName(q).split(" ").filter(Boolean);
   const list=calChoices().filter(r=>{const n=normName(r.name);return words.every(w=>n.includes(w))});
   $("calChoices").innerHTML=(q?`<button type="button" class="cal-choice free" onclick="calAddFree()">✍️ Añadir «${esc(q)}» sin receta</button>`:"")+
     list.map(r=>`<button type="button" class="cal-choice" data-id="${esc(r.id)}" onclick="calAddRecipe(this.dataset.id)"><span>📖 ${esc(r.name)}</span>
-      <small>${String(r.id).startsWith("ex:")?"Ejemplo":"Mi receta"}${r.minutes?" · "+r.minutes+" min":""}</small></button>`).join("")+
+      <small>${sbUser()&&r.owner_id===sbUser().id?"Mi receta":"Compartida"}${r.minutes?" · "+r.minutes+" min":""}</small></button>`).join("")+
+    (!list.length&&!q&&!calRecipesState?'<p class="muted">Todavía no tienes recetas. Escribe el nombre de un plato arriba para anotarlo.</p>':"")+
     (calRecipesState?`<p class="muted">${esc(calRecipesState)}</p>`:"");
 }
 function calPut(entry){
@@ -5478,9 +5465,9 @@ function calRemove(key,meal,id){
 }
 async function calOpenEntry(key,meal,id){
   const x=calEntries(calLoad(),key,meal).find(e=>e.id===id);if(!x)return;
-  if(!x.recipeId){toast("Anotado sin receta");return}
-  if(!calExample(x.recipeId)&&!mrList.some(r=>r.id===x.recipeId))await calLoadRecipes();
-  if(!calExample(x.recipeId)&&!mrList.some(r=>r.id===x.recipeId)){
+  if(!calHasRecipe(x)){toast("Anotado sin receta");return}
+  if(!mrList.some(r=>r.id===x.recipeId))await calLoadRecipes();
+  if(!mrList.some(r=>r.id===x.recipeId)){
     toast(await mrLogged()?"Esa receta ya no está disponible":"Inicia sesión para ver la receta");return;
   }
   openRecipeView(x.recipeId);
@@ -5559,37 +5546,6 @@ async function calImportApply(){
   calSave(plan);calDate=calFromKey(rows[0].date);calImport=[];
   closeModal("calImportModal");calRender();
   toast(added?`Añadidas ${added} comidas al calendario`:"Todo eso ya estaba en el calendario");
-}
-const MR_EXAMPLES=[
-  {name:"Tortilla de patatas",country:"España",category:"Plato principal",servings:4,minutes:40,
-   ingredients:[mrI("Patata",600,"g"),mrI("Huevos",6,"ud"),mrI("Cebolla",1,"ud"),mrI("Aceite de oliva",150,"ml"),mrI("Sal",5,"g")],
-   steps:"Pela las patatas y la cebolla y córtalas en láminas finas.\nPóchalas a fuego suave en el aceite hasta que estén tiernas y escúrrelas.\nBate los huevos con la sal y mézclalos con la patata.\nCuaja en la sartén unos 3 minutos, da la vuelta y cuaja por el otro lado."},
-  {name:"Lentejas con verduras",country:"España",category:"Guiso",servings:4,minutes:50,
-   ingredients:[mrI("Lentejas",320,"g"),mrI("Zanahoria",2,"ud"),mrI("Cebolla",1,"ud"),mrI("Pimiento verde",1,"ud"),mrI("Tomate",2,"ud"),mrI("Ajo",2,"ud"),mrI("Aceite de oliva",30,"ml")],
-   steps:"Pica la cebolla, el ajo y el pimiento y sofríelos en el aceite.\nAñade la zanahoria en rodajas y el tomate rallado.\nIncorpora las lentejas y cubre con agua.\nCuece a fuego suave unos 35 minutos y ajusta de sal."},
-  {name:"Pasta con atún y tomate",country:"Italia",category:"Pasta",servings:2,minutes:20,
-   ingredients:[mrI("Pasta",200,"g"),mrI("Atún",2,"lata"),mrI("Tomate frito",200,"g"),mrI("Cebolla",1,"ud"),mrI("Queso rallado",40,"g")],
-   steps:"Cuece la pasta en agua con sal.\nSofríe la cebolla picada, añade el tomate y el atún escurrido y calienta 5 minutos.\nMezcla con la pasta escurrida y reparte el queso por encima."},
-  {name:"Ensalada mixta",country:"España",category:"Ensalada",servings:2,minutes:10,
-   ingredients:[mrI("Lechuga",1,"ud"),mrI("Tomate",2,"ud"),mrI("Huevos",2,"ud"),mrI("Atún",1,"lata"),mrI("Aceitunas",50,"g"),mrI("Aceite de oliva",30,"ml")],
-   steps:"Cuece los huevos 10 minutos, enfríalos y pélalos.\nLava y trocea la lechuga y el tomate.\nAñade el atún, las aceitunas y el huevo en cuartos.\nAliña con aceite, vinagre y sal."},
-  {name:"Arroz con pollo",country:"España",category:"Arroz",servings:4,minutes:45,
-   ingredients:[mrI("Arroz",320,"g"),mrI("Pollo",600,"g"),mrI("Pimiento rojo",1,"ud"),mrI("Cebolla",1,"ud"),mrI("Tomate",2,"ud"),mrI("Caldo de pollo",1,"L"),mrI("Aceite de oliva",40,"ml")],
-   steps:"Dora el pollo troceado en el aceite y resérvalo.\nSofríe la cebolla y el pimiento y añade el tomate rallado.\nDevuelve el pollo, incorpora el arroz y vierte el caldo caliente.\nCuece unos 18 minutos y deja reposar 5."}
-];
-function mrExamplesPending(){
-  const u=sbUser();
-  return MR_EXAMPLES.filter(x=>!mrList.some(r=>r.owner_id===u.id&&r.name===x.name));
-}
-async function mrAddExamples(btn){
-  btn.disabled=true;
-  try{
-    if(!await mrLogged())throw new Error("Inicia sesión para guardar");
-    const body=mrExamplesPending().map(x=>({...x,list_id:null}));
-    if(body.length)await sbFetch("/rest/v1/recipes",{method:"POST",headers:{"Prefer":"return=minimal"},body});
-    toast(`Añadidas ${body.length} recetas de ejemplo`);
-    await openMyRecipes();
-  }catch(e){toast(e.message);btn.disabled=false}
 }
 async function mrAddMissing(){
   const actions=[...$("recipeViewBody").querySelectorAll(".mr-check:checked")].map(c=>mrMissing[Number(c.value)])
