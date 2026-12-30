@@ -1000,7 +1000,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v86";
+const APP_VERSION="v87";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -5397,7 +5397,15 @@ function calCardHtml(r){
     ${ings?`<label>Ingredientes</label><ul>${ings}</ul>`:""}
     <label>Preparación</label><div class="mr-steps">${esc(r.steps||"Sin explicación.")}</div>
     <button type="button" class="btn primary" data-id="${esc(r.id)}" onclick="openRecipeView(this.dataset.id)">🛒 Añadir a la compra</button>
+    <button type="button" class="btn" onclick="calCloseCard()">▲ Recoger</button>
   </div>`;
+}
+function calCloseCard(){
+  const row=document.querySelector(".cal-card")?.previousElementSibling;
+  calOpenCard="";calRender();
+  // Que no se pierda de vista la comida desde la que se abrió.
+  const open=row&&[...document.querySelectorAll(".cal-add")].find(b=>b.getAttribute("aria-label")===row.querySelector(".cal-add")?.getAttribute("aria-label"));
+  if(open)open.closest(".cal-meal").scrollIntoView({block:"nearest"});
 }
 const calHasRecipe=x=>!!x.recipeId&&!String(x.recipeId).startsWith("ex:");
 function calMealRows(plan,key){
