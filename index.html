@@ -498,6 +498,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 .navrow{display:flex;align-items:center;margin-top:8px;max-width:720px;margin-left:auto;margin-right:auto}
 .navbtn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:40px;border:none;background:none;font-size:12px;font-weight:600;color:var(--blue);cursor:pointer}
 .navic{font-size:21px;line-height:1.1}
+.verrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;font-size:14px;color:var(--muted)}
 .toolgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
 header .summaryrow{margin-top:0}
 .navrow .depttoggle,.navrow .depttoggle.on{background:none;border-radius:12px;padding:0;font-size:12px}
@@ -511,7 +512,7 @@ body.kb-typing #bottomBar .navrow{display:none}
 <div class="updatebar" id="updateBar"><span>Hay una versión nueva de la app.</span><button onclick="applyUpdate()">Actualizar</button></div>
 <div id="appView">
 <header>
-  <div class="summaryrow"><div class="syncbar hidden" id="syncBar" title="Lista compartida" onclick="onSyncBar()"></div><span class="sright"><span class="appver" id="appVersion" title="Versión instalada de la app"></span><button class="updatebtn" id="manualUpdateBtn" title="Buscar y aplicar la última versión sin cerrar la app" onclick="checkForUpdate()">↻ Actualizar</button></span></div>
+  <div class="syncbar hidden" id="syncBar" title="Lista compartida" onclick="onSyncBar()"></div>
   <div class="queuebar hidden" id="ticketQueueBar" title="Tickets pendientes de subir a la nube" onclick="retryTicketQueue()"></div>
   <div class="listrow">
     <div class="listtabs" id="listTabs"></div>
@@ -762,7 +763,7 @@ body.kb-typing #bottomBar .navrow{display:none}
   • Con <b>+</b> y <b>−</b> sumas de <b>1 en 1</b>; <b>deja pulsado</b> el botón para elegir <b>0,5, 1, 2 o 5</b>. Tocando el número puedes escribir la cantidad que quieras.<br>
   • Con 📷 escaneas un ticket (o lo escribes a mano) y revisas tienda, dirección, fecha, total y líneas antes de guardar. Guardar el ticket <b>no añade productos a la lista ni cambia «En casa» o «Comprar»</b>: deja la compra en el historial y alimenta el histórico de precios de cada producto (también de productos que aún no están en la lista: al buscarlos o crearlos después verás sus precios). Con sesión, los tickets se guardan en la <b>nube</b> para crear la base de datos de precios; sin sesión o sin conexión quedan en cola en el teléfono y se suben al iniciar sesión, con aviso visible. Para leer la foto con IA: con sesión se usa la <b>IA central gratuita</b> (sin clave tuya); sin sesión, puedes guardar aquí abajo tu propia clave gratuita de Gemini como alternativa.<br>
   • Añade esta página a la <b>pantalla de inicio</b> desde Safari (Compartir → Añadir a pantalla de inicio) y se abrirá como una app.<br>
-  • Con <b>↻ Actualizar</b>, junto al resumen, buscas y aplicas la última versión sin cerrar la app.<br>
+  • Con <b>↻ Actualizar</b>, dentro del círculo de tu cuenta, buscas y aplicas la última versión sin cerrar la app.<br>
   • Arriba, donde antes ponía «Productos», están tus <b>listas</b> (Casa, Trabajo…): toca una para cambiar, el <b>+</b> crea otra. Junto al nombre ves los <b>círculos de quienes participan</b> y tocando la lista activa (o dejándola pulsada) se abre su menú: renombrar, <b>compartir</b>, <b>historial</b> o borrar. Cada lista tiene sus productos y su historial.<br>
   • El <b>historial</b> de la lista activa está en su menú (toca el nombre de la lista → <b>🕘 Historial</b>) y también en el botón de aquí abajo: ahí descargas Excel/CSV y la <b>copia de datos</b> de todas tus listas.<br>
   • El <b>círculo de abajo a la derecha</b> es tu cuenta: sin sesión muestra una persona y al tocarlo puedes iniciar sesión o registrarte; con sesión muestra tus iniciales. Tocando el nombre de la lista activa → <b>↗ Compartir</b> invitas a tu lista por nombre de usuario, por correo o con un enlace para WhatsApp y otras apps.<br>
@@ -796,6 +797,7 @@ body.kb-typing #bottomBar .navrow{display:none}
     <button class="btn" onclick="closeModal('accountModal');openInfo()">ⓘ Información</button>
   </div>
   <div id="accountSection"></div>
+  <div class="verrow"><span>Versión <span class="appver" id="appVersion" title="Versión instalada de la app"></span></span><button class="updatebtn" id="manualUpdateBtn" title="Buscar y aplicar la última versión sin cerrar la app" onclick="checkForUpdate()">↻ Actualizar</button></div>
   <div class="rowbtns"><button class="btn" onclick="closeModal('accountModal')">Cerrar</button></div>
 </div></div>
 
@@ -828,7 +830,7 @@ body.kb-typing #bottomBar .navrow{display:none}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v61";
+const APP_VERSION="v62";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
