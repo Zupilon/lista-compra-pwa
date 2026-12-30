@@ -504,6 +504,10 @@ header .summaryrow{margin-top:0}
 .navrow .depttoggle,.navrow .depttoggle.on{background:none;border-radius:12px;padding:0;font-size:12px}
 .navrow .depttoggle{color:var(--muted)}.navrow .depttoggle.on{color:var(--blue)}
 body.kb-typing #bottomBar .navrow{display:none}
+body.recipes-tab header,body.recipes-tab #deptToggleBtn,body.recipes-tab .freqwrap,body.recipes-tab .searchrow{display:none}
+body.recipes-tab{padding-bottom:90px}
+body.recipes-tab main{padding-top:calc(env(safe-area-inset-top) + 14px);max-width:720px;margin:0 auto}
+#recipesView h2{margin:0 0 12px;font-size:26px}
 @media (max-width:430px){header .iconbtn{width:32px;height:32px;font-size:14px}header .hrow{gap:4px}header h1{font-size:clamp(14px,4.4vw,19px)}}
 @media (max-width:340px){header .h1ic{display:none}header .iconbtn{width:29px;height:29px;font-size:13px}}
 </style>
@@ -539,6 +543,14 @@ body.kb-typing #bottomBar .navrow{display:none}
       <button class="btn" onclick="document.getElementById('backupFile').click()">↩ Restaurar copia</button>
     </div>
     <ul id="histList" class="hist"></ul>
+  </div>
+  <div id="recipesView" class="hidden">
+    <h2>📖 Mis recetas</h2>
+    <div class="toolgrid">
+      <button class="btn" onclick="openRecipe()">🍳 Subir receta</button>
+      <button class="btn" onclick="openCook()">👨‍🍳 Crear con lo de casa</button>
+    </div>
+    <div id="myRecipesBody"></div>
   </div>
   <p id="emptyMsg" class="muted hidden" style="text-align:center;padding:24px">No hay artículos aquí. Añade el primero desde la barra de abajo.</p>
 </main>
@@ -577,7 +589,7 @@ body.kb-typing #bottomBar .navrow{display:none}
   </div>
   <nav class="navrow">
     <button type="button" class="navbtn depttoggle on" id="deptToggleBtn" title="Activar o desactivar la agrupación por departamentos" onclick="toggleDeptView()"><span class="navic">▤</span>Departamentos</button>
-    <button type="button" class="navbtn" onclick="openMyRecipes()"><span class="navic">📖</span>Recetas</button>
+    <button type="button" class="navbtn" id="recNav" onclick="tab==='recipes'?setTab('products'):openMyRecipes()"><span class="navic">📖</span>Recetas</button>
     <div class="navbtn"><button class="avatar account-avatar" id="accountAvatar" title="Cuenta: iniciar sesión o registrarse" aria-label="Cuenta: iniciar sesión o registrarse" onclick="openAccount()"></button></div>
   </nav>
 </div>
@@ -620,15 +632,6 @@ body.kb-typing #bottomBar .navrow{display:none}
   <div class="rowbtns"><button class="btn" onclick="closeModal('recipeModal')">Cerrar</button></div>
 </div></div>
 
-
-<div class="modal" id="myRecipesModal"><div class="sheet">
-  <h2>📖 Mis recetas</h2>
-  <div class="toolgrid">
-    <button class="btn" onclick="closeModal('myRecipesModal');openRecipe()">🍳 Subir receta</button>
-    <button class="btn" onclick="closeModal('myRecipesModal');openCook()">👨‍🍳 Crear con lo de casa</button>
-  </div>
-  <div id="myRecipesBody"></div>
-</div></div>
 
 <div class="modal" id="recipeViewModal"><div class="sheet">
   <h2>🍽 Receta</h2>
@@ -830,7 +833,7 @@ body.kb-typing #bottomBar .navrow{display:none}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v63";
+const APP_VERSION="v64";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -2809,10 +2812,19 @@ document.addEventListener("click",e=>{
   const panel=$("addPanel");
   if(!panel.classList.contains("hidden")&&!e.target.closest("#bottomBar"))panel.classList.add("hidden");
 });
+// En Recetas: sin listas ni buscador, y el botón de Recetas pasa a ser «Listas».
+function updateRecipesTab(){
+  const on=tab==="recipes";
+  document.body.classList.toggle("recipes-tab",on);
+  $("recipesView").classList.toggle("hidden",!on);
+  $("recNav").innerHTML=on?'<span class="navic">📋</span>Listas':'<span class="navic">📖</span>Recetas';
+  if(on){expandedId=null;$("addPanel").classList.add("hidden");window.scrollTo(0,0)}
+}
 function setTab(t){tab=t;
   $("grid").classList.toggle("hidden",t!=="products");$("historyView").classList.toggle("hidden",t!=="history");
   $("filters").classList.toggle("hidden",t!=="products");
-  $("bottomBar").classList.toggle("hidden",t!=="products");
+  $("bottomBar").classList.toggle("hidden",t==="history");
+  updateRecipesTab();
   render();if(t==="history")loadHistory()}
 function setFilter(f){filter=f;document.querySelectorAll("#filters button").forEach(b=>b.classList.toggle("on",b.dataset.f===f));render()}
 function byId(id){return products.find(p=>p.id===id)}
@@ -3331,6 +3343,7 @@ function showProduct(id){
   tab="products";
   $("grid").classList.remove("hidden");$("historyView").classList.add("hidden");
   $("filters").classList.remove("hidden");$("bottomBar").classList.remove("hidden");
+  updateRecipesTab();
   filter="all";
   document.querySelectorAll("#filters button").forEach(b=>b.classList.toggle("on",b.dataset.f==="all"));
   expandedId=id;render();
@@ -4693,10 +4706,10 @@ function mrFillPhotos(root){
   });
 }
 async function openMyRecipes(){
-  closeModal("recipeModal");openModal("myRecipesModal");
+  closeModal("recipeModal");setTab("recipes");
   const box=$("myRecipesBody");
   if(!await mrLogged()){
-    box.innerHTML='<p class="muted">Para guardar recetas necesitas iniciar sesión.</p><div class="rowbtns"><button class="btn primary" onclick="closeModal(\'myRecipesModal\');openAccount()">Iniciar sesión</button></div>';
+    box.innerHTML='<p class="muted">Para guardar recetas necesitas iniciar sesión.</p><div class="rowbtns"><button class="btn primary" onclick="openAccount()">Iniciar sesión</button></div>';
     return;
   }
   box.innerHTML='<p class="muted">Cargando…</p>';
@@ -4761,7 +4774,7 @@ async function mrAddMissing(){
   if(!actions.length){toast("No hay nada marcado para añadir");return}
   try{
     const d=await api("/api/ai/apply",{method:"POST",body:{actions}});
-    closeModal("recipeViewModal");closeModal("myRecipesModal");
+    closeModal("recipeViewModal");
     setTab("products");setFilter("buy");
     toast(`Añadido a la compra (${d.applied})`);
     await refresh();
