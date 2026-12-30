@@ -932,7 +932,7 @@ body.recipes-tab main{padding-top:calc(env(safe-area-inset-top) + 14px);max-widt
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v76";
+const APP_VERSION="v77";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -7074,7 +7074,9 @@ async function slideToList(id,dir,from=0,page){
   try{
     if(!matchMedia("(prefers-reduced-motion:reduce)").matches){
       page=page||listPage(target);
-      const opts={duration:260,easing:"cubic-bezier(.2,.8,.2,1)",fill:"forwards"};
+      // Cuanto más camino quede, más tarda; arranca y frena sin tirones.
+      const left=Math.max(0,1-Math.abs(from)/w);
+      const opts={duration:Math.round(320+260*left),easing:from?"cubic-bezier(.25,.6,.3,1)":"cubic-bezier(.45,.05,.25,1)",fill:"forwards"};
       const move=(el,a,b)=>el.animate([{transform:`translateX(${a}px)`},{transform:`translateX(${b}px)`}],opts);
       out=move(grid,from,-dir*w);
       await move(page,dir*w+from,0).finished;
@@ -7094,7 +7096,7 @@ async function slideToList(id,dir,from=0,page){
   function cancel(){
     if(!sw)return;const s=sw;sw=null;
     if(!s.page)return;
-    const grid=$("grid"),opts={duration:200,easing:"ease-out"};
+    const grid=$("grid"),opts={duration:320,easing:"cubic-bezier(.25,.6,.3,1)"};
     grid.animate([{transform:grid.style.transform},{transform:"translateX(0)"}],opts);grid.style.transform="";
     s.page.animate([{transform:s.page.style.transform},{transform:`translateX(${s.dir*innerWidth}px)`}],opts)
       .finished.then(()=>s.page.remove(),()=>s.page.remove());
