@@ -578,11 +578,16 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 .verrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;font-size:14px;color:var(--muted)}
 .toolgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
 header .summaryrow{margin-top:0}
-.navrow .depttoggle,.navrow .depttoggle.on{background:none;border-radius:12px;padding:0;font-size:12px}
-.navrow .depttoggle{color:var(--muted)}.navrow .depttoggle.on{color:var(--blue)}
+.navrow .navbtn{color:var(--muted);border-radius:14px;margin:0 3px;padding:3px 0;-webkit-tap-highlight-color:transparent}
+.navrow .navbtn.on{color:var(--blue);font-weight:800;background:rgba(0,122,255,.14)}
+.navrow .navbtn .navic{filter:grayscale(1);opacity:.6}
+.navrow .navbtn.on .navic{filter:none;opacity:1}
+.filters .depticon{padding:5px 10px;font-size:15px;line-height:1;color:var(--muted)}
+.filters .depticon.on{background:rgba(0,122,255,.14);color:var(--blue)}
 body.kb-typing #bottomBar .navrow{display:none}
-body.recipes-tab header,body.recipes-tab #deptToggleBtn,body.recipes-tab .freqwrap,body.recipes-tab .searchrow,
-body.cal-tab header,body.cal-tab #deptToggleBtn,body.cal-tab .freqwrap,body.cal-tab .searchrow{display:none}
+body.recipes-tab header,body.recipes-tab .freqwrap,body.recipes-tab .searchrow,
+body.cal-tab header,body.cal-tab .freqwrap,body.cal-tab .searchrow,
+body.hist-tab .freqwrap,body.hist-tab .searchrow,body.hist-tab #addPanel{display:none}
 body.recipes-tab main,body.cal-tab main{padding-top:calc(env(safe-area-inset-top) + 14px);max-width:720px;margin:0 auto}
 .cal-nav{display:flex;align-items:center;gap:8px;margin:12px 0 4px;text-align:center}
 .cal-nav b{flex:1;font-size:17px}
@@ -660,8 +665,9 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
   </div>
   <div class="filters" id="filters" style="margin-top:6px">
     <button data-f="all" class="on" onclick="setFilter('all')">Todo <span class="fbadge" id="cntAll">0</span></button>
-    <button data-f="buy" onclick="setFilter('buy')">Por comprar <span class="fbadge" id="cntBuy">0</span></button>
-    <button data-f="low" onclick="setFilter('low')">Queda poco <span class="fbadge" id="cntLow">0</span></button>
+    <button type="button" class="depticon on" id="deptToggleBtn" title="Agrupar por departamentos" aria-label="Agrupar por departamentos" aria-pressed="true" onclick="toggleDeptView()">▤</button>
+    <button data-f="buy" onclick="setFilter('buy')">Compra <span class="fbadge" id="cntBuy">0</span></button>
+    <button data-f="low" onclick="setFilter('low')">Escaso <span class="fbadge" id="cntLow">0</span></button>
     <button data-f="out" onclick="setFilter('out')">Agotados <span class="fbadge" id="cntOut">0</span></button>
   </div>
 </header>
@@ -702,7 +708,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
   <div class="panel hidden" id="addPanel">
     <button class="sheet-close panel-close" type="button" aria-label="Cerrar ajustes" title="Cerrar ajustes" onclick="togglePanel()">✕</button>
     <div class="seg">
-      <button id="segBuy" class="on" onclick="setDest('buy')">Por comprar</button>
+      <button id="segBuy" class="on" onclick="setDest('buy')">Compra</button>
       <button id="segHome" onclick="setDest('home')">En casa</button>
     </div>
     <div class="cols">
@@ -730,9 +736,9 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
     <button type="button" class="iconbtn addbtn" title="Añadir" aria-label="Añadir" onpointerdown="event.preventDefault()" onclick="$('search').value.trim()?confirmSearch():togglePanel()">+</button>
   </div>
   <nav class="navrow">
-    <button type="button" class="navbtn depttoggle on" id="deptToggleBtn" title="Activar o desactivar la agrupación por departamentos" onclick="toggleDeptView()"><span class="navic">▤</span>Departamentos</button>
-    <button type="button" class="navbtn" id="recNav" onclick="tab==='recipes'?setTab('products'):openMyRecipes()"><span class="navic">📖</span>Recetas</button>
-    <button type="button" class="navbtn" id="calNav" onclick="tab==='calendar'?setTab('products'):openCalendar()"><span class="navic">📅</span>Calendario</button>
+    <button type="button" class="navbtn on" id="listNav" aria-current="page" onclick="goLists()"><span class="navic">📋</span>Listas</button>
+    <button type="button" class="navbtn" id="recNav" onclick="openMyRecipes()"><span class="navic">📖</span>Recetas</button>
+    <button type="button" class="navbtn" id="calNav" onclick="openCalendar()"><span class="navic">📅</span>Calendario</button>
     <div class="navbtn"><button class="avatar account-avatar" id="accountAvatar" title="Cuenta: iniciar sesión o registrarse" aria-label="Cuenta: iniciar sesión o registrarse" onclick="openAccount()"></button></div>
   </nav>
 </div>
@@ -1016,7 +1022,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v89";
+const APP_VERSION="v90";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -2014,7 +2020,7 @@ function updateDeptToggleBtn(){
   const b=$("deptToggleBtn");if(!b)return;
   b.classList.toggle("on",groupByDept);
   b.setAttribute("aria-pressed",groupByDept?"true":"false");
-  b.innerHTML=groupByDept?'<span class="navic">▤</span>Departamentos':'<span class="navic">▦</span>Sin agrupar';
+  b.textContent=groupByDept?"▤":"▦";
 }
 function toggleDeptView(){
   groupByDept=!groupByDept;
@@ -2776,7 +2782,7 @@ function tileHtml(p,side){
   const buy=side==="buy",name=esc(p.name),list=itemView==="list";
   const low=!buy&&p.stock<=p.minStock;
   const have=`${fmt(p.stock)} ${esc(p.unit)}`;
-  const sub=buy?(p.stock<=0?"No queda":`En casa: ${have}`):p.stock<=0?"No queda":low?"queda poco":"en casa";
+  const sub=buy?(p.stock<=0?"No queda":`En casa: ${have}`):p.stock<=0?"No queda":low?"escaso":"en casa";
   const av=avatarHtml(p),icon=`<div class="ic">${productIconHtml(p.name,p.icon)}</div>`;
   const who=`<div class="who"><div class="nm">${name}</div><div class="sub">${sub}</div></div>`;
   const got=`aria-label="Comprado: pasar ${name} a casa" onclick="swapTile(${p.id},'home',event)"`;
@@ -2870,7 +2876,7 @@ let dragging=null,dragEndedAt=0;
     const panel=document.createElement("div");
     panel.className="dragpanel";
     panel.innerHTML=`<div class="dp-hint">Suéltalo sobre otro artículo para ordenarlo, o sobre una lista</div>
-      <div class="dp-sides"><div data-drop-side="buy">🛒 Para comprar</div><div data-drop-side="home">🏠 En casa</div></div>
+      <div class="dp-sides"><div data-drop-side="buy">🛒 Compra</div><div data-drop-side="home">🏠 En casa</div></div>
       <div class="dp-depts">${DEPARTMENTS.map(d=>`<div data-drop-dept="${esc(d.id)}" title="${esc(d.label)}">${d.icon}</div>`).join("")}</div>`;
     document.body.appendChild(panel);
     dragging={pid,id:Number(tile.dataset.id),side:tile.dataset.side,ghost,panel,dx:x-r.left,dy:y-r.top,x,y,target:null,moved:false,movedAt:0};
@@ -3259,17 +3265,23 @@ function updateRecipesTab(){
   document.body.classList.toggle("cal-tab",cal);
   $("recipesView").classList.toggle("hidden",!on);
   $("calendarView").classList.toggle("hidden",!cal);
-  $("recNav").innerHTML=on?'<span class="navic">📋</span>Listas':'<span class="navic">📖</span>Recetas';
-  $("calNav").innerHTML=cal?'<span class="navic">📋</span>Listas':'<span class="navic">📅</span>Calendario';
+  document.body.classList.toggle("hist-tab",tab==="history");
+  for(const[id,active]of[["listNav",tab==="products"],["recNav",on],["calNav",cal]]){
+    $(id).classList.toggle("on",active);
+    if(active)$(id).setAttribute("aria-current","page");else $(id).removeAttribute("aria-current");
+  }
   if(on||cal){expandedId=null;$("addPanel").classList.add("hidden");document.querySelector("main").scrollTop=0}
+}
+function goLists(){
+  if(tab==="products")document.querySelector("main").scrollTo({top:0,behavior:"smooth"});
+  else setTab("products");
 }
 function setTab(t){tab=t;
   $("grid").classList.toggle("hidden",t!=="products");$("historyView").classList.toggle("hidden",t!=="history");
   $("filters").classList.toggle("hidden",t!=="products");
-  $("bottomBar").classList.toggle("hidden",t==="history");
   updateRecipesTab();
   render();if(t==="history")loadHistory()}
-function setFilter(f){filter=f;document.querySelectorAll("#filters button").forEach(b=>b.classList.toggle("on",b.dataset.f===f));render()}
+function setFilter(f){filter=f;document.querySelectorAll("#filters button[data-f]").forEach(b=>b.classList.toggle("on",b.dataset.f===f));render()}
 function byId(id){return products.find(p=>p.id===id)}
 
 async function adjust(id,field,dir,ev,amount){
@@ -3789,7 +3801,7 @@ function showProduct(id){
   $("filters").classList.remove("hidden");$("bottomBar").classList.remove("hidden");
   updateRecipesTab();
   filter="all";
-  document.querySelectorAll("#filters button").forEach(b=>b.classList.toggle("on",b.dataset.f==="all"));
+  document.querySelectorAll("#filters button[data-f]").forEach(b=>b.classList.toggle("on",b.dataset.f==="all"));
   expandedId=id;render();
   scheduleCenterExpanded(id);
 }
