@@ -176,10 +176,18 @@ main{padding:14px 16px}
   font-size:16px;font-weight:600;cursor:pointer}
 /* Vista cuadrícula */
 .view-grid .tile{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:22px;box-shadow:var(--shadow)}
-.view-grid .top{display:flex;align-items:center;gap:10px;flex:1}
+.view-grid .top{display:flex;flex-direction:column;align-items:flex-start;gap:4px;flex:1}
 .view-grid .ic{flex:none;font-size:34px;line-height:1.2}
-.view-grid .av{position:absolute;top:8px;right:8px}
-.view-grid .tile.has-av .top{padding-right:14px}
+.view-grid .av{position:absolute;top:8px;right:38px}
+.view-grid .top .who{width:100%;flex:none}
+@media (max-width:350px){
+  .view-grid .tile{padding:10px}
+  .view-grid .tile .nm{font-size:15px}
+  .view-grid .qstep button{width:36px}
+}
+.delbtn{position:absolute;top:2px;right:2px;width:36px;height:36px;border:none;background:transparent;padding:0;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:1}
+.delbtn span{width:24px;height:24px;border-radius:50%;background:var(--fill);color:var(--muted);font-size:17px;line-height:24px}
 .gotbtn{min-height:44px;border:none;border-radius:14px;background:var(--orange);color:#2b1600;
   font-size:16px;font-weight:700;cursor:pointer}
 /* Vista lista */
@@ -187,11 +195,16 @@ main{padding:14px 16px}
 .rows .tile{display:flex;align-items:center;gap:8px;min-height:68px;padding:8px 8px 8px 16px}
 .rows .tile.buy{padding-left:4px;gap:4px}
 .rows .tile+.tile{border-top:.5px solid var(--line)}
+.rows .tile{touch-action:pan-y}
+.rows .tile.swiping::after{content:"Eliminar";position:absolute;left:100%;top:0;bottom:0;width:100%;
+  display:flex;align-items:center;padding-left:18px;background:#d93025;color:#fff;font-weight:700}
 .rows .ic{flex:none;width:36px;font-size:27px;line-height:1.25;text-align:center}
 .rows .av{flex:none}
-.rows .tobuy{flex:none;padding:0 16px;font-size:15px}
+.rows .tobuy{flex:none;width:40px;padding:0;font-size:19px}
 .rows .qstep{flex:none}
-.rows .qstep .qt{width:46px;font-size:16px}
+.rows .qstep .qt{width:34px;font-size:16px}
+.rows .qstep button{width:34px}
+.rows .tile .nm{font-size:16px}
 .checkbtn{width:48px;height:48px;flex:none;border:none;background:transparent;padding:0;cursor:pointer;
   display:flex;align-items:center;justify-content:center}
 .checkbtn span{width:26px;height:26px;border:2.5px solid var(--orange);border-radius:50%}
@@ -199,9 +212,11 @@ main{padding:14px 16px}
 @media (max-width:350px){
   .rows .tile.buy{gap:2px}
   .checkbtn{width:40px}
-  .rows .ic{width:30px;font-size:23px}
-  .rows .tile .nm{font-size:16px}
-  .rows .qstep button{width:36px}
+  .rows .tile{padding-left:8px;gap:4px}
+  .rows .ic{width:24px;font-size:20px}
+  .rows .tile .nm{font-size:14px}
+  .rows .qstep button{width:32px}
+  .rows .tobuy{width:36px}
 }
 .hist .who{display:inline-flex;width:20px;height:20px;border-radius:50%;color:#fff;
   font-size:10px;font-weight:600;align-items:center;justify-content:center;
@@ -892,7 +907,7 @@ body.recipes-tab main{padding-top:calc(env(safe-area-inset-top) + 14px);max-widt
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v71";
+const APP_VERSION="v72";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -2649,21 +2664,76 @@ function tileHtml(p,side){
   const buy=side==="buy",name=esc(p.name),list=itemView==="list";
   const low=!buy&&p.stock<=p.minStock;
   const have=`${fmt(p.stock)} ${esc(p.unit)}`;
-  const sub=p.stock<=0?"No queda":buy?`En casa: ${have}`:low?`${have} · queda poco`:have;
+  const sub=buy?(p.stock<=0?"No queda":`En casa: ${have}`):p.stock<=0?"No queda":low?"queda poco":"en casa";
   const av=avatarHtml(p),icon=`<div class="ic">${productIconHtml(p.name,p.icon)}</div>`;
   const who=`<div class="who"><div class="nm">${name}</div><div class="sub">${sub}</div></div>`;
   const got=`aria-label="Comprado: pasar ${name} a casa" onclick="swapTile(${p.id},'home',event)"`;
-  const unit=p.unit.length>2||(list&&fmt(p.toBuyQty).length>2)?`<small>${esc(p.unit)}</small>`:" "+esc(p.unit);
+  // Las dos caras llevan − y +: en casa cambian lo que hay; en comprar, lo apuntado.
+  const field=buy?"toBuy":"stock",qty=buy?p.toBuyQty:p.stock;
+  const unit=p.unit.length>2||list?`<small>${esc(p.unit)}</small>`:" "+esc(p.unit);
   const step=`<div class="qstep" onclick="event.stopPropagation()">
-      <button type="button" aria-label="Restar ${name}" onclick="adjust(${p.id},'toBuy',-1,event)">−</button>
-      <span class="qt">${fmt(p.toBuyQty)}${unit}</span>
-      <button type="button" aria-label="Sumar ${name}" onclick="adjust(${p.id},'toBuy',1,event)">+</button></div>`;
-  const add=`<button type="button" class="tobuy" aria-label="Comprar ${name}" onclick="swapTile(${p.id},'buy',event)">Comprar</button>`;
+      <button type="button" aria-label="Restar ${name}" onclick="adjust(${p.id},'${field}',-1,event)">−</button>
+      <span class="qt">${fmt(qty)}${unit}</span>
+      <button type="button" aria-label="Sumar ${name}" onclick="adjust(${p.id},'${field}',1,event)">+</button></div>`;
+  const add=`<button type="button" class="tobuy" aria-label="Comprar ${name}" onclick="swapTile(${p.id},'buy',event)">${list?"🛒":"Comprar"}</button>`;
+  // En la lista se elimina deslizando; en la cuadrícula, con la ✕.
+  const del=list?"":`<button type="button" class="delbtn" aria-label="Quitar ${name} de ${buy?"la compra":"casa"}" onclick="removeSide(${p.id},'${side}',event)"><span aria-hidden="true">×</span></button>`;
   const body=list
-    ?(buy?`<button type="button" class="checkbtn" ${got}><span></span></button>`:"")+icon+who+av+(buy?step:add)
-    :`${av}<div class="top">${icon}${who}</div>`+(buy?step+`<button type="button" class="gotbtn" ${got}>Comprado</button>`:add);
-  return `<div class="tile ${buy?"buy":""} ${low?"low":""} ${av?"has-av":""}" onclick="toggleExpand(${p.id},event,'${side}')">${body}</div>`;
+    ?(buy?`<button type="button" class="checkbtn" ${got}><span></span></button>`:"")+icon+who+av+step+(buy?"":add)
+    :`${del}${av}<div class="top">${icon}${who}</div>`+step+(buy?`<button type="button" class="gotbtn" ${got}>Comprado</button>`:add);
+  return `<div class="tile ${buy?"buy":""} ${low?"low":""} ${av?"has-av":""}" data-id="${p.id}" data-side="${side}" onclick="toggleExpand(${p.id},event,'${side}')">${body}</div>`;
 }
+// La ✕ (o deslizar) en un artículo repetido quita solo ese lado; si es el
+// único, quita el artículo.
+async function removeSide(id,side,ev){
+  if(ev){ev.stopPropagation();ev.preventDefault()}
+  const p=byId(id);if(!p)return;
+  if(!(p.stock>0&&p.toBuyQty>0))return removeProductWithUndo(id);
+  const field=side==="buy"?"toBuyQty":"stock",before=p[field];
+  try{
+    await api(`/api/products/${id}`,{method:"PUT",body:{[field]:0}});
+    await refresh();
+    toast(`«${p.name}» quitado de ${side==="buy"?"la compra":"casa"}`,{actionLabel:"Deshacer",duration:5500,
+      onAction:async()=>{await api(`/api/products/${id}`,{method:"PUT",body:{[field]:before}});await refresh()}});
+  }catch(e){toast(e.message);await refresh().catch(()=>{})}
+}
+// Vista lista: arrastrar una fila de derecha a izquierda la elimina.
+(function(){
+  let sw=null,swipedAt=0;
+  const reset=()=>{if(!sw)return;const t=sw.tile;sw=null;
+    t.style.transition="transform .2s";t.style.transform="";
+    setTimeout(()=>{t.classList.remove("swiping");t.style.transition=""},220)};
+  document.addEventListener("pointerdown",e=>{
+    const tile=e.target.closest(".rows .tile[data-id]");
+    if(!tile||e.button!==0)return;
+    sw={tile,pid:e.pointerId,x:e.clientX,y:e.clientY,dx:0,on:false};
+  });
+  document.addEventListener("pointermove",e=>{
+    if(!sw||e.pointerId!==sw.pid)return;
+    const dx=e.clientX-sw.x,dy=e.clientY-sw.y;
+    if(!sw.on){
+      if(dx<-12&&-dx>Math.abs(dy)*1.3){sw.on=true;sw.tile.classList.add("swiping");
+        try{sw.tile.setPointerCapture(e.pointerId)}catch(_){}}
+      else{if(Math.abs(dy)>12||dx>12)sw=null;return}
+    }
+    sw.dx=Math.min(0,dx);sw.tile.style.transform=`translateX(${sw.dx}px)`;
+  });
+  document.addEventListener("pointerup",e=>{
+    if(!sw||e.pointerId!==sw.pid)return;
+    if(!sw.on){sw=null;return}
+    swipedAt=Date.now();
+    const t=sw.tile;
+    if(-sw.dx>Math.min(130,t.offsetWidth*.35)){
+      sw=null;t.style.transition="transform .15s";t.style.transform="translateX(-100%)";
+      removeSide(Number(t.dataset.id),t.dataset.side);
+    }else reset();
+  });
+  document.addEventListener("pointercancel",reset);
+  // El gesto no debe acabar pulsando lo que hubiera debajo del dedo.
+  document.addEventListener("click",e=>{
+    if(Date.now()-swipedAt<400&&e.target.closest(".rows")){e.preventDefault();e.stopPropagation()}
+  },true);
+})();
 const swappingIds=new Set();
 async function swapTile(id,dir,ev){
   if(ev){ev.stopPropagation();ev.preventDefault()}
