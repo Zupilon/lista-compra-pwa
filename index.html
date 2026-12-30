@@ -185,9 +185,14 @@ body.is-dragging{cursor:grabbing;-webkit-user-select:none;user-select:none}
 .dragghost{position:fixed;left:0;top:0;z-index:90;pointer-events:none;opacity:.95}
 .dragghost .tile{box-shadow:0 12px 32px rgba(0,0,0,.28)}
 .dragghost.rows{box-shadow:0 12px 32px rgba(0,0,0,.28)}
-.tile.drag-source{opacity:.35}
-.drop-before{box-shadow:inset 3px 3px 0 var(--blue)!important}
-.drop-after{box-shadow:inset -3px -3px 0 var(--blue)!important}
+.tile.drag-source{opacity:.25}
+/* Como en el iPhone: mientras se mueve uno, los demás tiemblan. */
+body.is-dragging #grid .tile:not(.drag-source){animation:jiggle .28s ease-in-out infinite alternate}
+body.is-dragging #grid .tile:nth-child(even):not(.drag-source){animation-delay:-.14s}
+@keyframes jiggle{from{rotate:-.5deg}to{rotate:.5deg}}
+body.is-dragging #grid .rows .tile{animation-name:jiggle-row!important}
+@keyframes jiggle-row{from{rotate:-.15deg}to{rotate:.15deg}}
+@media (prefers-reduced-motion:reduce){body.is-dragging #grid .tile{animation:none!important}}
 .drop-on{outline:3px solid var(--blue);outline-offset:-3px}
 .dragpanel{position:fixed;left:0;right:0;bottom:0;z-index:80;background:var(--card);border-radius:22px 22px 0 0;
   box-shadow:0 -6px 24px rgba(0,0,0,.2);padding:10px 12px calc(12px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
@@ -923,7 +928,7 @@ body.recipes-tab main{padding-top:calc(env(safe-area-inset-top) + 14px);max-widt
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v74";
+const APP_VERSION="v75";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -2607,6 +2612,7 @@ function compareProductsBuyFirst(a,b){
   return a.name.localeCompare(b.name,"es");
 }
 function render(){
+  if(dragging)return; // no rehacer la pantalla bajo el dedo
   const all=products.length;
   const buy=products.filter(p=>p.toBuyQty>0).length;
   const low=products.filter(p=>p.stock>0&&p.stock<=p.minStock).length;
@@ -2779,7 +2785,7 @@ let dragging=null,dragEndedAt=0;
       <div class="dp-sides"><div data-drop-side="buy">🛒 Para comprar</div><div data-drop-side="home">🏠 En casa</div></div>
       <div class="dp-depts">${DEPARTMENTS.map(d=>`<div data-drop-dept="${esc(d.id)}" title="${esc(d.label)}">${d.icon}</div>`).join("")}</div>`;
     document.body.appendChild(panel);
-    dragging={pid,id:Number(tile.dataset.id),side:tile.dataset.side,ghost,panel,dx:x-r.left,dy:y-r.top,x,y,target:null};
+    dragging={pid,id:Number(tile.dataset.id),side:tile.dataset.side,ghost,panel,dx:x-r.left,dy:y-r.top,x,y,target:null,moved:false,movedAt:0};
     document.body.classList.add("is-dragging");
     tile.classList.add("drag-source");
     if(navigator.vibrate)navigator.vibrate(15);
@@ -2797,10 +2803,7 @@ let dragging=null,dragEndedAt=0;
     t=el.closest("#grid .tile[data-id]");
     if(t){
       const id=Number(t.dataset.id);if(id===dragging.id)return null;
-      const r=t.getBoundingClientRect();
-      // En la lista manda la altura; en la cuadrícula, el lado de la tarjeta.
-      const after=t.closest(".rows")?y>r.top+r.height/2:x>r.left+r.width/2;
-      return{el:t,tile:id,side:t.dataset.side,after};
+      return{el:t,tile:id,side:t.dataset.side};
     }
     return null;
   }
@@ -2808,13 +2811,31 @@ let dragging=null,dragEndedAt=0;
     const d=dragging;
     d.ghost.style.transform=`translate(${d.x-d.dx}px,${d.y-d.dy}px)`;
     const t=dropTarget(d.x,d.y);
-    document.querySelectorAll(".drop-on,.drop-before,.drop-after").forEach(x=>x.classList.remove("drop-on","drop-before","drop-after"));
+    document.querySelectorAll(".drop-on").forEach(x=>x.classList.remove("drop-on"));
+    // Sobre otro artículo del mismo lado, los demás se apartan antes de soltar.
+    if(t&&t.tile&&t.side===d.side){d.target=null;makeRoom(t.el);return}
     d.target=t;
     if(!t)return;
-    t.el.classList.add(t.tile&&t.side===d.side?(t.after?"drop-after":"drop-before"):"drop-on");
+    t.el.classList.add("drop-on");
     const name=t.el.getAttribute("title");
     d.panel.querySelector(".dp-hint").textContent=t.dept&&name?name:t.list?"Mover a esta lista":
-      t.side&&t.side!==d.side?(t.side==="buy"?"Pasar a la compra":"Pasar a casa"):"Suelta para colocarlo aquí";
+      t.side&&t.side!==d.side?(t.side==="buy"?"Pasar a la compra":"Pasar a casa"):"Suelta para cambiarlo";
+  }
+  // Mete el hueco donde está el dedo y desliza el resto hasta su nuevo sitio.
+  function makeRoom(over){
+    const d=dragging,src=document.querySelector("#grid .tile.drag-source");
+    if(!src||src===over||Date.now()-d.movedAt<240)return;
+    const items=[...document.querySelectorAll("#grid .tile,#grid .dept-hdr,#grid .side-hdr")];
+    const from=new Map(items.map(el=>[el,el.getBoundingClientRect()]));
+    const forward=src.compareDocumentPosition(over)&Node.DOCUMENT_POSITION_FOLLOWING;
+    over.parentNode.insertBefore(src,forward?over.nextSibling:over);
+    d.moved=true;d.movedAt=Date.now();
+    d.panel.querySelector(".dp-hint").textContent="Suelta para dejarlo aquí";
+    for(const el of items){
+      const a=from.get(el),b=el.getBoundingClientRect(),x=a.left-b.left,y=a.top-b.top;
+      if(x||y)el.animate([{transform:`translate(${x}px,${y}px)`},{transform:"translate(0,0)"}],
+        {duration:220,easing:"cubic-bezier(.2,.8,.2,1)"});
+    }
   }
   function autoScroll(){
     const d=dragging;if(!d)return;
@@ -2832,10 +2853,21 @@ let dragging=null,dragEndedAt=0;
   function finish(drop){
     const d=dragging;if(!d)return;
     dragging=null;dragEndedAt=Date.now();
-    clearInterval(d.scroll);d.ghost.remove();d.panel.remove();
+    clearInterval(d.scroll);d.panel.remove();
     document.body.classList.remove("is-dragging");
-    document.querySelectorAll(".drag-source,.drop-on,.drop-before,.drop-after").forEach(x=>x.classList.remove("drag-source","drop-on","drop-before","drop-after"));
-    if(drop&&d.target)applyDrop(d.id,d.side,d.target).catch(e=>toast(e.message));
+    document.querySelectorAll(".drop-on").forEach(x=>x.classList.remove("drop-on"));
+    const src=document.querySelector("#grid .tile.drag-source");
+    let done=null;
+    if(drop&&d.target){d.ghost.remove();done=applyDrop(d.id,d.side,d.target)}
+    else if(drop&&d.moved&&src){
+      // La copia que va con el dedo aterriza en el hueco.
+      const r=src.getBoundingClientRect(),to=`translate(${r.left}px,${r.top}px)`;
+      const land=d.ghost.animate([{transform:d.ghost.style.transform},{transform:to}],{duration:160,easing:"ease-out"});
+      land.onfinish=land.oncancel=()=>{d.ghost.remove();src.classList.remove("drag-source")};
+      done=commitOrder(d.id,d.side,src);
+    }else d.ghost.remove();
+    if(done)done.catch(e=>toast(e.message)).finally(()=>{if(!dragging&&document.querySelector("#grid .drag-source"))render()});
+    else render();
   }
   document.addEventListener("pointermove",e=>{
     if(dragging){
@@ -2857,24 +2889,33 @@ async function applyDrop(id,side,t){
   const sideChange=t.side&&t.side!==side;
   const targetTile=t.tile?byId(t.tile):null;
   const dept=t.dept||(targetTile&&groupByDept?departmentFor(targetTile.name,targetTile.category):null);
-  if(dept&&dept!==departmentFor(p.name,p.category)){
-    // «Despensa» y «Otros» se adivinan por el nombre: «=» marca que se eligió a mano.
-    const category=departmentFor(p.name,dept)===dept?dept:"="+dept;
-    const before=p.category;
-    await api(`/api/products/${id}`,{method:"PUT",body:{category}});
-    await refresh();
-    if(!sideChange&&!targetTile)toast(`«${p.name}» → ${(DEPARTMENTS.find(d=>d.id===dept)||{}).label||dept}`,{
-      actionLabel:"Deshacer",duration:5500,
-      onAction:async()=>{await api(`/api/products/${id}`,{method:"PUT",body:{category:before}});await refresh()}});
-  }
+  if(dept&&dept!==departmentFor(p.name,p.category))await setDepartment(p,dept,!sideChange);
   if(sideChange)return swapTile(id,t.side);
-  if(targetTile){
-    const same=x=>sidesOf(x).includes(side)&&(!groupByDept||departmentFor(x.name,x.category)===departmentFor(targetTile.name,targetTile.category));
-    const ids=entriesFor(visibleProducts().filter(same)).filter(e=>e.side===side).map(e=>e.p.id).filter(x=>x!==id);
-    ids.splice(ids.indexOf(targetTile.id)+(t.after?1:0),0,id);
-    await api("/api/products/reorder",{method:"POST",body:{ids,base:-100000}});
-    await refresh();
+}
+async function setDepartment(p,dept,undoable){
+  // «Despensa» y «Otros» se adivinan por el nombre: «=» marca que se eligió a mano.
+  const category=departmentFor(p.name,dept)===dept?dept:"="+dept,before=p.category,id=p.id;
+  await api(`/api/products/${id}`,{method:"PUT",body:{category}});
+  await refresh();
+  if(undoable)toast(`«${p.name}» → ${(DEPARTMENTS.find(d=>d.id===dept)||{}).label||dept}`,{
+    actionLabel:"Deshacer",duration:5500,
+    onAction:async()=>{await api(`/api/products/${id}`,{method:"PUT",body:{category:before}});await refresh()}});
+}
+// Guarda el orden (y el departamento) tal como ha quedado en pantalla.
+async function commitOrder(id,side,src){
+  let ids=[],header=null,dept=null,found=false;
+  for(const el of $("grid").children){
+    if(el.matches(".dept-hdr,.side-hdr")){if(found)break;header=el.dataset.dept||null;ids=[];continue}
+    for(const t of el.matches(".rows")?el.children:[el]){
+      if(t.dataset.side!==side)continue;
+      ids.push(Number(t.dataset.id));
+      if(t===src){found=true;dept=header}
+    }
   }
+  const p=byId(id);if(!p||!found)return;
+  await api("/api/products/reorder",{method:"POST",body:{ids,base:-100000}});
+  if(groupByDept&&dept&&dept!==departmentFor(p.name,p.category))await setDepartment(p,dept,true);
+  else await refresh();
 }
 // Lleva el artículo (o solo el lado arrastrado, si está en los dos) a otra lista.
 async function moveToList(id,side,listId){
