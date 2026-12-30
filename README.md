@@ -29,6 +29,8 @@ Sin sesión no se intenta conectar a ningún sitio.
 - Dejando pulsado un artículo se puede arrastrar: sobre otro artículo para
   ordenarlo, sobre un departamento para cambiarlo, sobre «Para comprar» o «En
   casa», o sobre el nombre de otra lista para moverlo.
+- Las listas se pasan como páginas: deslizando desde el borde de la pantalla
+  o tocando su nombre, la nueva entra por un lado.
 - Filtros: Todo / Por comprar / Queda poco / Agotados.
 - Tarjeta expandida con «En casa» y «Comprar» (−/+, escribir la cantidad,
   0 válido en ambos, mitades y unidades kg/g/L/ml/paquete/bolsa…).

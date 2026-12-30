@@ -196,6 +196,10 @@ body.is-dragging #grid .rows .tile{animation-name:jiggle-row!important}
 .drop-on{outline:3px solid var(--blue);outline-offset:-3px}
 .dragpanel{position:fixed;left:0;right:0;bottom:0;z-index:80;background:var(--card);border-radius:22px 22px 0 0;
   box-shadow:0 -6px 24px rgba(0,0,0,.2);padding:10px 12px calc(12px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
+main{overflow-x:clip}
+#grid{min-height:55vh;align-content:start}
+#grid:not(:has(.expanded)){touch-action:pan-y}
+.listpage{position:fixed;z-index:4;margin:0;pointer-events:none;align-content:start}
 .dp-hint{font-size:13px;color:var(--muted);text-align:center;margin-bottom:8px}
 .dp-sides{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
 .dp-sides div,.dp-depts div{background:var(--fill);border-radius:12px;text-align:center;min-height:44px;line-height:44px}
@@ -928,7 +932,7 @@ body.recipes-tab main{padding-top:calc(env(safe-area-inset-top) + 14px);max-widt
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v75";
+const APP_VERSION="v76";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -2727,7 +2731,7 @@ async function removeSide(id,side,ev){
     setTimeout(()=>{t.classList.remove("swiping");t.style.transition=""},220)};
   document.addEventListener("pointerdown",e=>{
     const tile=e.target.closest("#grid .tile[data-id]");
-    if(!tile||e.button!==0)return;
+    if(!tile||e.button!==0||inListEdge(e))return;
     sw={tile,pid:e.pointerId,x:e.clientX,y:e.clientY,dx:0,on:false};
   });
   document.addEventListener("pointermove",e=>{
@@ -7020,11 +7024,117 @@ function onSharedChip(){
   if(sbState().mode==="shared")openShare();
   else selectSharedList();
 }
+// Las listas se comportan como páginas: la nueva entra por un lado. Se cambia
+// tocando su nombre o deslizando desde el borde de la pantalla.
+let slidingList=false;
+const EDGE=48;
+function activeTabId(store){
+  const s=sbState();
+  if(sbUser()&&s.mode==="shared"&&s.list){
+    const l=store.lists.find(x=>x.remoteListId===s.list.id);if(l)return l.id;
+  }
+  return store.activeListId;
+}
+function neighbourList(dir){
+  const store=loadListsStore(),i=store.lists.findIndex(l=>l.id===activeTabId(store));
+  return i<0?null:store.lists[i+dir]||null;
+}
+// El borde queda reservado para las listas: ahí deslizar nunca elimina,
+// aunque no haya otra lista hacia ese lado.
+function inListEdge(e){
+  return(e.clientX<EDGE||e.clientX>innerWidth-EDGE)&&loadListsStore().lists.length>1;
+}
+// 1 = lista siguiente (borde derecho), -1 = anterior (borde izquierdo).
+function edgeStart(e){
+  if(slidingList||expandedId||document.body.classList.contains("recipes-tab")||!e.target.closest("main"))return 0;
+  const dir=e.clientX<EDGE?-1:e.clientX>innerWidth-EDGE?1:0;
+  return dir&&neighbourList(dir)?dir:0;
+}
+// Pinta la otra lista y la deja a un lado, lista para entrar.
+function listPage(entry){
+  const keep=[products,expandedId];
+  products=entry.db.products.map(productOut);expandedId=null;render();
+  const page=$("grid").cloneNode(true);
+  [products,expandedId]=keep;render();
+  page.removeAttribute("id");page.classList.add("listpage");
+  if(!entry.db.products.length)page.innerHTML=`<p class="muted" style="grid-column:1/-1;text-align:center">${esc(entry.name)}: sin artículos</p>`;
+  const r=$("grid").getBoundingClientRect(),head=document.querySelector("header").getBoundingClientRect().bottom;
+  Object.assign(page.style,{left:r.left+"px",top:r.top+"px",width:r.width+"px",
+    clipPath:`inset(${Math.max(0,head-r.top)}px -20px -20px -20px)`,transform:"translateX(200vw)"});
+  document.body.appendChild(page);
+  return page;
+}
+async function slideToList(id,dir,from=0,page){
+  const store=loadListsStore(),target=store.lists.find(l=>l.id===id);
+  if(!target||slidingList){if(page)page.remove();return}
+  slidingList=true;
+  const grid=$("grid"),w=innerWidth;
+  if(!dir){const at=x=>store.lists.findIndex(l=>l.id===x);dir=at(id)>at(activeTabId(store))?1:-1}
+  let out;
+  try{
+    if(!matchMedia("(prefers-reduced-motion:reduce)").matches){
+      page=page||listPage(target);
+      const opts={duration:260,easing:"cubic-bezier(.2,.8,.2,1)",fill:"forwards"};
+      const move=(el,a,b)=>el.animate([{transform:`translateX(${a}px)`},{transform:`translateX(${b}px)`}],opts);
+      out=move(grid,from,-dir*w);
+      await move(page,dir*w+from,0).finished;
+    }
+    grid.style.transform="";
+    await selectLocalList(id);
+  }finally{
+    if(out)out.cancel();
+    if(page)page.remove();
+    slidingList=false;
+  }
+  const chip=document.querySelector("#listTabs .listchip.on");
+  if(chip)chip.scrollIntoView({behavior:"smooth",inline:"nearest",block:"nearest"});
+}
+(function(){
+  let sw=null,swipedAt=0;
+  function cancel(){
+    if(!sw)return;const s=sw;sw=null;
+    if(!s.page)return;
+    const grid=$("grid"),opts={duration:200,easing:"ease-out"};
+    grid.animate([{transform:grid.style.transform},{transform:"translateX(0)"}],opts);grid.style.transform="";
+    s.page.animate([{transform:s.page.style.transform},{transform:`translateX(${s.dir*innerWidth}px)`}],opts)
+      .finished.then(()=>s.page.remove(),()=>s.page.remove());
+  }
+  document.addEventListener("pointerdown",e=>{
+    if(e.button!==0||dragging)return;
+    const dir=edgeStart(e);
+    sw=dir?{dir,pid:e.pointerId,x:e.clientX,y:e.clientY,dx:0,page:null,t:Date.now()}:null;
+  });
+  document.addEventListener("pointermove",e=>{
+    if(dragging)sw=null;
+    if(!sw||e.pointerId!==sw.pid)return;
+    const dx=e.clientX-sw.x,dy=e.clientY-sw.y;
+    if(!sw.page){
+      if(-sw.dir*dx>12&&Math.abs(dx)>Math.abs(dy)*1.2){
+        sw.entry=neighbourList(sw.dir);if(!sw.entry){sw=null;return}
+        sw.page=listPage(sw.entry);
+      }else{if(Math.abs(dy)>12||sw.dir*dx>12)sw=null;return}
+    }
+    sw.dx=sw.dir>0?Math.min(0,dx):Math.max(0,dx);
+    $("grid").style.transform=`translateX(${sw.dx}px)`;
+    sw.page.style.transform=`translateX(${sw.dir*innerWidth+sw.dx}px)`;
+  });
+  document.addEventListener("pointerup",e=>{
+    if(!sw||e.pointerId!==sw.pid)return;
+    if(!sw.page){sw=null;return}
+    swipedAt=Date.now();
+    const s=sw,far=Math.abs(s.dx)>innerWidth*.3||(Math.abs(s.dx)>50&&Date.now()-s.t<300);
+    if(far){sw=null;slideToList(s.entry.id,s.dir,s.dx,s.page)}else cancel();
+  });
+  document.addEventListener("pointercancel",cancel);
+  document.addEventListener("click",e=>{
+    if(Date.now()-swipedAt<400&&e.target.closest("main")){e.preventDefault();e.stopPropagation()}
+  },true);
+})();
 function onListChip(id){
   if(Date.now()-lpListFiredAt<700)return;
   const store=loadListsStore();
   if(store.activeListId===id)openManageList(id);
-  else selectLocalList(id);
+  else slideToList(id);
 }
 // Pulsar y arrastrar pestañas de listas para reordenarlas (ratón y táctil).
 // Un toque corto cambia/abre menú; mantener quieto 550 ms abre su menú.
