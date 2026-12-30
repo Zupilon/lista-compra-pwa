@@ -37,7 +37,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{touch-action:manipulation}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;
-  background:var(--bg);color:var(--ink);padding-bottom:180px;letter-spacing:-.01em;
+  background:var(--bg);color:var(--ink);padding-bottom:232px;letter-spacing:-.01em;
   -webkit-font-smoothing:antialiased}
 body.sheet-open{overflow:hidden;overscroll-behavior:none}
 button{font-family:inherit;color:inherit}
@@ -333,7 +333,7 @@ body.kb-typing #bottomBar #addPanel{max-height:40vh;overflow-y:auto;-webkit-over
 .sheet .panel{background:var(--card)}
 #addPanel{position:relative;padding-top:50px}
 #addPanel .panel-close{top:8px;right:10px}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:195px;z-index:60;
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:246px;z-index:60;
   background:var(--toast-bg);color:var(--toast-ink);padding:12px 20px;border-radius:999px;
   font-size:15px;font-weight:500;display:none;max-width:92vw;text-align:center;
   box-shadow:0 8px 30px rgba(0,0,0,.28);align-items:center;justify-content:center;gap:12px;
@@ -395,6 +395,19 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 .ticketmatch{margin:0 0 12px 30px}.ticketmatch select{padding:9px;background:var(--card);width:100%;min-width:0}
 .pendingbadge{color:var(--orange,#ff9500);font-weight:600}
 .muted{color:var(--muted);font-size:13px;line-height:1.45}
+.mr-item{display:flex;gap:12px;align-items:center;width:100%;border:none;background:var(--card);color:inherit;font:inherit;text-align:left;border-radius:14px;padding:10px;margin-top:8px;cursor:pointer}
+.mr-thumb{width:58px;height:58px;flex:none;border-radius:10px;background:var(--fill);display:flex;align-items:center;justify-content:center;font-size:26px;overflow:hidden}
+.mr-thumb img{width:100%;height:100%;object-fit:cover}
+.mr-item b{display:block;overflow-wrap:anywhere}
+.mr-photo{display:block;width:100%;max-height:260px;object-fit:cover;border-radius:14px}
+.mr-ing{display:flex;gap:8px;align-items:center;padding:7px 0;margin:0;color:inherit;font-size:15px;font-weight:400}
+.mr-ing small{display:block;color:var(--muted)}
+.mr-row{display:grid;grid-template-columns:1fr 64px 84px 34px;gap:6px;margin-top:6px}
+.mr-row input,.mr-row select{min-width:0;width:100%}
+.mr-row button{border:none;background:var(--fill);color:var(--red);border-radius:10px;cursor:pointer}
+.mr-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mr-two input{width:100%}
+.mr-steps{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
 .hidden{display:none!important}
 .updatebar{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 10px);z-index:90;background:var(--toast-bg);color:var(--toast-ink);border-radius:16px;padding:12px 14px;display:none;align-items:center;gap:10px;box-shadow:0 8px 30px rgba(0,0,0,.28);font-size:15px}
 .updatebar.open{display:flex}.updatebar span{flex:1}.updatebar button{border:none;background:var(--blue);color:#fff;border-radius:10px;padding:9px 14px;font-weight:600;cursor:pointer}
@@ -478,7 +491,13 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   main,header .hrow,header .summaryrow,header .syncbar,header .queuebar,header .listrow,header .filters{max-width:720px;margin-left:auto;margin-right:auto}
   .bottombar{padding-left:max(16px,calc(50vw - 360px));padding-right:max(16px,calc(50vw - 360px))}
 }
-/* Cabecera en móvil: que el título quepa junto a los cinco botones. */
+/* Accesos de abajo: Listas, Recetas y cuenta. */
+.navrow{display:flex;align-items:center;margin-top:8px;max-width:720px;margin-left:auto;margin-right:auto}
+.navbtn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:40px;border:none;background:none;font-size:12px;font-weight:600;color:var(--blue);cursor:pointer}
+.navic{font-size:21px;line-height:1.1}
+.toolgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
+header .summaryrow{margin-top:0}
+body.kb-typing #bottomBar .navrow{display:none}
 @media (max-width:430px){header .iconbtn{width:32px;height:32px;font-size:14px}header .hrow{gap:4px}header h1{font-size:clamp(14px,4.4vw,19px)}}
 @media (max-width:340px){header .h1ic{display:none}header .iconbtn{width:29px;height:29px;font-size:13px}}
 </style>
@@ -487,14 +506,6 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 <div class="updatebar" id="updateBar"><span>Hay una versión nueva de la app.</span><button onclick="applyUpdate()">Actualizar</button></div>
 <div id="appView">
 <header>
-  <div class="hrow">
-    <h1><span class="h1ic">🧺 </span>Lista de la compra</h1>
-    <button class="iconbtn" title="Escanear ticket (solo guarda compra y precios)" onclick="openScan()">📷</button>
-    <button class="iconbtn" title="Subir receta" onclick="openRecipe()">🍳</button>
-    <button class="iconbtn" title="Crear recetas con lo que tengo en casa" aria-label="Crear recetas con lo que tengo en casa" onclick="openCook()">👨‍🍳</button>
-    <button class="iconbtn" title="Información" onclick="openInfo()">ⓘ</button>
-    <button class="avatar account-avatar" id="accountAvatar" title="Cuenta: iniciar sesión o registrarse" aria-label="Cuenta: iniciar sesión o registrarse" onclick="openAccount()"></button>
-  </div>
   <div class="summaryrow"><button type="button" class="depttoggle on" id="deptToggleBtn" title="Activar o desactivar la agrupación por departamentos" onclick="toggleDeptView()">▤ Departamentos</button><div class="syncbar hidden" id="syncBar" title="Lista compartida" onclick="onSyncBar()"></div><span class="sright"><span class="appver" id="appVersion" title="Versión instalada de la app"></span><button class="updatebtn" id="manualUpdateBtn" title="Buscar y aplicar la última versión sin cerrar la app" onclick="checkForUpdate()">↻ Actualizar</button></span></div>
   <div class="queuebar hidden" id="ticketQueueBar" title="Tickets pendientes de subir a la nube" onclick="retryTicketQueue()"></div>
   <div class="listrow">
@@ -558,6 +569,11 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
     <button class="iconbtn undobtn" id="undoBtn" type="button" title="Nada que deshacer" aria-label="Deshacer último borrado" disabled onclick="undoLastRemove()">↶</button>
     <button class="iconbtn" title="Ajustes al añadir" onclick="togglePanel()">🎛️</button>
   </div>
+  <nav class="navrow">
+    <button type="button" class="navbtn" onclick="openLists()"><span class="navic">📋</span>Listas</button>
+    <button type="button" class="navbtn" onclick="openMyRecipes()"><span class="navic">📖</span>Recetas</button>
+    <div class="navbtn"><button class="avatar account-avatar" id="accountAvatar" title="Cuenta: iniciar sesión o registrarse" aria-label="Cuenta: iniciar sesión o registrarse" onclick="openAccount()"></button></div>
+  </nav>
 </div>
 </div>
 <input id="backupFile" type="file" accept="application/json,.json" class="hidden" onchange="importBackup(this)">
@@ -581,6 +597,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 
 <div class="modal" id="recipeModal"><div class="sheet">
   <h2>🍳 Subir receta</h2>
+  <div class="rowbtns" style="margin-top:0"><button class="btn primary" onclick="openMyRecipes()">📖 Mis recetas guardadas</button></div>
   <p class="muted" id="recipeNote"></p>
   <div id="recipeAiRow"></div>
   <div class="rowbtns">
@@ -597,6 +614,47 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   <div class="rowbtns"><button class="btn" onclick="closeModal('recipeModal')">Cerrar</button></div>
 </div></div>
 
+
+<div class="modal" id="listsModal"><div class="sheet">
+  <h2>📋 Listas</h2>
+  <div id="listsBody"></div>
+</div></div>
+
+<div class="modal" id="myRecipesModal"><div class="sheet">
+  <h2>📖 Mis recetas</h2>
+  <div class="toolgrid">
+    <button class="btn" onclick="closeModal('myRecipesModal');openRecipe()">🍳 Subir receta</button>
+    <button class="btn" onclick="closeModal('myRecipesModal');openCook()">👨‍🍳 Crear con lo de casa</button>
+  </div>
+  <div id="myRecipesBody"></div>
+</div></div>
+
+<div class="modal" id="recipeViewModal"><div class="sheet">
+  <h2>🍽 Receta</h2>
+  <div id="recipeViewBody"></div>
+</div></div>
+
+<div class="modal" id="recipeEditModal"><div class="sheet">
+  <h2>✏️ Receta</h2>
+  <label>Nombre</label><input id="mrName" type="text" maxlength="120" autocomplete="off" placeholder="Ej.: Lentejas de casa">
+  <label>Foto (opcional)</label>
+  <div id="mrPhotoBox"></div>
+  <input id="mrFile" type="file" accept="image/*" hidden onchange="mrPickPhoto(this)">
+  <div class="rowbtns" style="margin-top:6px"><button class="btn" onclick="document.getElementById('mrFile').click()">🖼 Elegir o hacer foto</button>
+  <button class="btn danger hidden" id="mrPhotoDel" onclick="mrRemovePhoto()">Quitar foto</button></div>
+  <label>Vídeo (opcional): enlace que empiece por https://</label>
+  <input id="mrVideo" type="url" autocomplete="off" placeholder="https://youtu.be/…">
+  <div class="mr-two"><div><label>Raciones</label><input id="mrServings" type="number" min="1" step="1"></div>
+  <div><label>Minutos</label><input id="mrMinutes" type="number" min="1" step="1"></div></div>
+  <label>Ingredientes (nombre, cantidad y unidad)</label>
+  <div id="mrIngredients"></div>
+  <div class="rowbtns" style="margin-top:6px"><button class="btn" onclick="mrAddIngredient()">+ Ingrediente</button></div>
+  <label>Preparación</label>
+  <textarea id="mrSteps" rows="7" placeholder="Un paso por línea"></textarea>
+  <label>Quién puede verla</label><select id="mrShare"></select>
+  <div class="rowbtns"><button class="btn primary" id="mrSave" onclick="mrSaveRecipe()">Guardar receta</button>
+  <button class="btn" onclick="closeModal('recipeEditModal')">Cancelar</button></div>
+</div></div>
 
 <div class="modal" id="cookModal"><div class="sheet">
   <h2>👨‍🍳 ¿Qué cocino con lo que tengo?</h2>
@@ -696,6 +754,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   • Las ventanas se cierran con la <b>✕</b> de arriba, arrastrando hacia abajo desde su cabecera o tocando fuera; el menú de la lista no lleva ✕ ni «Cancelar»: se cierra tocando fuera o arrastrando hacia abajo.<br>
   • La <b>flecha grande</b> de la tarjeta abierta pasa la cantidad de «Comprar» a «En casa» confirmando tienda y precio, o marca gastado preguntando cuántos comprar.<br>
   • Abajo tienes los <b>frecuentes</b> (desliza hacia los lados) y la barra para buscar o añadir.<br>
+  • Dentro del círculo están <b>📷</b>, <b>🍳</b>, <b>👨‍🍳</b> e <b>ⓘ</b>. Abajo, <b>Listas</b> y <b>Recetas</b>.<br>
   • Con 🍳 pegas el texto de una receta y solo se apunta lo que falta.<br>
   • Con 👨‍🍳 creas recetas con lo que tienes en casa, con foto de un plato parecido, sin enviar nada a internet.<br>
   • El precio puede darse como <b>total, €/ud, €/kg o €/bolsa</b>; la app calcula el total.<br>
@@ -706,12 +765,12 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   • Con <b>↻ Actualizar</b>, junto al resumen, buscas y aplicas la última versión sin cerrar la app.<br>
   • Arriba, donde antes ponía «Productos», están tus <b>listas</b> (Casa, Trabajo…): toca una para cambiar, el <b>+</b> crea otra. Junto al nombre ves los <b>círculos de quienes participan</b> y tocando la lista activa (o dejándola pulsada) se abre su menú: renombrar, <b>compartir</b>, <b>historial</b> o borrar. Cada lista tiene sus productos y su historial.<br>
   • El <b>historial</b> de la lista activa está en su menú (toca el nombre de la lista → <b>🕘 Historial</b>) y también en el botón de aquí abajo: ahí descargas Excel/CSV y la <b>copia de datos</b> de todas tus listas.<br>
-  • El <b>círculo de arriba a la derecha</b> es tu cuenta: sin sesión muestra una persona y al tocarlo puedes iniciar sesión o registrarte; con sesión muestra tus iniciales. Tocando el nombre de la lista activa → <b>↗ Compartir</b> invitas a tu lista por nombre de usuario, por correo o con un enlace para WhatsApp y otras apps.<br>
+  • El <b>círculo de abajo a la derecha</b> es tu cuenta: sin sesión muestra una persona y al tocarlo puedes iniciar sesión o registrarte; con sesión muestra tus iniciales. Tocando el nombre de la lista activa → <b>↗ Compartir</b> invitas a tu lista por nombre de usuario, por correo o con un enlace para WhatsApp y otras apps.<br>
   • En modo local tus datos se guardan <b>solo en este iPhone</b> y la app funciona sin conexión tras la primera carga. Si compartes una lista, esa lista se sincroniza en la nube entre sus miembros.</p>
   <div class="rowbtns"><button class="btn primary" onclick="closeModal('infoModal');openAccount()">👨‍👩‍👧 Cuenta y lista compartida</button>
   <button class="btn" onclick="closeModal('infoModal');setTab('history')">🕘 Historial de la lista activa</button></div>
   <h3>🤖 Lectura de fotos con IA (opcional)</h3>
-  <p class="muted"><b>IA central (con registro, gratuita):</b> si inicias sesión o te registras desde el círculo de cuenta de arriba a la derecha (Google o correo), no necesitas ninguna clave: al hacer o elegir una foto del ticket o de la receta, se analiza automáticamente con IA pasando por el servidor de la app (el servidor de Alvaro, en Supabase) camino de Google Gemini, que la lee con la clave del servidor. Solo se envía esa foto y siempre revisarás el resultado antes de guardar nada. Puede haber un límite diario de fotos por persona.</p>
+  <p class="muted"><b>IA central (con registro, gratuita):</b> si inicias sesión o te registras desde el círculo de cuenta de abajo a la derecha (Google o correo), no necesitas ninguna clave: al hacer o elegir una foto del ticket o de la receta, se analiza automáticamente con IA pasando por el servidor de la app (el servidor de Alvaro, en Supabase) camino de Google Gemini, que la lee con la clave del servidor. Solo se envía esa foto y siempre revisarás el resultado antes de guardar nada. Puede haber un límite diario de fotos por persona.</p>
   <p class="muted"><b>Clave propia (opcional, sin registro):</b> si no quieres registrarte, puedes guardar aquí abajo tu propia clave gratuita de Gemini; en ese caso la foto va directa de tu iPhone a Google Gemini con tu clave, sin pasar por el servidor de la app. La clave se guarda solo en este teléfono: no va en la copia de datos ni sale de aquí salvo para hablar con Google. Con sesión iniciada se usa primero la IA central y tu clave queda solo como alternativa si la central falla (la app te lo dirá y te dejará elegir, nunca cambia de vía en silencio).</p>
   <p class="muted">Sin sesión ni clave propia, la app funciona como siempre y ninguna foto sale del iPhone.</p>
   <p class="muted"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Crear mi clave gratuita de Gemini</a> (con tu cuenta de Google, sin tarjeta).</p>
@@ -730,6 +789,12 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 
 <div class="modal" id="accountModal"><div class="sheet">
   <h2>Cuenta</h2>
+  <div class="toolgrid">
+    <button class="btn" title="Solo guarda compra y precios" onclick="closeModal('accountModal');openScan()">📷 Escanear ticket</button>
+    <button class="btn" onclick="closeModal('accountModal');openRecipe()">🍳 Subir receta</button>
+    <button class="btn" onclick="closeModal('accountModal');openCook()">👨‍🍳 Crear recetas</button>
+    <button class="btn" onclick="closeModal('accountModal');openInfo()">ⓘ Información</button>
+  </div>
   <div id="accountSection"></div>
   <div class="rowbtns"><button class="btn" onclick="closeModal('accountModal')">Cerrar</button></div>
 </div></div>
@@ -763,7 +828,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v57";
+const APP_VERSION="v58";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -3340,7 +3405,7 @@ function aiPhotoRoute(){
   if(getGeminiKey())return "propia";
   return null;
 }
-const AI_NO_ROUTE_MSG="Para que la IA lea la foto tienes dos opciones: registrarte o iniciar sesión desde el círculo de cuenta (arriba a la derecha) para usar la IA central gratuita, o guardar tu propia clave gratuita de Gemini en ⓘ Información. Sin ninguna de las dos, la foto no sale de tu iPhone y puedes añadir las líneas a mano.";
+const AI_NO_ROUTE_MSG="Para que la IA lea la foto tienes dos opciones: registrarte o iniciar sesión desde el círculo de cuenta (abajo a la derecha) para usar la IA central gratuita, o guardar tu propia clave gratuita de Gemini en ⓘ Información. Sin ninguna de las dos, la foto no sale de tu iPhone y puedes añadir las líneas a mano.";
 function refreshGeminiUi(){
   const k=getGeminiKey(),input=$("geminiKeyInput"),session=hasCentralSession();
   if(input)input.value="";
@@ -4599,6 +4664,207 @@ function buildCookRecipes(rawItems,servings,maxTime,offset){
 }
 // COOK-LOGIC-END
 
+
+// ---------- Mis recetas (guardadas en Supabase) ----------
+const MR_BUCKET="recetas";
+let mrList=[],mrNames={},mrCurrent=null,mrDraft=null,mrMissing=[],mrSaving=false;
+const mrPhotoCache=new Map();
+async function mrLogged(){return !!(sbConfig()&&sbUser()&&await sbEnsureSession())}
+async function mrStorage(method,path,body){
+  const cfg=sbConfig();await sbEnsureSession();
+  const url=cfg.url+"/storage/v1/object/"+(method==="GET"?"authenticated/":"")+MR_BUCKET+"/"+path;
+  const headers={"apikey":cfg.anonKey,"Authorization":"Bearer "+sbSession().access_token};
+  if(body)headers["Content-Type"]="image/jpeg";
+  let res;
+  try{res=await fetch(url,{method,headers,body})}catch(e){throw new Error("Sin conexión")}
+  if(!res.ok)throw new Error("No se pudo "+(method==="GET"?"cargar":method==="POST"?"subir":"borrar")+" la foto");
+  return res;
+}
+async function mrPhotoUrl(path){
+  if(mrPhotoCache.has(path))return mrPhotoCache.get(path);
+  const url=URL.createObjectURL(await(await mrStorage("GET",path)).blob());
+  mrPhotoCache.set(path,url);return url;
+}
+function mrFillPhotos(root){
+  root.querySelectorAll("img[data-photo]").forEach(async img=>{
+    try{img.src=await mrPhotoUrl(img.dataset.photo)}catch(e){img.alt="Foto no disponible"}
+  });
+}
+async function openMyRecipes(){
+  closeModal("recipeModal");openModal("myRecipesModal");
+  const box=$("myRecipesBody");
+  if(!await mrLogged()){
+    box.innerHTML='<p class="muted">Para guardar recetas necesitas iniciar sesión.</p><div class="rowbtns"><button class="btn primary" onclick="closeModal(\'myRecipesModal\');openAccount()">Iniciar sesión</button></div>';
+    return;
+  }
+  box.innerHTML='<p class="muted">Cargando…</p>';
+  try{
+    const[recipes,lists]=await Promise.all([
+      sbFetch("/rest/v1/recipes?select=*&order=name.asc"),
+      sbFetch("/rest/v1/lists?select=id,name&order=name.asc")]);
+    mrList=recipes||[];mrNames=Object.fromEntries((lists||[]).map(l=>[l.id,l.name]));
+    mrRenderList();
+  }catch(e){
+    box.innerHTML=`<p class="muted">No se pudieron cargar las recetas: ${esc(e.message)}</p><div class="rowbtns"><button class="btn" onclick="openMyRecipes()">Reintentar</button></div>`;
+  }
+}
+function mrShareText(r){
+  if(!r.list_id)return"🔒 Privada";
+  const name=mrNames[r.list_id]||"una lista";
+  return r.owner_id===sbUser().id?"👨‍👩‍👧 Compartida con "+name:"👨‍👩‍👧 Compartida contigo en "+name;
+}
+function mrRenderList(){
+  const box=$("myRecipesBody");
+  box.innerHTML='<div class="rowbtns" style="margin-top:0"><button class="btn primary" onclick="openRecipeEdit()">+ Nueva receta</button></div>'
+    +(mrList.length?mrList.map(r=>`<button type="button" class="mr-item" onclick="openRecipeView('${esc(r.id)}')">
+      <span class="mr-thumb">${r.photo_path?`<img data-photo="${esc(r.photo_path)}" alt="">`:"🍽"}</span>
+      <span><b>${esc(r.name)}</b><small class="muted">${[r.servings?r.servings+" raciones":"",r.minutes?r.minutes+" min":"",r.video_url?"▶ vídeo":""].filter(Boolean).map(esc).join(" · ")}<br>${esc(mrShareText(r))}</small></span></button>`).join("")
+    :'<p class="muted">Todavía no has guardado ninguna receta.</p>');
+  mrFillPhotos(box);
+}
+function openRecipeView(id){
+  const r=mrList.find(x=>x.id===id);if(!r)return;
+  mrCurrent=r;
+  const ings=Array.isArray(r.ingredients)?r.ingredients:[];
+  mrMissing=enrichRecipe(loadActiveDb(),ings.map(i=>({name:i.name,quantity:i.qty,unit:i.unit})));
+  mrMissing.forEach(l=>{
+    const p=l.productId?products.find(x=>x.id===l.productId):null;
+    // Con otra unidad no se puede restar: se apunta 1 en la unidad del artículo.
+    if(p&&p.unit!==l.unit){
+      l.add=1;l.addUnit=p.unit;l.checked=!(p.toBuyQty>0)&&!(p.stock>0);
+      l.reason=p.stock>0?`En casa hay ${fmt(p.stock)} ${p.unit}`:p.toBuyQty>0?"Ya está en la compra":`Se apuntará 1 ${p.unit}`;
+    }else{l.add=l.missingQty;l.addUnit=l.unit}
+  });
+  const video=/^https:\/\//i.test(r.video_url||"")?r.video_url:"";
+  const mine=r.owner_id===sbUser().id;
+  const box=$("recipeViewBody");
+  box.innerHTML=`<h3 style="margin:0 0 4px;overflow-wrap:anywhere">${esc(r.name)}</h3>
+    <p class="muted" style="margin:0 0 10px">${[r.servings?r.servings+" raciones":"",r.minutes?r.minutes+" min":""].filter(Boolean).map(esc).join(" · ")} ${esc(mrShareText(r))}</p>
+    ${r.photo_path?`<img class="mr-photo" data-photo="${esc(r.photo_path)}" alt="Foto de ${esc(r.name)}">`:""}
+    ${video?`<div class="rowbtns"><a class="btn" style="text-decoration:none" href="${esc(video)}" target="_blank" rel="noopener noreferrer">▶ Ver vídeo</a></div>`:""}
+    <label>Ingredientes (marca los que quieras comprar)</label>
+    ${mrMissing.length?mrMissing.map((l,i)=>`<label class="mr-ing"><input type="checkbox" class="mr-check" value="${i}"${l.checked&&l.add>0?" checked":""}${l.add>0?"":" disabled"}>
+      <span>${esc(l.name)} · ${fmt(l.quantity)} ${esc(l.unit)}<small>${esc(l.reason)}</small></span></label>`).join("")
+      :'<p class="muted">Sin ingredientes.</p>'}
+    ${mrMissing.length?'<div class="rowbtns"><button class="btn primary" onclick="mrAddMissing()">🛒 Añadir a la compra lo que falta</button></div>':""}
+    <label>Preparación</label><div class="mr-steps">${esc(r.steps||"Sin explicación.")}</div>
+    <div class="rowbtns">${mine?`<button class="btn" onclick="openRecipeEdit('${esc(r.id)}')">✏️ Editar</button><button class="btn danger" onclick="mrDeleteRecipe()">Borrar</button>`:""}
+    <button class="btn" onclick="closeModal('recipeViewModal')">Cerrar</button></div>`;
+  openModal("recipeViewModal");
+  mrFillPhotos(box);
+}
+async function mrAddMissing(){
+  const actions=[...$("recipeViewBody").querySelectorAll(".mr-check:checked")].map(c=>mrMissing[Number(c.value)])
+    .map(l=>({type:"add_to_buy",name:l.name,productId:l.productId,quantity:l.add,unit:l.addUnit,category:l.category,icon:iconFor(l.name)}));
+  if(!actions.length){toast("No hay nada marcado para añadir");return}
+  try{
+    const d=await api("/api/ai/apply",{method:"POST",body:{actions}});
+    closeModal("recipeViewModal");closeModal("myRecipesModal");
+    setTab("products");setFilter("buy");
+    toast(`Añadido a la compra (${d.applied})`);
+    await refresh();
+  }catch(e){toast(e.message)}
+}
+function openRecipeEdit(id){
+  const r=id?mrList.find(x=>x.id===id):null;
+  const key=r?r.id:"nueva";
+  // Si la hoja se cerró sin guardar, se recupera lo que estaba escrito.
+  if(!mrDraft||mrDraft.key!==key){
+    mrDraft={key,recipe:r,blob:null,preview:null,removePhoto:false};
+    $("mrName").value=r?r.name:"";
+    $("mrVideo").value=r&&r.video_url||"";
+    $("mrServings").value=r&&r.servings||"";
+    $("mrMinutes").value=r&&r.minutes||"";
+    $("mrSteps").value=r&&r.steps||"";
+    $("mrIngredients").innerHTML="";
+    const ings=r&&Array.isArray(r.ingredients)&&r.ingredients.length?r.ingredients:[{}];
+    ings.forEach(mrAddIngredient);
+    $("mrShare").innerHTML='<option value="">Solo yo</option>'+Object.entries(mrNames)
+      .map(([v,n])=>`<option value="${esc(v)}">Miembros de «${esc(n)}»</option>`).join("");
+    $("mrShare").value=r&&r.list_id||"";
+  }
+  mrShowPhoto();
+  closeModal("recipeViewModal");openModal("recipeEditModal");
+}
+function mrAddIngredient(ing){
+  const i=ing&&typeof ing==="object"?ing:{};
+  const row=document.createElement("div");row.className="mr-row";
+  row.innerHTML=`<input type="text" class="mr-iname" placeholder="Ingrediente" aria-label="Ingrediente" autocomplete="off">
+    <input type="number" class="mr-iqty" min="0" step="any" aria-label="Cantidad">
+    <select class="mr-iunit" aria-label="Unidad">${UNITS.map(([v])=>`<option value="${v}">${v}</option>`).join("")}</select>
+    <button type="button" aria-label="Quitar ingrediente" onclick="this.parentElement.remove()">✕</button>`;
+  row.querySelector(".mr-iname").value=i.name||"";
+  row.querySelector(".mr-iqty").value=i.qty!=null?i.qty:1;
+  row.querySelector(".mr-iunit").value=i.unit||"ud";
+  $("mrIngredients").appendChild(row);
+}
+function mrShowPhoto(){
+  const r=mrDraft.recipe,old=!mrDraft.removePhoto&&r&&r.photo_path;
+  const box=$("mrPhotoBox");
+  box.innerHTML=mrDraft.preview?`<img class="mr-photo" src="${mrDraft.preview}" alt="Foto elegida">`
+    :old?`<img class="mr-photo" data-photo="${esc(old)}" alt="Foto actual">`:"";
+  $("mrPhotoDel").classList.toggle("hidden",!(mrDraft.preview||old));
+  mrFillPhotos(box);
+}
+async function mrPickPhoto(input){
+  const file=input.files&&input.files[0];input.value="";
+  if(!file)return;
+  try{
+    const bytes=Uint8Array.from(atob(await downscale(file,1280)),c=>c.charCodeAt(0));
+    mrDraft.blob=new Blob([bytes],{type:"image/jpeg"});
+    mrDraft.preview=URL.createObjectURL(mrDraft.blob);mrDraft.removePhoto=false;
+    mrShowPhoto();
+  }catch(e){toast(e.message)}
+}
+function mrRemovePhoto(){mrDraft.blob=null;mrDraft.preview=null;mrDraft.removePhoto=true;mrShowPhoto()}
+async function mrSaveRecipe(){
+  if(mrSaving)return;
+  const name=$("mrName").value.trim(),video=$("mrVideo").value.trim();
+  if(!name){toast("Ponle un nombre a la receta");return}
+  if(video&&!/^https:\/\//i.test(video)){toast("El enlace del vídeo debe empezar por https://");return}
+  const int=v=>{const n=parseInt(v,10);return n>0?n:null};
+  const ingredients=[...$("mrIngredients").querySelectorAll(".mr-row")].map(row=>({
+    name:row.querySelector(".mr-iname").value.trim(),
+    qty:Math.max(0,numOr(row.querySelector(".mr-iqty").value,1)),
+    unit:row.querySelector(".mr-iunit").value})).filter(i=>i.name);
+  const btn=$("mrSave");mrSaving=true;btn.disabled=true;btn.textContent="Guardando…";
+  let uploaded=null;
+  try{
+    if(!await mrLogged())throw new Error("Inicia sesión para guardar");
+    const r=mrDraft.recipe,oldPhoto=r&&r.photo_path||null;
+    let photo=mrDraft.removePhoto?null:oldPhoto;
+    if(mrDraft.blob){
+      uploaded=sbUser().id+"/"+sbUuid()+".jpg";
+      await mrStorage("POST",uploaded,mrDraft.blob);
+      photo=uploaded;
+    }
+    const body={name,ingredients,steps:$("mrSteps").value.trim(),video_url:video||null,
+      servings:int($("mrServings").value),minutes:int($("mrMinutes").value),
+      list_id:$("mrShare").value||null,photo_path:photo};
+    const rows=await sbFetch(r?"/rest/v1/recipes?id=eq."+encodeURIComponent(r.id):"/rest/v1/recipes",
+      {method:r?"PATCH":"POST",headers:{"Prefer":"return=representation"},body});
+    if(!rows||!rows.length)throw new Error("No se guardó la receta");
+    uploaded=null;
+    if(oldPhoto&&oldPhoto!==photo)mrStorage("DELETE",oldPhoto).catch(()=>{});
+    mrDraft=null;closeModal("recipeEditModal");
+    toast("Receta guardada");
+    await openMyRecipes();
+  }catch(e){
+    if(uploaded)mrStorage("DELETE",uploaded).catch(()=>{});
+    toast(e.message);
+  }finally{mrSaving=false;btn.disabled=false;btn.textContent="Guardar receta"}
+}
+async function mrDeleteRecipe(){
+  const r=mrCurrent;
+  if(!r||!confirm(`¿Borrar la receta «${r.name}»? No se puede deshacer.`))return;
+  try{
+    if(!await mrLogged())throw new Error("Inicia sesión para borrar");
+    await sbFetch("/rest/v1/recipes?id=eq."+encodeURIComponent(r.id),{method:"DELETE"});
+    if(r.photo_path)mrStorage("DELETE",r.photo_path).catch(()=>{});
+    mrDraft=null;closeModal("recipeViewModal");toast("Receta borrada");
+    await openMyRecipes();
+  }catch(e){toast(e.message)}
+}
 
 // ---------- UI: crear recetas ----------
 let cookState={items:[],servings:2,maxTime:null,offset:0,recipes:[]};
@@ -6221,6 +6487,15 @@ function renderListTabs(){
     if(active)active.scrollIntoView({inline:"center",block:"nearest"});
   }
 }
+function openLists(){
+  const store=loadListsStore(),st=sbState(),u=sbUser();
+  const cloud=(u&&st.mode==="shared"&&st.list)?st.list.id:null;
+  const row=(name,on,action)=>`<button type="button" class="mr-item" onclick="closeModal('listsModal');${action}"><span style="flex:1"><b>${esc(name)}</b>${on?'<small class="muted">Abierta · toca para compartir, historial, renombrar o borrar</small>':""}</span>${on?"✓":""}</button>`;
+  let html=store.lists.map(l=>row(l.name,cloud?l.remoteListId===cloud:l.id===store.activeListId,`onListChip('${esc(l.id)}')`)).join("");
+  if(u&&st.list&&!store.lists.some(l=>l.remoteListId===st.list.id))html+=row(st.list.name,st.mode==="shared","onSharedChip()");
+  $("listsBody").innerHTML=html+'<div class="rowbtns"><button class="btn primary" onclick="closeModal(\'listsModal\');openCreateList()">+ Nueva lista</button></div>';
+  openModal("listsModal");
+}
 function clearSearchBox(){
   $("search").value="";$("searchAction").innerHTML="";
   searchDraft={name:"",unit:"ud",buy:0,home:0};
@@ -6750,7 +7025,7 @@ function sbMaybePromptInvite(){
   sbInvitePromptedFor=key;
   if(confirm("Te han invitado a una lista compartida (código "+code+"). ¿Quieres unirte ahora?"))
     sbJoinWithCode(code);
-  else toast("Invitación guardada: puedes unirte desde tu cuenta (círculo de arriba a la derecha)");
+  else toast("Invitación guardada: puedes unirte desde tu cuenta (círculo de abajo a la derecha)");
 }
 // --- Compartir la lista activa ---
 function shareMsg(text,isError){
