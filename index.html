@@ -491,7 +491,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
   main,header .hrow,header .summaryrow,header .syncbar,header .queuebar,header .listrow,header .filters{max-width:720px;margin-left:auto;margin-right:auto}
   .bottombar{padding-left:max(16px,calc(50vw - 360px));padding-right:max(16px,calc(50vw - 360px))}
 }
-/* Accesos de abajo: Listas, Recetas y cuenta. */
+/* Accesos de abajo: Recetas y cuenta. */
 .navrow{display:flex;align-items:center;margin-top:8px;max-width:720px;margin-left:auto;margin-right:auto}
 .navbtn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:40px;border:none;background:none;font-size:12px;font-weight:600;color:var(--blue);cursor:pointer}
 .navic{font-size:21px;line-height:1.1}
@@ -570,7 +570,6 @@ body.kb-typing #bottomBar .navrow{display:none}
     <button class="iconbtn" title="Ajustes al añadir" onclick="togglePanel()">🎛️</button>
   </div>
   <nav class="navrow">
-    <button type="button" class="navbtn" onclick="openLists()"><span class="navic">📋</span>Listas</button>
     <button type="button" class="navbtn" onclick="openMyRecipes()"><span class="navic">📖</span>Recetas</button>
     <div class="navbtn"><button class="avatar account-avatar" id="accountAvatar" title="Cuenta: iniciar sesión o registrarse" aria-label="Cuenta: iniciar sesión o registrarse" onclick="openAccount()"></button></div>
   </nav>
@@ -614,11 +613,6 @@ body.kb-typing #bottomBar .navrow{display:none}
   <div class="rowbtns"><button class="btn" onclick="closeModal('recipeModal')">Cerrar</button></div>
 </div></div>
 
-
-<div class="modal" id="listsModal"><div class="sheet">
-  <h2>📋 Listas</h2>
-  <div id="listsBody"></div>
-</div></div>
 
 <div class="modal" id="myRecipesModal"><div class="sheet">
   <h2>📖 Mis recetas</h2>
@@ -754,7 +748,7 @@ body.kb-typing #bottomBar .navrow{display:none}
   • Las ventanas se cierran con la <b>✕</b> de arriba, arrastrando hacia abajo desde su cabecera o tocando fuera; el menú de la lista no lleva ✕ ni «Cancelar»: se cierra tocando fuera o arrastrando hacia abajo.<br>
   • La <b>flecha grande</b> de la tarjeta abierta pasa la cantidad de «Comprar» a «En casa» confirmando tienda y precio, o marca gastado preguntando cuántos comprar.<br>
   • Abajo tienes los <b>frecuentes</b> (desliza hacia los lados) y la barra para buscar o añadir.<br>
-  • Dentro del círculo están <b>📷</b>, <b>🍳</b>, <b>👨‍🍳</b> e <b>ⓘ</b>. Abajo, <b>Listas</b> y <b>Recetas</b>.<br>
+  • Dentro del círculo están <b>📷</b>, <b>🍳</b>, <b>👨‍🍳</b> e <b>ⓘ</b>. Abajo, <b>Recetas</b>.<br>
   • Con 🍳 pegas el texto de una receta y solo se apunta lo que falta.<br>
   • Con 👨‍🍳 creas recetas con lo que tienes en casa, con foto de un plato parecido, sin enviar nada a internet.<br>
   • El precio puede darse como <b>total, €/ud, €/kg o €/bolsa</b>; la app calcula el total.<br>
@@ -828,7 +822,7 @@ body.kb-typing #bottomBar .navrow{display:none}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v58";
+const APP_VERSION="v59";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -6486,15 +6480,6 @@ function renderListTabs(){
     const active=box.querySelector(".listchip.on");
     if(active)active.scrollIntoView({inline:"center",block:"nearest"});
   }
-}
-function openLists(){
-  const store=loadListsStore(),st=sbState(),u=sbUser();
-  const cloud=(u&&st.mode==="shared"&&st.list)?st.list.id:null;
-  const row=(name,on,action)=>`<button type="button" class="mr-item" onclick="closeModal('listsModal');${action}"><span style="flex:1"><b>${esc(name)}</b>${on?'<small class="muted">Abierta · toca para compartir, historial, renombrar o borrar</small>':""}</span>${on?"✓":""}</button>`;
-  let html=store.lists.map(l=>row(l.name,cloud?l.remoteListId===cloud:l.id===store.activeListId,`onListChip('${esc(l.id)}')`)).join("");
-  if(u&&st.list&&!store.lists.some(l=>l.remoteListId===st.list.id))html+=row(st.list.name,st.mode==="shared","onSharedChip()");
-  $("listsBody").innerHTML=html+'<div class="rowbtns"><button class="btn primary" onclick="closeModal(\'listsModal\');openCreateList()">+ Nueva lista</button></div>';
-  openModal("listsModal");
 }
 function clearSearchBox(){
   $("search").value="";$("searchAction").innerHTML="";
