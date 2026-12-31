@@ -9,6 +9,15 @@ viene configurado en la app (URL y clave pública *publishable* incrustadas,
 segura con RLS), así que cada persona solo ve registrarse o iniciar sesión.
 Sin sesión no se intenta conectar a ningún sitio.
 
+> **Versión única en las tres apps**: PWA, iOS y Android llevan el
+> mismo número de versión visible (desde la **v106**: la PWA subió de
+> v105 a v106 solo para igualarse, sin cambios funcionales, y
+> iOS/Android saltaron de v74 a 106). A partir de ahora suben **a la
+> par**: cada entrega que suba la versión en una la sube también en
+> las otras dos, aunque en alguna no haya cambios funcionales. En la
+> PWA son `APP_VERSION` en `index.html` y la caché `VERSION` en
+> `sw.js`, siempre con el mismo número.
+
 ## Funciones
 
 - Varias listas locales (Casa, Trabajo…): arriba, donde antes ponía
