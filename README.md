@@ -33,6 +33,7 @@ Sin sesión no se intenta conectar a ningún sitio.
   o tocando su nombre, la nueva entra por un lado.
 - 📷 La receta leída de una foto se guarda sola en «Mis recetas» (ingredientes y preparación), con sesión iniciada.
 - 📷 El calendario se puede rellenar con la foto, el PDF o el texto de un menú, revisándolo antes.
+- 🗂️ Catálogo de 100 básicos con sugerencias al escribir. La tabla `catalog` de Supabase (columnas `name`, `icon`, `department`, `unit`) añade productos o corrige los de la app.
 - 📅 Calendario de comidas (desayuno, comida y cena) con vista de mes, semana
   y día. A cada comida se le añade una receta o un plato escrito. De momento
   se guarda solo en el dispositivo.

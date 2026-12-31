@@ -325,6 +325,7 @@ body.kb-typing #bottomBar{flex:none;position:relative;left:auto;right:auto;botto
   padding:6px 14px 8px;border-top:.5px solid var(--line)}
 body.kb-typing.kb-ios-kb #bottomBar{padding-bottom:54px}
 body.kb-typing #bottomBar .freqwrap{display:none}
+body.kb-typing #bottomBar .freqwrap.suggest{display:block}
 body.kb-typing #bottomBar .searchrow input{padding:9px 15px}
 body.kb-typing #bottomBar #searchAction{gap:5px;padding-top:1px}
 body.kb-typing #bottomBar #searchAction .ministep{padding:4px 7px;font-size:12.5px}
@@ -1022,7 +1023,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v93";
+const APP_VERSION="v94";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -1622,6 +1623,7 @@ const QUESO_FRESCO_SVG='<svg class="tp-icon" viewBox="0 0 64 64" aria-hidden="tr
   +'<path d="M19 20.5c3-2 8-3.2 13-3" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>'
   +'</svg>';
 function iconFor(name,fallback){
+  const fixed=catalogFind(name);if(fixed&&fixed.icon)return fixed.icon;
   if(isToothpaste(name)||isToothbrush(name))return"🪥";
   if(isBakingPaper(name))return"📜";
   if(isClingFilm(name))return"🫧";
@@ -1650,6 +1652,9 @@ function productIcon(name,fallback){
   return iconFor(name,fallback)}
 // Para pintar: SVGs propios en dentífrico, papel de horno, film, frambuesa, kéfir, quimbos, chirimoya, burrata, feta y queso fresco; el resto, su emoji escapado.
 function productIconHtml(name,fallback){
+  const fixed=catalogFind(name);
+  // Un icono elegido a mano se respeta; el automático se corrige.
+  if(fixed&&fixed.icon&&(!fallback||fallback==="🧺"||fallback===fixed.icon||fallback===lookupIconEmoji(name)))return esc(fixed.icon);
   if(isToothpaste(name)&&(!fallback||["🪥","🧺","🍝"].includes(fallback)))return TOOTHPASTE_SVG;
   if(isBakingPaper(name)&&(!fallback||["🧻","🧺","📜","🧾"].includes(fallback)))return BAKING_PAPER_SVG;
   if(isClingFilm(name)&&(!fallback||["🧻","🧺","🎞️","🫧","🧾"].includes(fallback)))return CLING_FILM_SVG;
@@ -1969,6 +1974,7 @@ for(const[k,v]of DEPT_WORDS){
   else if(parts.length===1&&!DEPT_WORDS_MAP.has(parts[0]))DEPT_WORDS_MAP.set(parts[0],v);
 }
 function inferDepartment(name){
+  const fixed=catalogFind(name);if(fixed&&fixed.dept)return fixed.dept;
   if(isToothpaste(name)||isToothbrush(name))return"Higiene";
   if(isBakingPaper(name)||isClingFilm(name))return"Limpieza";
   if(isRaspberry(name)||isChirimoya(name)||isAvocado(name))return"Fruta y verdura";
@@ -3661,8 +3667,80 @@ async function importBackup(input){
   }catch(e){toast(e.message)}
 }
 
+// ===== Catálogo de productos =====
+// Los básicos van dentro de la app (sin conexión). La tabla «catalog» de Supabase
+// puede añadir productos o corregir icono, departamento y unidad; se guarda una
+// copia en el teléfono.
+const CATALOG_BASE={
+  L:"Leche,Aceite de oliva,Aceite de girasol,Agua,Zumo,Vino",
+  kg:"Patatas",
+  ud:"Cebollas,Ajos,Tomates,Pimientos,Zanahorias,Lechuga,Calabacín,Pepino,Champiñones,Espinacas,Judías verdes,Plátanos,Manzanas,Naranjas,Limones,Peras,Fresas,Aguacates,Pechuga de pollo,Muslos de pollo,Carne picada,Lomo de cerdo,Filetes de ternera,Salchichas,Merluza,Salmón,Gambas,Calamares,Jamón serrano,Jamón york,Pavo en lonchas,Chorizo,Huevos,Yogures,Mantequilla,Queso curado,Queso rallado,Queso fresco,Nata para cocinar,Pan,Pan de molde,Galletas,Magdalenas,Arroz,Espaguetis,Macarrones,Fideos,Lentejas,Garbanzos,Alubias,Harina,Pan rallado,Levadura,Azúcar,Sal,Vinagre,Tomate frito,Tomate triturado,Atún en lata,Sardinas en lata,Aceitunas,Maíz,Caldo de pollo,Mayonesa,Ketchup,Mostaza,Miel,Mermelada,Cacao en polvo,Chocolate,Cereales,Café,Infusiones,Frutos secos,Pimienta negra,Pimentón,Orégano,Laurel,Guisantes congelados,Verduras congeladas,Pizza,Helado,Refrescos,Cerveza,Papel higiénico,Papel de cocina,Detergente,Lavavajillas,Lejía,Bolsas de basura,Gel de ducha,Champú,Pasta de dientes"
+};
+const CATALOG_CACHE_KEY="listaCompraCatalogV1";
+// Misma clave en singular y plural, sin tildes ni mayúsculas.
+const catKey=name=>normName(name).split(/\s+/).map(w=>w.replace(/s$/,"").replace(/e$/,"")).join(" ");
+let catalog=new Map();
+function catalogBuild(rows){
+  const map=new Map();
+  for(const[unit,names]of Object.entries(CATALOG_BASE))
+    for(const name of names.split(","))map.set(catKey(name),{name,unit});
+  catalog=new Map();
+  for(const r of rows||[]){
+    const name=String((r&&r.name)||"").trim();if(!name)continue;
+    const icon=String(r.icon||"").trim().slice(0,8),dept=String(r.department||"").trim();
+    // Solo cuenta como corrección lo que difiere de lo que ya hace la app
+    // (así se conservan los dibujos propios).
+    const item={name,unit:String(r.unit||"").trim()||(map.get(catKey(name))||{}).unit||"ud"};
+    if(icon&&icon!==iconFor(name))item.icon=icon;
+    if(dept&&DEPT_BY_ID.has(dept)&&dept!==inferDepartment(name))item.dept=dept;
+    map.set(catKey(name),item);
+  }
+  catalog=map;
+}
+const catalogFind=name=>catalog.get(catKey(name));
+async function loadCatalog(){
+  try{
+    const res=await fetch(SB_DEFAULT_CONFIG.url+"/rest/v1/catalog?select=name,icon,department,unit&limit=2000",
+      {headers:{apikey:SB_DEFAULT_CONFIG.anonKey}});
+    if(!res.ok)return;
+    const rows=await res.json();
+    if(!Array.isArray(rows))return;
+    try{localStorage.setItem(CATALOG_CACHE_KEY,JSON.stringify(rows))}catch(e){}
+    catalogBuild(rows);render();renderFreq();
+  }catch(e){} // sin conexión vale la copia guardada
+}
+function startCatalog(){
+  let rows=[];
+  try{rows=JSON.parse(localStorage.getItem(CATALOG_CACHE_KEY)||"[]")}catch(e){}
+  catalogBuild(rows);loadCatalog();
+}
+// Sugerencias del catálogo mientras se escribe.
+function catalogSuggest(q){
+  const n=normName(q),have=new Set(products.map(p=>catKey(p.name)));
+  const all=[...catalog.values()].filter(c=>!have.has(catKey(c.name))&&normName(c.name)!==n);
+  const starts=all.filter(c=>normName(c.name).startsWith(n));
+  const inside=all.filter(c=>!starts.includes(c)&&normName(c.name).split(" ").some(w=>w.startsWith(n)));
+  return starts.concat(inside).slice(0,8);
+}
+async function catalogAdd(i){
+  const c=catalogShown[i];if(!c)return;
+  try{
+    await api("/api/products",{method:"POST",body:{name:c.name,icon:iconFor(c.name),unit:c.unit,
+      category:inferDepartment(c.name),stock:0,toBuyQty:stepFor(c.unit)>=1?stepFor(c.unit):1}});
+    $("search").value="";$("searchAction").innerHTML="";searchDraft={name:"",unit:"ud",buy:0,home:0};
+    toast(c.name+" apuntado para comprar");await refresh();
+  }catch(e){toast(e.message)}
+}
+let catalogShown=[];
 const BASICS=["Leche","Huevos","Pan","Pasta","Arroz","Papel higiénico","Café","Aceite","Tomate","Patatas","Pollo","Queso","Yogur","Mantequilla","Azúcar","Sal","Harina","Atún","Detergente","Champú"];
 function renderFreq(){
+  const q=$("search").value.trim();
+  catalogShown=q?catalogSuggest(q):[];
+  $("freqRow").parentElement.classList.toggle("suggest",catalogShown.length>0);
+  if(q){
+    $("freqRow").innerHTML=catalogShown.map((c,i)=>`<button class="chip" onpointerdown="event.preventDefault()" onclick="catalogAdd(${i})">${productIconHtml(c.name)} ${esc(c.name)}</button>`).join("");
+    return;
+  }
   let items=frequent.filter(p=>p.toBuyQty===0).slice(0,20);
   const names=new Set(products.map(p=>normName(p.name)));
   let html=items.map(p=>`<button class="chip" onclick="quickAdd(${p.id})">${productIconHtml(p.name,p.icon)} ${esc(p.name)}</button>`).join("");
@@ -3761,7 +3839,7 @@ function searchTargetProduct(q){
 }
 let lastSearchQuery="";
 function onSearch(){
-  render();
+  render();renderFreq();
   const q=$("search").value.trim();
   if(q!==lastSearchQuery){
     lastSearchQuery=q;
@@ -8409,6 +8487,7 @@ sbMigrateLegacyConfig();
 renderSharedSection();updateSyncBar();
 updateDeptToggleBtn();
 updateItemView();
+startCatalog();
 refresh().catch(e=>toast(e.message));
 sbHandleAuthReturn().then(async()=>{
   updateTicketQueueBar();
