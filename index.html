@@ -472,6 +472,9 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 .mr-item b{display:block;font-size:17px;overflow-wrap:anywhere}
 .mr-tags{display:flex;flex-wrap:wrap;gap:6px}
 .mr-tag{background:rgba(0,122,255,.14);color:var(--blue);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600}
+.mr-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.mr-actions .btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px 4px;font-size:13px;line-height:1.2;text-align:center;min-width:0}
+.mr-actions .btn span{font-size:22px}
 .mr-hits{color:var(--blue);font-weight:600}
 .mr-picked{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;font-weight:600}
 .mr-picked button{border:none;background:var(--fill);border-radius:50%;width:30px;height:30px;flex:none;cursor:pointer}
@@ -692,10 +695,10 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
   <input type="file" id="calFile" class="hidden" accept="image/*,application/pdf,text/plain,text/csv,.txt,.csv" onchange="calImportFile(this)">
   <div id="recipesView" class="hidden">
     <h2>📖 Mis recetas</h2>
-    <div class="toolgrid">
-      <button class="btn primary" style="grid-column:1/-1" onclick="mrNewRecipe()">✍️ Añadir receta a mano</button>
-      <button class="btn" onclick="openRecipe()">🍳 Subir receta</button>
-      <button class="btn" onclick="openCook()">👨‍🍳 Crear con lo de casa</button>
+    <div class="mr-actions">
+      <button class="btn primary" onclick="mrNewRecipe()"><span>✍️</span>Añadir a mano</button>
+      <button class="btn" onclick="openRecipe()"><span>🍳</span>Subir receta</button>
+      <button class="btn" onclick="openCook()"><span>👨‍🍳</span>Con lo de casa</button>
     </div>
     <input id="mrSearch" type="search" placeholder="Buscar recetas por palabras…" aria-label="Buscar recetas por palabras" autocomplete="off" oninput="mrRenderList()">
     <div class="rowbtns" style="margin:8px 0 0"><button class="btn" onclick="mrOpenPick()">🥕 Buscar por ingredientes</button></div>
@@ -1023,7 +1026,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v99";
+const APP_VERSION="v100";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
