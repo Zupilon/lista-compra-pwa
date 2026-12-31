@@ -481,6 +481,9 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 #mrSearch,#mrPickFilter,#calSearch{width:100%;margin-top:4px;padding:11px 14px;border:none;border-radius:12px;background:var(--fill);color:var(--ink);font-family:inherit;-webkit-appearance:none;appearance:none}
 #mrSearch{margin-top:8px}
 .mr-photo{display:block;width:100%;max-height:260px;object-fit:cover;border-radius:14px}
+.mr-pick-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-right:44px}
+.mr-pick-head h2{margin:0}
+.mr-home-btn{flex:none;border:none;background:var(--fill);color:var(--blue);border-radius:999px;padding:7px 12px;font-size:14px;font-weight:600;cursor:pointer}
 .mr-ing{display:flex;gap:8px;align-items:center;padding:7px 0;margin:0;color:inherit;font-size:15px;font-weight:400}
 .mr-ing small{display:block;color:var(--muted)}
 .mr-row{display:grid;grid-template-columns:1fr 64px 84px 34px;gap:6px;margin-top:6px}
@@ -792,9 +795,8 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
   <div class="rowbtns"><button class="btn" onclick="closeModal('calImportModal')">Cerrar</button></div>
 </div></div>
 <div class="modal" id="mrPickModal"><div class="sheet">
-  <h2>🥕 Ingredientes</h2>
-  <input id="mrPickFilter" type="search" placeholder="Filtrar ingredientes…" aria-label="Filtrar ingredientes" autocomplete="off" oninput="mrRenderPick()">
-  <div class="rowbtns" style="margin-top:8px"><button class="btn" onclick="mrPickHome()">🏠 Marcar lo que tengo en casa</button></div>
+  <div class="mr-pick-head"><h2>🥕 Ingredientes</h2><button class="mr-home-btn" type="button" onclick="mrPickHome()" aria-label="Marcar lo que tengo en casa" title="Marcar lo que tengo en casa">🏠 En casa</button></div>
+  <input id="mrPickFilter" type="search" placeholder="Filtrar ingredientes…" aria-label="Filtrar ingredientes" autocomplete="off" oninput="mrRenderPick()" style="margin-top:8px">
   <div id="mrPickList"></div>
   <div class="rowbtns"><button class="btn primary" onclick="mrApplyPick()">Ver recetas</button>
   <button class="btn" onclick="mrClearPick()">Quitar selección</button></div>
@@ -1026,7 +1028,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v102";
+const APP_VERSION="v103";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
