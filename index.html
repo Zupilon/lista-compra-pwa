@@ -483,7 +483,15 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 .mr-photo{display:block;width:100%;max-height:260px;object-fit:cover;border-radius:14px}
 .mr-pick-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-right:44px}
 .mr-pick-head h2{margin:0}
-.mr-home-btn{flex:none;border:none;background:var(--fill);color:var(--blue);border-radius:999px;padding:7px 12px;font-size:14px;font-weight:600;cursor:pointer}
+.mr-pick-btns{display:flex;gap:6px;flex:none}
+.mr-home-btn{flex:none;border:none;background:var(--fill);color:var(--blue);border-radius:999px;padding:7px 10px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.mr-clear-btn{color:var(--muted)}
+.mr-pick-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+.mr-pick-card{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:12px;border:none;border-radius:20px;background:var(--card);box-shadow:var(--shadow);color:inherit;font:inherit;text-align:left;cursor:pointer;min-width:0;-webkit-tap-highlight-color:transparent}
+.mr-pick-card .ic{font-size:30px;line-height:1.2}
+.mr-pick-card .nm{font-size:15px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.mr-pick-card.on{outline:3px solid var(--blue);outline-offset:-3px;background:var(--softblue)}
+.mr-pick-card.on::after{content:"✓";position:absolute;top:8px;right:8px;width:22px;height:22px;border-radius:50%;background:var(--blue);color:#fff;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center}
 .mr-ing{display:flex;gap:8px;align-items:center;padding:7px 0;margin:0;color:inherit;font-size:15px;font-weight:400}
 .mr-ing small{display:block;color:var(--muted)}
 .mr-row{display:grid;grid-template-columns:1fr 64px 84px 34px;gap:6px;margin-top:6px}
@@ -795,7 +803,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
   <div class="rowbtns"><button class="btn" onclick="closeModal('calImportModal')">Cerrar</button></div>
 </div></div>
 <div class="modal" id="mrPickModal"><div class="sheet">
-  <div class="mr-pick-head"><h2>🥕 Ingredientes</h2><button class="mr-home-btn" type="button" onclick="mrPickHome()" aria-label="Marcar lo que tengo en casa" title="Marcar lo que tengo en casa">🏠 En casa</button></div>
+  <div class="mr-pick-head"><h2>🥕 Ingredientes</h2><div class="mr-pick-btns"><button class="mr-home-btn" type="button" onclick="mrPickHome()" aria-label="Marcar lo que tengo en casa" title="Marcar lo que tengo en casa">🏠 En casa</button><button class="mr-home-btn mr-clear-btn" type="button" onclick="mrPickClearAll()" aria-label="Desmarcar todo" title="Desmarcar todo">✕ Todo</button></div></div>
   <input id="mrPickFilter" type="search" placeholder="Filtrar ingredientes…" aria-label="Filtrar ingredientes" autocomplete="off" oninput="mrRenderPick()" style="margin-top:8px">
   <div id="mrPickList"></div>
   <div class="rowbtns"><button class="btn primary" onclick="mrApplyPick()">Ver recetas</button>
@@ -1028,7 +1036,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v103";
+const APP_VERSION="v104";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -5403,12 +5411,16 @@ function mrOpenPick(){
 function mrRenderPick(){
   const q=normName($("mrPickFilter").value),box=$("mrPickList");
   const items=mrAllIngredients().filter(([,n])=>!q||normName(n).includes(q));
-  box.innerHTML=items.length?items.map(([k,n])=>`<label class="mr-ing"><input type="checkbox" value="${esc(k)}"${mrPickDraft.has(k)?" checked":""}><span>${esc(n)}</span></label>`).join("")
+  box.innerHTML=items.length?'<div class="mr-pick-grid">'+items.map(([k,n])=>`<button type="button" class="mr-pick-card${mrPickDraft.has(k)?" on":""}" data-k="${esc(k)}" data-n="${esc(n)}" aria-pressed="${mrPickDraft.has(k)}" onclick="mrTogglePick(this)"><span class="ic">${productIconHtml(n)}</span><span class="nm">${esc(n)}</span></button>`).join("")+'</div>'
     :'<p class="muted">No hay ingredientes con ese nombre.</p>';
-  box.querySelectorAll("input").forEach(c=>c.onchange=()=>{
-    if(c.checked)mrPickDraft.set(c.value,c.parentElement.textContent.trim());else mrPickDraft.delete(c.value);
-  });
 }
+function mrTogglePick(btn){
+  const k=btn.dataset.k;
+  if(mrPickDraft.has(k))mrPickDraft.delete(k);else mrPickDraft.set(k,btn.dataset.n);
+  btn.classList.toggle("on",mrPickDraft.has(k));
+  btn.setAttribute("aria-pressed",mrPickDraft.has(k));
+}
+function mrPickClearAll(){mrPickDraft=new Map();mrRenderPick()}
 function mrPickHome(){
   const home=new Set(products.filter(p=>p.stock>0).flatMap(p=>mrNames_(p.name).map(mrKey)));
   const found=mrAllIngredients().filter(([k])=>home.has(k));
