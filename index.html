@@ -1022,7 +1022,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v92";
+const APP_VERSION="v93";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -1707,7 +1707,9 @@ const DEPT_PHRASES=[
   ["salsa de soja","Despensa"],["aceite de oliva","Despensa"],["aceite oliva","Despensa"],
   ["aceite girasol","Despensa"],["aceite de girasol","Despensa"],["aceite coco","Despensa"],
   ["vinagre modena","Despensa"],["vinagre de modena","Despensa"],["atun lata","Despensa"],
-  ["lata atun","Despensa"],["atun en lata","Despensa"],["caldo pollo","Despensa"],
+  ["lata atun","Despensa"],["atun en lata","Despensa"],
+  ["sardina lata","Despensa"],["sardina en lata","Despensa"],["lata sardina","Despensa"],["lata de sardina","Despensa"],["lata de atun","Despensa"],
+  ["pavo en lonchas","Charcutería"],["caldo pollo","Despensa"],
   ["caldo de pollo","Despensa"],["caldo verdura","Despensa"],["caldo de verdura","Despensa"],
   ["caldo carne","Despensa"],["caldo pescado","Despensa"],["pure patata","Despensa"],
   ["pure de patata","Despensa"],["pan rallado","Despensa"],["polvo hornear","Despensa"],
@@ -1782,14 +1784,14 @@ const DEPT_WORDS=[
   ["berro","Fruta y verdura"],["apio","Fruta y verdura"],["hinojo","Fruta y verdura"],
   ["alcachofa","Fruta y verdura"],["cardo","Fruta y verdura"],["esparrago","Fruta y verdura"],
   ["guisante","Fruta y verdura"],["haba","Fruta y verdura"],["edamame","Fruta y verdura"],
-  ["maiz","Fruta y verdura"],["mazorca","Fruta y verdura"],["jengibre","Fruta y verdura"],
+  ["maiz","Despensa"],["mazorca","Fruta y verdura"],["jengibre","Fruta y verdura"],
   ["curcuma","Fruta y verdura"],["champinon","Fruta y verdura"],["seta","Fruta y verdura"],
   ["boletus","Fruta y verdura"],["shiitake","Fruta y verdura"],["portobello","Fruta y verdura"],
   ["nizcalo","Fruta y verdura"],["trufa","Fruta y verdura"],["hongo","Fruta y verdura"],
   ["ensalada","Fruta y verdura"],["brote","Fruta y verdura"],["germinado","Fruta y verdura"],
   ["perejil","Fruta y verdura"],["cilantro","Fruta y verdura"],["albahaca","Fruta y verdura"],
   ["menta","Fruta y verdura"],["hierbabuena","Fruta y verdura"],["romero","Fruta y verdura"],
-  ["tomillo","Fruta y verdura"],["oregano","Fruta y verdura"],["cebollino","Fruta y verdura"],
+  ["tomillo","Fruta y verdura"],["oregano","Despensa"],["cebollino","Fruta y verdura"],
   ["fruta","Fruta y verdura"],["verdura","Fruta y verdura"],["hortaliza","Fruta y verdura"],
   // Panadería
   ["pan","Panadería"],["barra","Panadería"],["baguette","Panadería"],["chapata","Panadería"],
