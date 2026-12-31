@@ -1052,7 +1052,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v96";
+const APP_VERSION="v97";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -8446,6 +8446,8 @@ if("serviceWorker" in navigator){
   // Solo recargar si la persona pidió actualizar: un cambio de service
   // worker al abrir no debe provocar recargas en bucle en iOS.
   navigator.serviceWorker.addEventListener("controllerchange",()=>{
+    // El worker nuevo ya manda: el aviso deja de tener sentido.
+    waitingWorker=null;$("updateBar").classList.remove("open");
     let wanted=false;
     try{wanted=sessionStorage.getItem("listaCompraUpdateReload")==="1";
       sessionStorage.removeItem("listaCompraUpdateReload")}catch(e){}
