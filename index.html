@@ -1052,7 +1052,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v95";
+const APP_VERSION="v96";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -8357,13 +8357,34 @@ $("addQty").addEventListener("input",()=>updatePriceHint("add"));
 $("addUnit").addEventListener("change",()=>{updatePriceHint("add");onSearch()});
 $("editUnit").addEventListener("change",()=>updatePriceHint("edit"));
 let waitingWorker=null,swReg=null;
+// Versión que declara un service worker (null si no contesta: workers
+// antiguos sin GET_VERSION). Sirve para no avisar de «versión nueva» cuando
+// la página ya es esa versión: la navegación va «red primero» y el HTML
+// nuevo llega antes de que el worker nuevo se active.
+function workerVersion(w){
+  return new Promise(resolve=>{
+    if(!w){resolve(null);return}
+    let done=false;
+    const finish=v=>{if(!done){done=true;resolve(v)}};
+    try{
+      const ch=new MessageChannel();
+      ch.port1.onmessage=e=>finish(e.data&&e.data.version||null);
+      w.postMessage({type:"GET_VERSION"},[ch.port2]);
+    }catch(e){finish(null)}
+    setTimeout(()=>finish(null),800);
+  });
+}
+const isCurrentVersion=v=>!!v&&v.endsWith("-"+APP_VERSION);
 function applyUpdate(){
   $("updateBar").classList.remove("open");
   try{sessionStorage.setItem("listaCompraUpdateReload","1")}catch(e){}
   const w=waitingWorker;waitingWorker=null;
-  if(w&&w.state==="installed"){
+  if(w&&(w.state==="installed"||w.state==="activating")){
     w.postMessage({type:"SKIP_WAITING"});
-    setTimeout(()=>location.reload(),600);
+    // Recargar cuando el worker nuevo tome el control (controllerchange);
+    // el temporizador es solo red de seguridad, no a los 600 ms, que en iOS
+    // recargaba antes de activarse y el aviso volvía a salir.
+    setTimeout(()=>location.reload(),3000);
   }else{
     location.reload();
   }
@@ -8376,7 +8397,14 @@ async function checkForUpdate(){
     if(swReg){
       await swReg.update();
       for(let i=0;i<30&&!waitingWorker;i++){
-        if(swReg.waiting){waitingWorker=swReg.waiting;break}
+        if(swReg.waiting){
+          // Si el worker en espera es la misma versión que esta página,
+          // no hay nada que actualizar: que se active sin avisar.
+          if(isCurrentVersion(await workerVersion(swReg.waiting))){
+            swReg.waiting.postMessage({type:"SKIP_WAITING"});
+          }else waitingWorker=swReg.waiting;
+          break;
+        }
         if(!swReg.installing)break;
         await new Promise(r=>setTimeout(r,200));
       }
@@ -8391,8 +8419,15 @@ async function checkForUpdate(){
   btn.disabled=false;btn.textContent="↻ Actualizar";
 }
 if("serviceWorker" in navigator){
-  const showUpdate=(w)=>{
+  const showUpdate=async(w)=>{
     if(!w||w.state!=="installed"||!navigator.serviceWorker.controller)return;
+    // La página ya puede ser la versión nueva (red primero) con el worker
+    // aún en espera: en ese caso no hay aviso, se activa en silencio.
+    if(isCurrentVersion(await workerVersion(w))){
+      w.postMessage({type:"SKIP_WAITING"});
+      return;
+    }
+    if(w.state!=="installed")return;
     waitingWorker=w;$("updateBar").classList.add("open");
   };
   navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(reg=>{swReg=reg;

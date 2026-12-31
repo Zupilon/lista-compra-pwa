@@ -1,6 +1,6 @@
 // Lista de la compra PWA: carcasa en caché para funcionar sin conexión.
 // Los datos NO pasan por aquí: viven en localStorage del iPhone.
-const VERSION = "lista-compra-pwa-v95";
+const VERSION = "lista-compra-pwa-v96";
 const ASSETS = [
   "./",
   "index.html",
@@ -24,11 +24,14 @@ const ASSETS = [
 ];
 
 self.addEventListener("install", (event) => {
-  // Cachear es best-effort: un fallo al guardar un archivo no debe impedir
-  // que el service worker nuevo entre en espera para que el usuario pulse Actualizar.
+  // Cachear es best-effort. Activar en cuanto se descarga: la página ya se
+  // sirve «red primero», así que dejar el worker en espera solo hacía que el
+  // aviso de «versión nueva» saliera en cada apertura aunque la página ya
+  // fuera la nueva. La página no se recarga sola al cambiar el worker.
   event.waitUntil(
     caches.open(VERSION)
       .then((cache) => Promise.allSettled(ASSETS.map((a) => cache.add(a))))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -41,7 +44,11 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("message", (event) => {
-  if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
+  if (!event.data) return;
+  if (event.data.type === "SKIP_WAITING") self.skipWaiting();
+  if (event.data.type === "GET_VERSION" && event.ports && event.ports[0]) {
+    event.ports[0].postMessage({ version: VERSION });
+  }
 });
 
 self.addEventListener("fetch", (event) => {
