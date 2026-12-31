@@ -163,9 +163,8 @@ Sin sesión no se intenta conectar a ningún sitio.
   mismo con correo y contraseña (mismo endpoint; la sesión solo vive en
   memoria de la página). Es la URL para enlazar desde Google Play
   («Eliminar cuenta» en la sección de seguridad de los datos).
-  Pendiente antes de publicar: poner en esa página el correo de
-  contacto real del desarrollador (hay un TODO en el HTML); de momento
-  remite al correo de contacto de la ficha de la tienda.
+  El correo de contacto para pedir la eliminación sin iniciar sesión
+  es alvaro.cea.prado@gmail.com (enlace `mailto:` en la página).
 - **«Continuar con Apple»**: el botón se ve en la pantalla de acceso
   como «próximamente» y no redirige, porque aún no hay cuenta de Apple
   Developer de pago ni proveedor Apple en Supabase (pulsarlo daría un
