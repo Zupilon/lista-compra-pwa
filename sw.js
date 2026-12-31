@@ -1,6 +1,6 @@
 // Lista de la compra PWA: carcasa en caché para funcionar sin conexión.
 // Los datos NO pasan por aquí: viven en localStorage del iPhone.
-const VERSION = "lista-compra-pwa-v94";
+const VERSION = "lista-compra-pwa-v95";
 const ASSETS = [
   "./",
   "index.html",

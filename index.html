@@ -653,6 +653,24 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 #recipesView h2{margin:0 0 12px;font-size:26px}
 @media (max-width:430px){header .iconbtn{width:32px;height:32px;font-size:14px}header .hrow{gap:4px}header h1{font-size:clamp(14px,4.4vw,19px)}}
 @media (max-width:340px){header .h1ic{display:none}header .iconbtn{width:29px;height:29px;font-size:13px}}
+/* Menú semanal (Via Sanatio): solo lectura, reutiliza las tarjetas del calendario */
+.vs-dayhdr{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px;padding:10px 0 4px;text-transform:capitalize}
+.vs-dayhdr .muted{font-weight:500;text-transform:none}
+.vs-todaybadge{flex:none;background:var(--blue);color:#fff;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:700;text-transform:none}
+.vs-thumb{width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none;background:var(--fill)}
+.vs-chev{flex:none;color:var(--muted);font-size:20px;font-weight:400}
+.vs-empty{color:var(--muted);padding:8px 4px 8px 12px}
+.vs-state{text-align:center;padding:26px 10px}
+.vs-state .vs-state-ic{font-size:40px;margin:0 0 8px}
+.vs-state p{margin:6px 0}
+.vs-rtitle{font-size:21px;font-weight:700;letter-spacing:-.01em;margin:0 0 4px;overflow-wrap:anywhere}
+.vs-photo{width:100%;max-height:320px;object-fit:cover;border-radius:16px;margin-bottom:12px;background:var(--fill);display:block}
+.vs-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}
+.vs-chip{background:var(--fill);border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600}
+.vs-sec{font-size:17px;font-weight:700;margin:18px 0 8px}
+.vs-ing{margin:0;padding-left:20px;line-height:1.55}
+.vs-steps{margin:0;padding-left:22px;line-height:1.55}
+.vs-ing li,.vs-steps li{margin:6px 0;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -740,6 +758,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
     <button type="button" class="navbtn on" id="listNav" aria-current="page" onclick="goLists()"><span class="navic">📋</span>Listas</button>
     <button type="button" class="navbtn" id="recNav" onclick="openMyRecipes()"><span class="navic">📖</span>Recetas</button>
     <button type="button" class="navbtn" id="calNav" onclick="openCalendar()"><span class="navic">📅</span>Calendario</button>
+    <button type="button" class="navbtn" id="menuNav" onclick="openMenu()"><span class="navic">🍽️</span>Menú</button>
     <div class="navbtn"><button class="avatar account-avatar" id="accountAvatar" title="Cuenta: iniciar sesión o registrarse" aria-label="Cuenta: iniciar sesión o registrarse" onclick="openAccount()"></button></div>
   </nav>
 </div>
@@ -807,6 +826,16 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <div class="modal" id="recipeViewModal"><div class="sheet">
   <h2>🍽 Receta</h2>
   <div id="recipeViewBody"></div>
+</div></div>
+
+<div class="modal" id="menuModal"><div class="sheet">
+  <h2>🍽️ Menú semanal</h2>
+  <div id="menuBody"></div>
+</div></div>
+
+<div class="modal" id="menuRecipeModal"><div class="sheet">
+  <h2>🍽️ Receta</h2>
+  <div id="menuRecipeBody"></div>
 </div></div>
 
 <div class="modal" id="recipeEditModal"><div class="sheet">
@@ -1023,7 +1052,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v94";
+const APP_VERSION="v95";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -8482,6 +8511,241 @@ if(searchEl){
     },220);
   });
 }
+
+// ---------- Menú semanal (Via Sanatio, solo lectura) ----------
+// El menú y sus recetas viven en Supabase (meal_plans, meal_plan_entries y
+// meal_recipes, cada usuario solo ve lo suyo por RLS) y se leen con la misma
+// sesión y el mismo sbFetch que la lista compartida. Las fotos de receta
+// pueden venir como URL pública (image_url) o como ruta en el bucket privado
+// «meal-recipe-images» (image_path), en cuyo caso se pide una URL firmada.
+const VS_MEALS=[["desayuno","Desayuno"],["media_manana","Media mañana"],
+  ["comida","Comida"],["merienda","Merienda"],["cena","Cena"]];
+const VS_MEAL_LABEL=Object.fromEntries(VS_MEALS);
+let vsEntries=[];
+const vsSignedCache={};
+function vsParseDate(v){
+  if(!v)return null;
+  const p=String(v).slice(0,10).split("-").map(Number);
+  if(p.length!==3||p.some(n=>Number.isNaN(n)))return null;
+  return new Date(p[0],p[1]-1,p[2]);
+}
+function vsDateKey(d){
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")
+    +"-"+String(d.getDate()).padStart(2,"0");
+}
+function vsFmtDate(v,opts){
+  const d=vsParseDate(v);
+  return d?d.toLocaleDateString("es-ES",opts||{day:"numeric",month:"long"})
+    :String(v||"");
+}
+function vsCap(t){t=String(t||"");return t?t.charAt(0).toUpperCase()+t.slice(1):t}
+async function vsImageUrl(recipe){
+  if(!recipe)return "";
+  if(recipe.image_url)return recipe.image_url;
+  if(!recipe.image_path)return "";
+  if(vsSignedCache[recipe.image_path])return vsSignedCache[recipe.image_path];
+  try{
+    const path=String(recipe.image_path).split("/").map(encodeURIComponent).join("/");
+    const data=await sbFetch("/storage/v1/object/sign/meal-recipe-images/"+path,
+      {method:"POST",body:{expiresIn:3600}});
+    let url=(data&&(data.signedURL||data.signedUrl))||"";
+    if(url.startsWith("/"))url=sbConfig().url+"/storage/v1"+url;
+    if(url)vsSignedCache[recipe.image_path]=url;
+    return url;
+  }catch(e){return ""}
+}
+function vsStateHtml(icon,title,text,buttonHtml){
+  return '<div class="vs-state"><p class="vs-state-ic">'+icon+'</p>'
+    +'<p><b>'+esc(title)+'</b></p>'
+    +(text?'<p class="muted">'+esc(text)+'</p>':"")
+    +(buttonHtml||"")+'</div>';
+}
+async function openMenu(){
+  openModal("menuModal");
+  const body=$("menuBody");
+  const session=sbSession();
+  if(!session||!session.access_token){
+    body.innerHTML=vsStateHtml("🍽️","Inicia sesión para ver tu menú",
+      "Tu menú semanal se guarda en tu cuenta.",
+      '<div class="rowbtns" style="justify-content:center">'
+      +'<button class="btn primary" onclick="closeModal(\'menuModal\');openAccount()">Iniciar sesión</button></div>');
+    return;
+  }
+  body.innerHTML='<p class="muted" style="text-align:center;padding:24px">Cargando tu menú…</p>';
+  try{
+    await sbEnsureSession();
+    const plans=await sbFetch("/rest/v1/meal_plans?select=*,meal_plan_entries(*,meal_recipes(*))&order=week_start.desc&limit=1");
+    const plan=Array.isArray(plans)?plans[0]:null;
+    if(!plan){
+      body.innerHTML=vsStateHtml("🍽️","Aún no hay menú subido",
+        "Cuando se suba tu menú semanal aparecerá aquí.");
+      return;
+    }
+    await vsRenderPlan(plan);
+  }catch(e){
+    const expired=e&&(e.status===401||e.status===403);
+    body.innerHTML=vsStateHtml("⚠️","No se ha podido cargar el menú",
+      expired?"Tu sesión ha caducado. Cierra sesión y vuelve a entrar."
+        :"Revisa tu conexión a internet e inténtalo otra vez.",
+      '<div class="rowbtns" style="justify-content:center">'
+      +'<button class="btn primary" onclick="openMenu()">Reintentar</button></div>');
+  }
+}
+function vsEntryBtn(entry,idx,imgUrl){
+  const recipe=entry.meal_recipes||null;
+  const title=entry.title||(recipe&&recipe.title)||"Sin título";
+  return '<button type="button" class="cal-name" onclick="vsOpenEntry('+idx+')">'
+    +(imgUrl?'<img class="vs-thumb" src="'+esc(imgUrl)+'" alt="" loading="lazy" onerror="this.remove()">':"")
+    +'<span>'+esc(title)+'</span><span class="vs-chev">›</span></button>';
+}
+async function vsRenderPlan(plan){
+  const body=$("menuBody");
+  const entries=(Array.isArray(plan.meal_plan_entries)?plan.meal_plan_entries:[])
+    .slice().sort((a,b)=>(a.sort_order||0)-(b.sort_order||0));
+  vsEntries=entries;
+  // Miniaturas: una URL por receta distinta (firmada si está en el bucket).
+  const recipes=[...new Set(entries.map(e=>e.meal_recipes).filter(Boolean))];
+  const imgByRecipe=new Map();
+  await Promise.all(recipes.map(async r=>{imgByRecipe.set(r,await vsImageUrl(r))}));
+  const imgOf=e=>e.meal_recipes?(imgByRecipe.get(e.meal_recipes)||""):"";
+  let html="";
+  const goal=plan.goal?String(plan.goal).trim():"";
+  const range=(plan.week_start&&plan.week_end)
+    ?"Semana del "+vsFmtDate(plan.week_start)+" al "
+      +vsFmtDate(plan.week_end,{day:"numeric",month:"long",year:"numeric"})
+    :"";
+  if(goal||range){
+    html+='<p class="muted" style="margin:0 0 12px">'
+      +(goal?"🎯 <b>Objetivo:</b> "+esc(goal):"")
+      +(goal&&range?"<br>":"")+esc(range)+'</p>';
+  }
+  if(!entries.length){
+    html+=vsStateHtml("🍽️","Aún no hay menú subido",
+      "Este menú todavía no tiene comidas.");
+    body.innerHTML=html;
+    return;
+  }
+  // Opciones de la semana: entradas sin día (media mañana, merienda…).
+  const weekOptions=entries.filter(e=>!e.day_date);
+  for(const [type,label] of VS_MEALS){
+    const opts=weekOptions.filter(e=>e.meal_type===type);
+    if(!opts.length)continue;
+    html+='<div class="cal-day"><div class="vs-dayhdr">'+esc(label)
+      +' <span class="muted">opciones de la semana</span></div>'
+      +opts.map(e=>vsEntryBtn(e,entries.indexOf(e),imgOf(e))).join("")
+      +'</div>';
+  }
+  // Días de la semana (lunes a domingo desde week_start).
+  const start=vsParseDate(plan.week_start);
+  let days=[];
+  if(start){
+    for(let i=0;i<7;i++){
+      const d=new Date(start);d.setDate(start.getDate()+i);days.push(d);
+    }
+  }else{
+    days=[...new Set(entries.map(e=>e.day_date).filter(Boolean))].sort()
+      .map(vsParseDate).filter(Boolean);
+  }
+  const todayKey=vsDateKey(new Date());
+  for(const day of days){
+    const key=vsDateKey(day);
+    const dayEntries=entries.filter(e=>String(e.day_date||"").slice(0,10)===key);
+    const isToday=key===todayKey;
+    html+='<div class="cal-day'+(isToday?" today":"")+'">'
+      +'<div class="vs-dayhdr">'+esc(day.toLocaleDateString("es-ES",{weekday:"long"}))
+      +' <span class="muted">'+esc(day.toLocaleDateString("es-ES",{day:"numeric",month:"short"}))+'</span>'
+      +(isToday?'<span class="vs-todaybadge">Hoy</span>':"")+'</div>';
+    for(const [type,label] of VS_MEALS){
+      const meals=dayEntries.filter(e=>e.meal_type===type);
+      const always=type==="desayuno"||type==="comida"||type==="cena";
+      if(!always&&!meals.length)continue;
+      html+='<div class="cal-meal"><div class="cal-label">'+esc(label)+'</div>'
+        +'<div class="cal-items">'
+        +(meals.length
+          ?meals.map(e=>vsEntryBtn(e,entries.indexOf(e),imgOf(e))).join("")
+          :'<span class="vs-empty">—</span>')
+        +'</div></div>';
+    }
+    html+='</div>';
+  }
+  body.innerHTML=html;
+}
+function vsMetaChips(meta){
+  if(!meta||typeof meta!=="object"||Array.isArray(meta))return "";
+  const known=[
+    [["tiempo","time","minutos","duracion","duración"],"⏱",v=>/^\d+$/.test(String(v).trim())?v+" min":v],
+    [["raciones","servings","personas"],"👥",v=>/^\d+$/.test(String(v).trim())?v+(String(v).trim()==="1"?" ración":" raciones"):v],
+    [["kcal","calorias","calorías","calories"],"🔥",v=>/^\d+$/.test(String(v).trim())?v+" kcal":v]
+  ];
+  const used=new Set(),chips=[];
+  for(const [keys,icon,fmt] of known){
+    const k=keys.find(x=>meta[x]!=null&&meta[x]!=="");
+    if(k){used.add(k);chips.push(icon+" "+fmt(meta[k]))}
+  }
+  for(const [k,v] of Object.entries(meta)){
+    if(used.has(k)||v==null||v===""||typeof v==="object")continue;
+    chips.push(vsCap(k.replace(/_/g," "))+": "+v);
+  }
+  return chips.length
+    ?'<div class="vs-chips">'+chips.map(c=>'<span class="vs-chip">'+esc(c)+'</span>').join("")+'</div>'
+    :"";
+}
+function vsListItems(list){
+  if(!Array.isArray(list))return [];
+  return list.map(item=>{
+    if(typeof item==="string")return item;
+    if(item&&typeof item==="object"){
+      const name=item.name||item.ingredient||item.text||item.step||item.title||"";
+      const qty=item.quantity||item.amount||item.qty||"";
+      const unit=item.unit||"";
+      return [qty,unit,name].filter(Boolean).join(" ").trim();
+    }
+    return String(item==null?"":item);
+  }).map(t=>t.trim()).filter(Boolean);
+}
+async function vsOpenEntry(idx){
+  const entry=vsEntries[idx];
+  if(!entry)return;
+  const recipe=entry.meal_recipes||null;
+  const body=$("menuRecipeBody");
+  openModal("menuRecipeModal");
+  const title=(recipe&&recipe.title)||entry.title||"Receta";
+  const when=[VS_MEAL_LABEL[entry.meal_type]||"",
+    entry.day_date?vsCap(vsFmtDate(entry.day_date,{weekday:"long",day:"numeric",month:"long"})):""]
+    .filter(Boolean).join(" · ");
+  const sourceUrl=String((recipe&&recipe.source_url)||entry.source_url||"");
+  const sourceHtml=/^https?:\/\//i.test(sourceUrl)
+    ?'<div class="rowbtns"><a class="btn" style="text-decoration:none" href="'+esc(sourceUrl)
+      +'" target="_blank" rel="noopener">Ver la receta original ↗</a></div>'
+    :"";
+  if(!recipe){
+    body.innerHTML='<p class="vs-rtitle">'+esc(title)+'</p>'
+      +(when?'<p class="muted" style="margin:0 0 10px">'+esc(when)+'</p>':"")
+      +'<p class="muted">Receta aún no subida.</p>'+sourceHtml;
+    return;
+  }
+  body.innerHTML='<p class="muted" style="text-align:center;padding:24px">Cargando la receta…</p>';
+  const img=await vsImageUrl(recipe);
+  const ingredients=vsListItems(recipe.ingredients);
+  const steps=vsListItems(recipe.steps);
+  let html=(img?'<img class="vs-photo" src="'+esc(img)+'" alt="'+esc(title)+'" onerror="this.remove()">':"")
+    +'<p class="vs-rtitle">'+esc(title)+'</p>'
+    +(when?'<p class="muted" style="margin:0">'+esc(when)+'</p>':"")
+    +vsMetaChips(recipe.meta);
+  if(ingredients.length){
+    html+='<p class="vs-sec">Ingredientes</p><ul class="vs-ing">'
+      +ingredients.map(i=>'<li>'+esc(i)+'</li>').join("")+'</ul>';
+  }
+  if(steps.length){
+    html+='<p class="vs-sec">Preparación</p><ol class="vs-steps">'
+      +steps.map(i=>'<li>'+esc(i)+'</li>').join("")+'</ol>';
+  }
+  if(!ingredients.length&&!steps.length){
+    html+='<p class="muted" style="margin-top:10px">Receta aún no subida.</p>';
+  }
+  body.innerHTML=html+sourceHtml;
+}
+
 sbCaptureInviteParam();
 sbMigrateLegacyConfig();
 renderSharedSection();updateSyncBar();
