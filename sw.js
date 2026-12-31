@@ -1,6 +1,6 @@
 // Lista de la compra PWA: carcasa en caché para funcionar sin conexión.
 // Los datos NO pasan por aquí: viven en localStorage del iPhone.
-const VERSION = "lista-compra-pwa-v100";
+const VERSION = "lista-compra-pwa-v101";
 const ASSETS = [
   "./",
   "index.html",
@@ -56,11 +56,14 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // La comprobación de versión nueva va siempre al servidor, nunca a la caché.
+  if (url.pathname.endsWith("/sw.js")) return;
 
   if (req.mode === "navigate") {
     // Red primero para detectar versiones nuevas; sin conexión, la copia guardada.
     event.respondWith(
-      fetch(req)
+      // «no-cache»: preguntar al servidor; si no, el iPhone reutiliza la página 10 minutos.
+      fetch(req.url, { cache: "no-cache", credentials: "same-origin" })
         .then((res) => {
           const copy = res.clone();
           caches.open(VERSION).then((cache) => cache.put("index.html", copy));

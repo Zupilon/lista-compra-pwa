@@ -1026,7 +1026,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v100";
+const APP_VERSION="v101";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -8443,11 +8443,27 @@ function applyUpdate(){
     location.reload();
   }
 }
+// Con la app abierta: se compara la versión publicada (la de sw.js) con la de esta página.
+let newVersion=null;
+async function checkPublishedVersion(){
+  try{
+    const res=await fetch("sw.js?check="+Date.now(),{cache:"no-store"});
+    const m=res.ok&&(await res.text()).match(/lista-compra-pwa-v(\d+)/);
+    if(!m||Number(m[1])<=Number(APP_VERSION.slice(1)))return false;
+    newVersion="v"+m[1];$("updateBar").classList.add("open");
+    return true;
+  }catch(e){return false}
+}
+const checkIfVisible=()=>{if(document.visibilityState==="visible")checkPublishedVersion()};
+document.addEventListener("visibilitychange",checkIfVisible);
+setInterval(checkIfVisible,60000);
+checkIfVisible();
 async function checkForUpdate(){
   const btn=$("manualUpdateBtn");
   if(waitingWorker){applyUpdate();return}
   btn.disabled=true;btn.textContent="Buscando…";
   try{
+    if(await checkPublishedVersion()){btn.textContent="Actualizando…";applyUpdate();return}
     if(swReg){
       await swReg.update();
       for(let i=0;i<30&&!waitingWorker;i++){
@@ -8501,7 +8517,7 @@ if("serviceWorker" in navigator){
   // worker al abrir no debe provocar recargas en bucle en iOS.
   navigator.serviceWorker.addEventListener("controllerchange",()=>{
     // El worker nuevo ya manda: el aviso deja de tener sentido.
-    waitingWorker=null;$("updateBar").classList.remove("open");
+    waitingWorker=null;if(!newVersion)$("updateBar").classList.remove("open");
     let wanted=false;
     try{wanted=sessionStorage.getItem("listaCompraUpdateReload")==="1";
       sessionStorage.removeItem("listaCompraUpdateReload")}catch(e){}
