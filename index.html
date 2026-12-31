@@ -472,8 +472,8 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 .mr-item b{display:block;font-size:17px;overflow-wrap:anywhere}
 .mr-tags{display:flex;flex-wrap:wrap;gap:6px}
 .mr-tag{background:rgba(0,122,255,.14);color:var(--blue);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600}
-.mr-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
-.mr-actions .btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px 4px;font-size:13px;line-height:1.2;text-align:center;min-width:0}
+.mr-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.mr-actions .btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px 2px;font-size:clamp(10px,3vw,12px);line-height:1.2;text-align:center;min-width:0}
 .mr-actions .btn span{font-size:22px}
 .mr-hits{color:var(--blue);font-weight:600}
 .mr-picked{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;font-weight:600}
@@ -699,9 +699,9 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
       <button class="btn primary" onclick="mrNewRecipe()"><span>✍️</span>Añadir a mano</button>
       <button class="btn" onclick="openRecipe()"><span>🍳</span>Subir receta</button>
       <button class="btn" onclick="openCook()"><span>👨‍🍳</span>Con lo de casa</button>
+      <button class="btn" onclick="mrOpenPick()"><span>🥕</span>Por ingredientes</button>
     </div>
     <input id="mrSearch" type="search" placeholder="Buscar recetas por palabras…" aria-label="Buscar recetas por palabras" autocomplete="off" oninput="mrRenderList()">
-    <div class="rowbtns" style="margin:8px 0 0"><button class="btn" onclick="mrOpenPick()">🥕 Buscar por ingredientes</button></div>
     <div id="mrPicked"></div>
     <div id="myRecipesBody"></div>
   </div>
@@ -1026,7 +1026,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v101";
+const APP_VERSION="v102";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -5380,7 +5380,7 @@ function mrRenderList(){
   box.innerHTML=(found.length?'<div class="mr-cards">'+found.map(({r,hits})=>`<button type="button" class="mr-item" onclick="openRecipeView('${esc(r.id)}')">
       <span class="mr-thumb">${r.photo_path?`<img data-photo="${esc(r.photo_path)}" alt="">`:"🍽"}</span>
       <span class="mr-info"><b>${esc(r.name)}</b><span class="mr-tags">${mrTags(r)}</span>
-      <small class="muted">${[r.servings?r.servings+" raciones":"",r.minutes?r.minutes+" min":"",r.video_url?"▶ vídeo":""].filter(Boolean).map(esc).join(" · ")}<br>${esc(mrShareText(r))}${mrAuthorText(r)?"<br>"+esc(mrAuthorText(r)):""}</small>
+      <small class="muted">${[r.servings?r.servings+(r.servings==1?" ración":" raciones"):"",r.minutes?r.minutes+" min":"",r.video_url?"▶ vídeo":""].filter(Boolean).map(esc).join(" · ")}<br>${esc(mrShareText(r))}${mrAuthorText(r)?"<br>"+esc(mrAuthorText(r)):""}</small>
       ${mrSel.size?`<small class="mr-hits">Tiene ${hits} de ${mrSel.size} ingredientes elegidos</small>`:""}</span></button>`).join("")+'</div>'
     :`<p class="muted">${mrList.length?"Ninguna receta coincide con la búsqueda.":"Todavía no has guardado ninguna receta."}</p>`);
   mrFillPhotos(box);
