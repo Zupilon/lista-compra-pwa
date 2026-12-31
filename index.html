@@ -1023,7 +1023,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v98";
+const APP_VERSION="v99";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -5332,8 +5332,27 @@ function mrShareText(r){
   const name=mrNames[r.list_id]||"una lista";
   return r.owner_id===sbUser().id?"👨‍👩‍👧 Compartida con "+name:"👨‍👩‍👧 Compartida contigo en "+name;
 }
-// Ingredientes comparables: sin acentos ni plurales simples («Huevos» = «huevo»).
-const mrKey=name=>normName(name).split(" ").map(w=>w.length>3?w.replace(/s$/,""):w).join(" ");
+// Ingredientes comparables: un mismo ingrediente escrito de varias formas («AOVE», «aceite de
+// oliva virgen extra»; «huevo», «Huevos duros») cuenta como uno. No cambia la receta guardada.
+function mrNames_(raw){
+  let t=String(raw||"").trim().toLowerCase();
+  if(!t||t.endsWith(":")||t.startsWith("(")||t.startsWith("embarazo"))return[]; // encabezados, no ingredientes
+  t=t.replace(/\([^)]*\)/g," ").replace(/:.*$/,"").replace(/[.;]+\s*$/,"")
+    .replace(/(^|\s)(al gusto|opcional|por ración|una pizca de|para .*)(?=\s|$)/g," ")
+    .replace(/\s(o agua|o de masa madre)(?=\s|$)/g," ")
+    .replace(/^((?:carne picada|huesos) de \S+) o .*/,"$1")
+    .replace(/\s+de \d+\s*(g|ml)(?=\s|$)/g," ");
+  return t.split(/,| y | o /).map(x=>x
+    .replace(/\s+/g," ").trim()
+    .replace(/\s(en aceite( de oliva)?|al natural|en conserva|en crudo|sin azúcar|sin piel|en rodajas|de vainilla)(?=\s|$)/g,"")
+    .replace(/\s(pequeñ[oa]s?|grandes?|median[oa]s?|fresc[oa]s? de temporada|escurrid[oa]s?|pelad[oa]s?|limpios?|molid[oa]s?|dulce|negra|ceyl[aá]n|duros?|cocidos?(?=$)|natural)(?=\s|$)/g,(m,w,i,all)=>/^(jamón|garbanzos|langostinos)/.test(all)&&/cocid/.test(w)?m:"")
+    .replace(/^(salmón|rúcula|berza|perejil) fresc[oa]$/,"$1")
+    .replace(/^(aove|aceite de oliva( virgen( extra)?)?)$/,"aceite de oliva")
+    .replace(/^queso mozzarella( rallado)?$/,"mozzarella")
+    .replace(/\s+/g," ").trim()).filter(Boolean);
+}
+const mrKey=name=>normName(name).split(" ").map(singEs).join(" ");
+const mrKeysOf=r=>new Set(mrIngredientsOf(r).flatMap(i=>mrNames_(i.name).map(mrKey)));
 let mrSel=new Map(),mrPickDraft=new Map();
 function mrTags(r){
   return [r.country?"🌍 "+r.country:"",r.category?"🍴 "+r.category:""].filter(Boolean)
@@ -5347,7 +5366,7 @@ function mrFiltered(){
     return words.every(w=>text.includes(w));
   }).map(r=>({r,hits:0}));
   if(mrSel.size){
-    found.forEach(x=>{const keys=new Set(mrIngredientsOf(x.r).map(i=>mrKey(i.name)));x.hits=[...mrSel.keys()].filter(k=>keys.has(k)).length});
+    found.forEach(x=>{const keys=mrKeysOf(x.r);x.hits=[...mrSel.keys()].filter(k=>keys.has(k)).length});
     found=found.filter(x=>x.hits>0).sort((a,b)=>b.hits-a.hits||a.r.name.localeCompare(b.r.name,"es"));
   }
   return found;
@@ -5365,7 +5384,11 @@ function mrRenderList(){
 }
 function mrAllIngredients(){
   const all=new Map();
-  mrList.forEach(r=>mrIngredientsOf(r).forEach(i=>{const k=mrKey(i.name);if(k&&!all.has(k))all.set(k,i.name)}));
+  // De cada grupo se muestra la forma más corta (normalmente el singular).
+  mrList.forEach(r=>mrIngredientsOf(r).forEach(i=>mrNames_(i.name).forEach(n=>{
+    const k=mrKey(n),label=n.charAt(0).toUpperCase()+n.slice(1),old=all.get(k);
+    if(!old||label.length<old.length)all.set(k,label);
+  })));
   return [...all].sort((a,b)=>a[1].localeCompare(b[1],"es"));
 }
 function mrOpenPick(){
@@ -5382,7 +5405,7 @@ function mrRenderPick(){
   });
 }
 function mrPickHome(){
-  const home=new Set(products.filter(p=>p.stock>0).map(p=>mrKey(p.name)));
+  const home=new Set(products.filter(p=>p.stock>0).flatMap(p=>mrNames_(p.name).map(mrKey)));
   const found=mrAllIngredients().filter(([k])=>home.has(k));
   if(!found.length){toast("Nada de lo que tienes en casa aparece en tus recetas");return}
   found.forEach(([k,n])=>mrPickDraft.set(k,n));mrRenderPick();
