@@ -1050,7 +1050,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v106";
+const APP_VERSION="v107";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -7640,7 +7640,7 @@ function renderSharedSection(){
       ${SB_APPLE_ENABLED?"":'<p class="muted">«Continuar con Apple» estará disponible próximamente; mientras, entra con Google o con tu correo.</p>'}`;
   }
   if(sbCustomConfig())html+='<div class="rowbtns"><button class="btn danger" onclick="sbDeleteConfig()">Volver al servidor por defecto</button></div>';
-  html+='<p class="muted" style="margin-top:16px"><a href="eliminar-cuenta.html">Cómo eliminar tu cuenta</a> (también sin abrir la app).</p>';
+  html+='<p class="muted" style="margin-top:16px"><a href="privacidad.html">Política de privacidad</a> · <a href="eliminar-cuenta.html">Cómo eliminar tu cuenta</a> (también sin abrir la app).</p>';
   html+=`<p class="muted" id="sharedMsg"></p>`;
   box.innerHTML=html;
   updateAccountAvatar();renderListTabs();
