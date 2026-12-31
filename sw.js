@@ -1,9 +1,10 @@
 // Lista de la compra PWA: carcasa en caché para funcionar sin conexión.
 // Los datos NO pasan por aquí: viven en localStorage del iPhone.
-const VERSION = "lista-compra-pwa-v104";
+const VERSION = "lista-compra-pwa-v105";
 const ASSETS = [
   "./",
   "index.html",
+  "eliminar-cuenta.html",
   "manifest.webmanifest",
   "img/recetas/tortilla.jpg",
   "img/recetas/pasta.jpg",
@@ -61,15 +62,22 @@ self.addEventListener("fetch", (event) => {
 
   if (req.mode === "navigate") {
     // Red primero para detectar versiones nuevas; sin conexión, la copia guardada.
+    // Solo la raíz/index se guarda como «index.html»: otra página
+    // (eliminar-cuenta.html) se guarda con su propia dirección, para no
+    // pisar la app ni servir la app en su lugar sin conexión.
+    const isIndex = url.pathname.endsWith("/") || url.pathname.endsWith("/index.html");
     event.respondWith(
       // «no-cache»: preguntar al servidor; si no, el iPhone reutiliza la página 10 minutos.
       fetch(req.url, { cache: "no-cache", credentials: "same-origin" })
         .then((res) => {
           const copy = res.clone();
-          caches.open(VERSION).then((cache) => cache.put("index.html", copy));
+          caches.open(VERSION).then((cache) => cache.put(isIndex ? "index.html" : req, copy));
           return res;
         })
-        .catch(() => caches.match("index.html").then((r) => r || caches.match("./")))
+        .catch(() => caches.match(req, { ignoreSearch: true })
+          .then((r) => r || (isIndex
+            ? caches.match("index.html").then((x) => x || caches.match("./"))
+            : caches.match("index.html"))))
     );
     return;
   }

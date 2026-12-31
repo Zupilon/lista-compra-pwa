@@ -137,6 +137,38 @@ Sin sesión no se intenta conectar a ningún sitio.
   PWA, iOS y Android.
 - Sin zoom; modo oscuro automático; aviso cuando hay una versión nueva.
 
+## Eliminar cuenta y «Continuar con Apple»
+
+- **Eliminar cuenta** (preparación para publicar en tiendas): con sesión
+  iniciada, en el círculo de cuenta → «Eliminar cuenta», escribiendo
+  `ELIMINAR` para confirmar. Llama a la Edge Function `eliminar-cuenta`
+  de Supabase (`POST /functions/v1/eliminar-cuenta` con el
+  `access_token` de la sesión y la clave pública); si responde ok se
+  cierra la sesión y se quita el vínculo con la nube en el dispositivo,
+  y las listas quedan como listas locales sin compartir (no se borran
+  del teléfono). La función tiene que estar desplegada en el servidor;
+  si no responde, la app lo dice en español y la cuenta no se toca.
+- **Página pública de eliminación**:
+  [`eliminar-cuenta.html`](https://zupilon.github.io/lista-compra-pwa/eliminar-cuenta.html)
+  explica cómo borrar la cuenta desde la app y permite hacerlo ahí
+  mismo con correo y contraseña (mismo endpoint; la sesión solo vive en
+  memoria de la página). Es la URL para enlazar desde Google Play
+  («Eliminar cuenta» en la sección de seguridad de los datos).
+  Pendiente antes de publicar: poner en esa página el correo de
+  contacto real del desarrollador (hay un TODO en el HTML); de momento
+  remite al correo de contacto de la ficha de la tienda.
+- **«Continuar con Apple»**: el botón se ve en la pantalla de acceso
+  como «próximamente» y no redirige, porque aún no hay cuenta de Apple
+  Developer de pago ni proveedor Apple en Supabase (pulsarlo daría un
+  error de Supabase). Está preparado vía Supabase OAuth
+  (`provider=apple`, igual que Google) tras el interruptor
+  `SB_APPLE_ENABLED` en `index.html`, donde va comentado todo lo que
+  falta configurar: Apple Developer Program, App ID con Sign in with
+  Apple, Services ID con Return URL
+  `https://rdeqknlogundscqtmuob.supabase.co/auth/v1/callback`, clave
+  `.p8` + Team ID para el client secret, activar el proveedor Apple en
+  Supabase y poner el interruptor a `true` subiendo la versión.
+
 ## Publicar gratis en GitHub Pages
 
 1. Crear un repositorio **público** llamado `lista-compra-pwa`.

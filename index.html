@@ -1007,6 +1007,20 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
   <div class="rowbtns"><button class="btn" onclick="closeModal('accountModal')">Cerrar</button></div>
 </div></div>
 
+<div class="modal" id="deleteAccountModal"><div class="sheet">
+  <h2>Eliminar cuenta</h2>
+  <p><b>Esto es irreversible.</b> Se eliminará tu cuenta y los datos asociados a ella en el servidor (tu perfil y tu acceso a las listas compartidas, entre otros) y no podrás recuperarla ni volver a iniciar sesión con ella.</p>
+  <p class="muted">En este dispositivo se cerrará la sesión y se quitará el vínculo con la nube. Tus listas <b>no se borran de este dispositivo</b>: quedan como listas locales sin compartir, igual que al salir de una lista compartida. Si también quieres borrarlas de aquí, bórralas una a una desde su menú o borra los datos de la app.</p>
+  <p class="muted">Si quieres conservar una copia de tus listas antes, cancela y descárgala desde Historial → copia de datos.</p>
+  <label>Escribe ELIMINAR para confirmar</label>
+  <input id="deleteAccountConfirmInput" type="text" placeholder="ELIMINAR" autocomplete="off" autocapitalize="characters" spellcheck="false" oninput="onDeleteAccountConfirmInput()">
+  <p class="muted" id="deleteAccountMsg"></p>
+  <div class="rowbtns">
+    <button class="btn danger" id="deleteAccountBtn" onclick="sbDeleteAccount()" disabled style="opacity:.45">Eliminar mi cuenta</button>
+    <button class="btn" onclick="closeModal('deleteAccountModal')">Cancelar</button>
+  </div>
+</div></div>
+
 <div class="modal" id="listModal"><div class="sheet">
   <h2 id="listModalTitle">Nueva lista</h2>
   <label>Nombre de la lista</label>
@@ -1036,7 +1050,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v104";
+const APP_VERSION="v105";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -6817,6 +6831,37 @@ async function sbSignIn(){
     await sbAfterLogin();
   }catch(e){sbMsg(sbFriendlyError(e),true)}
 }
+// «Continuar con Apple» (Sign in with Apple vía Supabase OAuth,
+// provider "apple", igual que Google) está preparado pero DESACTIVADO:
+// Alvaro aún no tiene cuenta de Apple Developer de pago ni el proveedor
+// Apple configurado en Supabase, y pulsarlo daría un error feo de
+// Supabase. Por eso el botón se ve como «próximamente» y no redirige.
+// Para activarlo hace falta, en este orden:
+//   1. Apple Developer Program (de pago) y un App ID con
+//      «Sign in with Apple» activado.
+//   2. Un Services ID (será el client_id) con dominio
+//      rdeqknlogundscqtmuob.supabase.co y Return URL
+//      https://rdeqknlogundscqtmuob.supabase.co/auth/v1/callback
+//   3. Una clave «Sign in with Apple» (.p8) y el Team ID, para generar
+//      el client secret (JWT) que pide Supabase.
+//   4. En Supabase → Authentication → Providers → Apple: activar y
+//      pegar Services ID + secret; y en URL Configuration dejar la
+//      URL de la PWA entre las Redirect URLs (ya está para Google).
+//   5. Poner SB_APPLE_ENABLED=true aquí abajo y subir la versión.
+// La vuelta llega por el mismo sbHandleAuthReturn() que Google
+// (access_token en el hash), así que no hace falta más código.
+const SB_APPLE_ENABLED=false;
+function sbApple(){
+  if(!SB_APPLE_ENABLED){
+    sbMsg("«Continuar con Apple» estará disponible próximamente. De momento entra con Google o con tu correo y contraseña.",false);
+    return;
+  }
+  const cfg=sbConfig();
+  if(!cfg){sbMsg("No hay servidor configurado.",true);return}
+  const back=location.origin+location.pathname;
+  location.href=cfg.url+"/auth/v1/authorize?provider=apple&redirect_to="
+    +encodeURIComponent(back);
+}
 function sbGoogle(){
   const cfg=sbConfig();
   if(!cfg){sbMsg("No hay servidor configurado.",true);return}
@@ -6869,6 +6914,122 @@ async function sbSignOut(){
   expandedId=null;renderSharedSection();updateSyncBar();refreshAiUi();
   await refresh().catch(()=>{});
   sbMsg("Sesión cerrada. Tus cambios ahora se guardan solo en este dispositivo.",false);
+}
+// --- Eliminar cuenta (Edge Function «eliminar-cuenta») ---
+// POST {servidor}/functions/v1/eliminar-cuenta con el access_token de
+// la sesión y la clave pública; la función verifica el token y borra
+// la cuenta en el servidor. Aquí solo se confirma (escribir ELIMINAR),
+// se llama y, si responde ok, se limpia lo local de la cuenta.
+function openDeleteAccount(){
+  if(!sbUser()){sbMsg("Inicia sesión primero para poder eliminar tu cuenta.",true);return}
+  const input=$("deleteAccountConfirmInput"),msg=$("deleteAccountMsg");
+  if(input)input.value="";
+  if(msg)msg.textContent="";
+  onDeleteAccountConfirmInput();
+  openModal("deleteAccountModal");
+  if(input)setTimeout(()=>input.focus(),350);
+}
+function onDeleteAccountConfirmInput(){
+  const input=$("deleteAccountConfirmInput"),btn=$("deleteAccountBtn");
+  if(!input||!btn)return;
+  const ok=input.value.trim()==="ELIMINAR"&&!btn.dataset.busy;
+  btn.disabled=!ok;
+  btn.style.opacity=ok?"1":".45";
+}
+// Limpieza local tras borrar la cuenta: sesión, estado compartido y
+// vínculo con la nube fuera; las listas quedan en el dispositivo como
+// listas locales (también las que eran compartidas, sin datos de la
+// cuenta: sin miembros, sin códigos y sin identificadores del servidor).
+function sbCleanupAfterAccountDelete(deletedUserId,remoteListIds){
+  sbGen++;
+  sbRemove(SB_SESSION_KEY);sbRemove(SB_DB_KEY);
+  try{localStorage.removeItem(PENDING_USERNAME_KEY)}catch(e){}
+  try{localStorage.removeItem(SB_GOOGLE.key)}catch(e){}
+  sbProfileCache=null;sbMyInvitations=null;sbListInvitations=null;
+  sbRemoteLists=null;cloudPriceCache={};
+  saveSbState({mode:"local",list:null,members:[],pendingDeletes:[],
+    userId:null,originLocalListId:null});
+  const store=loadListsStore();
+  for(const l of store.lists){
+    l.remoteListId=null;l.cloudList=null;l.cloudOwnerId=null;
+    l.members=[];l.pendingDeletes=[];
+    const db=normalizeDb(l.db);
+    for(const pr of db.products){delete pr.remoteId;delete pr.syncedAt;delete pr.updatedBy}
+    for(const m of db.movements){delete m.remoteId;delete m.remoteProductId;delete m.createdBy;delete m.synced}
+    for(const tk of db.tickets||[]){
+      delete tk.remoteId;tk.listId=null;tk.ownerId=null;tk.createdBy=null;
+      for(const line of tk.lines||[])delete line.remoteProductId;
+    }
+    l.db=db;
+  }
+  saveListsStore(store);
+  try{localStorage.setItem(DB_KEY,JSON.stringify(store.lists[0].db))}catch(e){}
+  // Tickets aún sin subir de esta cuenta: no deben subirse luego con
+  // otra cuenta. Los escaneados sin sesión (sin dueño) se quedan.
+  const queue=loadTicketQueue().filter(e=>{
+    const tk=e.ticket;
+    return !(deletedUserId&&tk.ownerId===deletedUserId)
+      &&!(tk.listId&&remoteListIds.has(tk.listId));
+  });
+  saveTicketQueue(queue);
+  expandedId=null;
+}
+async function sbDeleteAccount(){
+  const btn=$("deleteAccountBtn"),msg=$("deleteAccountMsg");
+  const setMsg=(t,isErr)=>{if(msg){msg.textContent=t||"";
+    msg.style.color=isErr?"var(--red)":"var(--green)"}};
+  if(!sbUser()){setMsg("Tu sesión ya no está activa. Cierra esta ventana e inicia sesión otra vez.",true);return}
+  if($("deleteAccountConfirmInput").value.trim()!=="ELIMINAR"){
+    setMsg("Escribe ELIMINAR en mayúsculas para confirmar.",true);return}
+  if(btn&&btn.dataset.busy)return;
+  if(btn){btn.dataset.busy="1";btn.textContent="Eliminando…"}
+  onDeleteAccountConfirmInput();
+  setMsg("Eliminando tu cuenta…",false);
+  try{
+    await sbEnsureSession().catch(()=>false);
+    const cfg=sbConfig(),session=sbSession();
+    if(!session||!session.access_token)
+      throw new Error("Tu sesión ha caducado. Cierra sesión y vuelve a entrar para poder eliminar tu cuenta.");
+    let res;
+    try{
+      res=await fetch(cfg.url+"/functions/v1/eliminar-cuenta",{
+        method:"POST",
+        headers:{"Authorization":"Bearer "+session.access_token,
+          "apikey":cfg.anonKey,"Content-Type":"application/json"},
+        body:"{}"});
+    }catch(e){
+      const err=new Error("Sin conexión");err.offline=true;throw err;
+    }
+    const text=await res.text().catch(()=>"");
+    let data=null;try{data=text?JSON.parse(text):null}catch(e){data=null}
+    if(!res.ok){
+      const raw=String((data&&(data.error||data.message||data.msg))||"");
+      if(res.status===401||res.status===403)
+        throw new Error("El servidor no ha aceptado tu sesión. Cierra sesión, vuelve a entrar e inténtalo otra vez. Tu cuenta no se ha eliminado.");
+      if(res.status===404)
+        throw new Error("El servicio de eliminación de cuenta aún no está disponible en el servidor. Tu cuenta no se ha eliminado; inténtalo más tarde.");
+      throw new Error(raw&&!/[{}<>]/.test(raw)
+        ?"No se pudo eliminar tu cuenta: "+raw+" Tu cuenta no se ha eliminado."
+        :"No se pudo eliminar tu cuenta (error "+res.status+"). Tu cuenta no se ha eliminado; inténtalo otra vez en un rato.");
+    }
+    const deletedUserId=sbUser()?sbUser().id:null;
+    const remoteListIds=new Set(loadListsStore().lists
+      .map(l=>l.remoteListId).filter(Boolean));
+    if(sbState().list&&sbState().list.id)remoteListIds.add(sbState().list.id);
+    sbCleanupAfterAccountDelete(deletedUserId,remoteListIds);
+    closeModal("deleteAccountModal");
+    renderSharedSection();updateSyncBar();refreshAiUi();
+    await refresh().catch(()=>{});
+    const done="✓ Tu cuenta se ha eliminado. Has cerrado sesión y tus listas quedan solo en este dispositivo, sin compartir.";
+    toast(done);sbMsg(done,false);
+  }catch(e){
+    setMsg(e&&e.offline
+      ?"Sin conexión a internet. Tu cuenta no se ha eliminado; inténtalo cuando vuelva la conexión."
+      :sbFriendlyError(e),true);
+  }finally{
+    if(btn){delete btn.dataset.busy;btn.textContent="Eliminar mi cuenta"}
+    onDeleteAccountConfirmInput();
+  }
 }
 async function sbHandleAuthReturn(){
   const hash=new URLSearchParams(location.hash.replace(/^#/,""));
@@ -7456,10 +7617,14 @@ function renderSharedSection(){
         <input id="accountUsernameInput" type="text" placeholder="Ej.: alvaro" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(username)}">
         <div class="rowbtns"><button class="btn" onclick="sbSetUsername()">Guardar nombre de usuario</button></div>`
       +myInvitationsHtml()
-      +'<div class="rowbtns"><button class="btn" onclick="sbSignOut()">Cerrar sesión</button></div>';
+      +'<div class="rowbtns"><button class="btn" onclick="sbSignOut()">Cerrar sesión</button></div>'
+      +'<h3 style="margin-top:22px">Eliminar cuenta</h3>'
+      +'<p class="muted">Elimina tu cuenta y los datos asociados en el servidor. Es irreversible. Tus listas quedarán solo en este dispositivo, sin compartir.</p>'
+      +'<div class="rowbtns"><button class="btn danger" onclick="openDeleteAccount()">Eliminar cuenta</button></div>';
   }else{
     html+=`<p><b>Inicia sesión o regístrate</b> para compartir listas. Sin sesión, la app sigue en modo local como siempre.</p>
       <div class="rowbtns"><button class="btn primary" onclick="sbGoogle()">Continuar con Google</button></div>
+      <div class="rowbtns"><button class="btn" style="background:#000;color:#fff" onclick="sbApple()">${SB_APPLE_ENABLED?"Continuar con Apple":"Continuar con Apple (próximamente)"}</button></div>
       <label>Tu nombre (para que te reconozcan en la lista)</label>
       <input id="sbNameInput" type="text" placeholder="Ej.: Alvaro" autocomplete="name">
       <label>Nombre de usuario único (opcional, para que te inviten por él)</label>
@@ -7472,9 +7637,10 @@ function renderSharedSection(){
         <button class="btn primary" onclick="sbSignIn()">Iniciar sesión</button>
         <button class="btn" onclick="sbSignUp()">Crear cuenta</button>
       </div>
-      <p class="muted">«Continuar con Apple» llegará cuando haya cuenta de Apple Developer de pago; mientras, en iPhone se entra con Google o con correo.</p>`;
+      ${SB_APPLE_ENABLED?"":'<p class="muted">«Continuar con Apple» estará disponible próximamente; mientras, entra con Google o con tu correo.</p>'}`;
   }
   if(sbCustomConfig())html+='<div class="rowbtns"><button class="btn danger" onclick="sbDeleteConfig()">Volver al servidor por defecto</button></div>';
+  html+='<p class="muted" style="margin-top:16px"><a href="eliminar-cuenta.html">Cómo eliminar tu cuenta</a> (también sin abrir la app).</p>';
   html+=`<p class="muted" id="sharedMsg"></p>`;
   box.innerHTML=html;
   updateAccountAvatar();renderListTabs();

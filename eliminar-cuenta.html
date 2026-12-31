@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Eliminar tu cuenta · Lista de la compra e inventario</title>
+<meta name="description" content="Cómo eliminar tu cuenta de Lista de la compra e inventario y los datos asociados en el servidor, desde la app o desde esta página.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f2f7">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<style>
+:root{
+  --blue:#007aff;--green:#248a3d;--red:#d70015;
+  --bg:#f2f2f7;--card:#ffffff;--ink:#000000;--muted:rgba(60,60,67,.68);
+  --fill:rgba(118,118,128,.12);--shadow:0 1px 3px rgba(0,0,0,.06),0 4px 14px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --blue:#0a84ff;--green:#30d158;--red:#ff453a;
+    --bg:#000000;--card:#1c1c1e;--ink:#ffffff;--muted:rgba(235,235,245,.68);
+    --fill:rgba(118,118,128,.26);--shadow:0 1px 3px rgba(0,0,0,.5);
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;
+  background:var(--bg);color:var(--ink);letter-spacing:-.01em;-webkit-font-smoothing:antialiased;
+  padding:calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 32px)}
+main{max-width:640px;margin:0 auto}
+h1{font-size:28px;line-height:1.15;margin:8px 0 6px}
+h2{font-size:19px;margin:0 0 8px}
+p,li{font-size:16px;line-height:1.45}
+.muted{color:var(--muted)}
+.card{background:var(--card);border-radius:18px;padding:18px;margin-top:16px;box-shadow:var(--shadow)}
+.card p:first-child{margin-top:0}
+.card p:last-child{margin-bottom:0}
+ol,ul{padding-left:22px;margin:8px 0}
+li{margin:6px 0}
+label{font-size:13px;color:var(--muted);display:block;margin:14px 0 5px;font-weight:500}
+input{border:none;border-radius:12px;padding:12px;font-size:16px;background:var(--fill);
+  color:var(--ink);width:100%;font-family:inherit;appearance:none;-webkit-appearance:none}
+input:focus{outline:2px solid var(--blue);outline-offset:-2px}
+button{border:none;border-radius:12px;padding:12px 18px;font-size:16px;font-weight:600;
+  font-family:inherit;cursor:pointer;background:var(--fill);color:var(--blue);margin-top:16px;width:100%}
+button.danger{background:var(--red);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+a{color:var(--blue)}
+#msg{font-weight:600}
+#msg.error{color:var(--red)}
+#msg.ok{color:var(--green)}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<main>
+  <p class="muted" style="margin:0">Lista de la compra e inventario</p>
+  <h1>Eliminar tu cuenta</h1>
+  <p>Al eliminar tu cuenta se borra tu cuenta y los datos asociados a ella en el servidor (tu perfil y tu acceso a las listas compartidas, entre otros). <b>Es irreversible</b>: no podrás recuperar la cuenta ni volver a iniciar sesión con ella.</p>
+  <p class="muted">Las listas que tengas guardadas en tu teléfono no se borran al eliminar la cuenta: quedan en el dispositivo como listas locales sin compartir. Si también quieres borrarlas, bórralas desde la app o borra los datos de la app en tu teléfono.</p>
+
+  <section class="card">
+    <h2>Desde la app</h2>
+    <ol>
+      <li>Abre la app y toca el círculo de tu cuenta (arriba a la derecha).</li>
+      <li>Con la sesión iniciada, baja hasta <b>«Eliminar cuenta»</b> y tócalo.</li>
+      <li>Escribe <b>ELIMINAR</b> para confirmar y toca <b>«Eliminar mi cuenta»</b>.</li>
+    </ol>
+    <p class="muted">Esta es la vía si entras con Google, porque esas cuentas no tienen contraseña.</p>
+  </section>
+
+  <section class="card">
+    <h2>Desde esta página</h2>
+    <p>Si tu cuenta es de correo y contraseña, puedes eliminarla aquí mismo, sin abrir la app. Tu contraseña solo se usa para iniciar sesión y confirmar que la cuenta es tuya; no se guarda en esta página.</p>
+    <form id="deleteForm" novalidate>
+      <label for="email">Correo de tu cuenta</label>
+      <input id="email" type="email" placeholder="tu@correo.es" autocomplete="email" autocapitalize="none" spellcheck="false" required>
+      <label for="password">Contraseña</label>
+      <input id="password" type="password" placeholder="Tu contraseña" autocomplete="current-password" required>
+      <label for="confirm">Escribe ELIMINAR para confirmar</label>
+      <input id="confirm" type="text" placeholder="ELIMINAR" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+      <p id="msg" role="status" aria-live="polite"></p>
+      <button type="submit" class="danger" id="deleteBtn" disabled>Eliminar mi cuenta</button>
+    </form>
+    <p id="done" class="hidden"><b>✓ Tu cuenta se ha eliminado.</b> Ya no podrás iniciar sesión con ella. Las listas guardadas en tu teléfono siguen ahí como listas locales sin compartir, salvo que las borres desde la app.</p>
+  </section>
+
+  <section class="card">
+    <h2>Si no puedes iniciar sesión</h2>
+    <!-- TODO antes de publicar en tiendas: sustituir esta indicación por
+         el correo de contacto real del desarrollador (el mismo de la
+         ficha de Google Play / App Store) con un enlace mailto:. -->
+    <p>Puedes pedir la eliminación por correo escribiendo al <b>correo de contacto que figura en la ficha de la app</b> en Google Play o en la App Store, desde el correo de tu cuenta e indicando en el asunto «Eliminar mi cuenta». Nunca envíes tu contraseña por correo.</p>
+    <p class="muted">Si entras con Google y aún puedes abrir la app, elimínala desde la app como se explica arriba: es inmediato.</p>
+  </section>
+
+  <p style="margin-top:20px"><a href="./">← Volver a la app</a></p>
+</main>
+<script>
+"use strict";
+// Misma configuración pública que la app (clave publishable, segura con
+// RLS; nunca la service_role). La sesión vive solo en memoria de esta
+// página: no se guarda en el navegador.
+const SUPABASE_URL="https://rdeqknlogundscqtmuob.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_4Iru8EVD55wIV_wUInm40w_E4CqJPs7";
+const $=id=>document.getElementById(id);
+let accessToken=null,busy=false;
+
+function setMsg(text,kind){
+  const el=$("msg");el.textContent=text||"";
+  el.className=kind||"";
+}
+function refreshButton(){
+  const ok=!busy&&$("email").value.trim()&&$("password").value
+    &&$("confirm").value.trim()==="ELIMINAR";
+  $("deleteBtn").disabled=!ok;
+  $("deleteBtn").textContent=busy?"Eliminando…":"Eliminar mi cuenta";
+}
+for(const id of["email","password","confirm"])
+  $(id).addEventListener("input",refreshButton);
+
+async function readJson(res){
+  const text=await res.text().catch(()=>"");
+  try{return text?JSON.parse(text):null}catch(e){return null}
+}
+
+$("deleteForm").addEventListener("submit",async(ev)=>{
+  ev.preventDefault();
+  if(busy)return;
+  const email=$("email").value.trim(),password=$("password").value;
+  if(!email||!password){setMsg("Escribe tu correo y tu contraseña.","error");return}
+  if($("confirm").value.trim()!=="ELIMINAR"){
+    setMsg("Escribe ELIMINAR en mayúsculas para confirmar.","error");return}
+  busy=true;refreshButton();
+  try{
+    if(!accessToken){
+      setMsg("Comprobando tu cuenta…","");
+      let res;
+      try{
+        res=await fetch(SUPABASE_URL+"/auth/v1/token?grant_type=password",{
+          method:"POST",
+          headers:{"apikey":SUPABASE_ANON_KEY,"Content-Type":"application/json"},
+          body:JSON.stringify({email,password})});
+      }catch(e){
+        throw new Error("Sin conexión a internet. Tu cuenta no se ha eliminado; inténtalo cuando vuelva la conexión.");
+      }
+      const data=await readJson(res);
+      if(!res.ok||!data||!data.access_token){
+        const raw=String((data&&(data.msg||data.message||data.error_description||data.error))||"").toLowerCase();
+        if(/invalid login credentials|invalid email or password/.test(raw))
+          throw new Error("Correo o contraseña incorrectos. Si te registraste con Google, esa cuenta no tiene contraseña: elimínala desde la app con la sesión iniciada, o pídela por correo.");
+        if(/email not confirmed|not confirmed/.test(raw))
+          throw new Error("Tu correo aún no está confirmado. Abre el correo de confirmación, pulsa el enlace y vuelve a intentarlo.");
+        throw new Error("No se pudo iniciar sesión (error "+res.status+"). Tu cuenta no se ha eliminado.");
+      }
+      accessToken=data.access_token;
+    }
+    setMsg("Eliminando tu cuenta…","");
+    let res;
+    try{
+      res=await fetch(SUPABASE_URL+"/functions/v1/eliminar-cuenta",{
+        method:"POST",
+        headers:{"Authorization":"Bearer "+accessToken,
+          "apikey":SUPABASE_ANON_KEY,"Content-Type":"application/json"},
+        body:"{}"});
+    }catch(e){
+      throw new Error("Sin conexión a internet. Tu cuenta no se ha eliminado; inténtalo cuando vuelva la conexión.");
+    }
+    const data=await readJson(res);
+    if(!res.ok){
+      if(res.status===401||res.status===403){
+        accessToken=null;
+        throw new Error("El servidor no ha aceptado tu sesión. Vuelve a intentarlo; si sigue fallando, elimínala desde la app. Tu cuenta no se ha eliminado.");
+      }
+      if(res.status===404)
+        throw new Error("El servicio de eliminación de cuenta aún no está disponible en el servidor. Tu cuenta no se ha eliminado; inténtalo más tarde o pídela por correo.");
+      const raw=String((data&&(data.error||data.message||data.msg))||"");
+      throw new Error(raw&&!/[{}<>]/.test(raw)
+        ?"No se pudo eliminar tu cuenta: "+raw+" Tu cuenta no se ha eliminado."
+        :"No se pudo eliminar tu cuenta (error "+res.status+"). Tu cuenta no se ha eliminado; inténtalo otra vez en un rato.");
+    }
+    accessToken=null;
+    $("password").value="";$("confirm").value="";
+    $("deleteForm").classList.add("hidden");
+    $("done").classList.remove("hidden");
+    setMsg("","");
+  }catch(e){
+    setMsg(e.message||"Algo ha fallado. Tu cuenta no se ha eliminado; inténtalo otra vez.","error");
+  }finally{
+    busy=false;refreshButton();
+  }
+});
+refreshButton();
+</script>
+</body>
+</html>
