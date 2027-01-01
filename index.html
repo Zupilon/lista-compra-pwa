@@ -610,7 +610,6 @@ body.recipes-tab main,body.cal-tab main{padding-top:calc(env(safe-area-inset-top
 .cal-acc{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);transition:border-color .2s}
 .cal-acc.open{border-color:var(--blue)}
 .cal-acc.open.closing{border-color:var(--line)}
-.cal-acc.open>.cal-item{position:sticky;top:0;z-index:2;background:var(--card);border-radius:13px 13px 0 0}
 .cal-chev{flex:none;width:9px;height:9px;margin:0 4px 4px 0;border:solid var(--blue);border-width:0 2.5px 2.5px 0;transform:rotate(45deg);transition:transform .22s ease,margin .22s ease}
 .cal-acc.open .cal-chev{transform:rotate(225deg);margin-bottom:-4px}
 .cal-acc.open.closing .cal-chev{transform:rotate(45deg);margin-bottom:4px}
@@ -621,6 +620,7 @@ body.recipes-tab main,body.cal-tab main{padding-top:calc(env(safe-area-inset-top
 @keyframes calopen{from{grid-template-rows:0fr;opacity:0}to{grid-template-rows:1fr;opacity:1}}
 @media (prefers-reduced-motion:reduce){.cal-body.opening{animation:none}.cal-chev{transition:none}}
 .cal-card{display:flex;flex-direction:column;gap:8px;padding:10px 12px 12px;border-top:.5px solid var(--line);text-align:left}
+.cal-close{border:none;border-radius:12px;background:var(--fill);color:var(--blue);font-weight:600;font-size:15px;min-height:44px}
 .cal-card ul{margin:0;padding-left:20px;line-height:1.5}
 .cal-card label{margin:4px 0 0}
 .cal-card .mr-photo{margin:0;width:100%}
@@ -5633,6 +5633,7 @@ function calCardHtml(r){
     ${ings?`<label>Ingredientes</label><ul>${ings}</ul>`:""}
     <label>Preparación</label><div class="mr-steps">${esc(r.steps||"Sin explicación.")}</div>
     <button type="button" class="btn primary" data-id="${esc(r.id)}" onclick="openRecipeView(this.dataset.id)">🛒 Añadir a la compra</button>
+    <button type="button" class="cal-close" onclick="calCloseCard()">▲ Recoger receta</button>
   </div></div></div>`;
 }
 // Recoge con la misma animación y deja a la vista la comida de la que salió.
