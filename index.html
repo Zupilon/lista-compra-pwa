@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
-<title>Lista de la compra e inventario</title>
+<title>Casa o Cesta</title>
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f2f7">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
 <link rel="manifest" href="manifest.webmanifest">
@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Lista compra">
+<meta name="apple-mobile-web-app-title" content="Casa o Cesta">
 <style>
 :root{
   --blue:#007aff;--green:#34c759;--red:#ff3b30;--orange:#ff9500;
@@ -1056,7 +1056,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v109";
+const APP_VERSION="v110";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -7293,7 +7293,7 @@ async function sbCopyCode(){
   const text="Únete a mi lista de la compra «"+s.list.name+"» con el código "
     +s.list.invite_code;
   try{
-    if(navigator.share){await navigator.share({title:"Lista de la compra",text});return}
+    if(navigator.share){await navigator.share({title:"Casa o Cesta",text});return}
     throw new Error("sin compartir");
   }catch(e){
     try{await navigator.clipboard.writeText(s.list.invite_code);
@@ -8636,7 +8636,7 @@ async function shareInviteLink(){
   const s=sbState(),url=inviteLink();
   const text="Únete a mi lista de la compra «"+(s.list?s.list.name:"")+"»: "+url;
   try{
-    if(navigator.share){await navigator.share({title:"Lista de la compra",text,url});return}
+    if(navigator.share){await navigator.share({title:"Casa o Cesta",text,url});return}
     throw new Error("sin compartir");
   }catch(e){
     if(e&&e.name==="AbortError")return;
