@@ -650,7 +650,9 @@ body.recipes-tab main,body.cal-tab main{padding-top:calc(env(safe-area-inset-top
 .cal-day.big .cal-meal+.cal-meal{border-top:.5px solid var(--line)}
 .cal-day.big .cal-label{flex:1;font-size:16px;font-weight:700;color:var(--ink)}
 .cal-day.big .cal-items{order:3;flex-basis:100%}
-.cal-month{display:grid;grid-template-columns:30px repeat(7,minmax(0,1fr));gap:4px}
+main.cal-fixed{overflow:hidden;overscroll-behavior:none}
+#calendarView{overflow-x:clip}
+.cal-month{touch-action:pan-y;user-select:none;-webkit-user-select:none;display:grid;grid-template-columns:30px repeat(7,minmax(0,1fr));gap:4px}
 .cal-wk{border:none;border-radius:10px;background:var(--fill);color:var(--blue);font-size:13px;font-weight:700;padding:0;cursor:pointer}
 .cal-wd{text-align:center;font-size:12px;color:var(--muted)}
 .cal-cell{min-height:52px;border:none;border-radius:12px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:2px;box-shadow:var(--shadow)}
@@ -3303,6 +3305,7 @@ function updateRecipesTab(){
   document.body.classList.toggle("cal-tab",cal);
   $("recipesView").classList.toggle("hidden",!on);
   $("calendarView").classList.toggle("hidden",!cal);
+  if(!cal)document.querySelector("main").classList.remove("cal-fixed");
   document.body.classList.toggle("hist-tab",tab==="history");
   for(const[id,active]of[["listNav",tab==="products"],["recNav",on],["calNav",cal]]){
     $(id).classList.toggle("on",active);
@@ -5699,7 +5702,58 @@ function calRender(){
     <div class="cal-todayrow"><button type="button" onclick="calToday()">Hoy</button></div>
     <button type="button" class="btn cal-import" onclick="document.getElementById('calFile').click()">📷 Rellenar con foto o archivo</button>${body}`;
   calJustOpened=false;mrFillPhotos(box);
+  calFixMonth();
 }
+// Vista de mes: fija (sin desplazamiento si cabe entera) y se cambia de mes arrastrando.
+function calFixMonth(){
+  const main=document.querySelector("main"),on=tab==="calendar"&&calView==="month";
+  main.classList.remove("cal-fixed");
+  if(on&&main.scrollHeight<=main.clientHeight+1){main.scrollTop=0;main.classList.add("cal-fixed")}
+}
+let calDrag=null,calDragAt=0;
+(function(){
+  const box=$("calendarView");
+  box.addEventListener("pointerdown",e=>{
+    const grid=e.target.closest(".cal-month");
+    if(!grid||!e.isPrimary)return;
+    calDrag={grid,x:e.clientX,y:e.clientY,dx:0,locked:false,id:e.pointerId};
+  });
+  box.addEventListener("pointermove",e=>{
+    if(!calDrag||e.pointerId!==calDrag.id)return;
+    const dx=e.clientX-calDrag.x,dy=e.clientY-calDrag.y;
+    if(!calDrag.locked){
+      if(Math.abs(dx)<12||Math.abs(dx)<Math.abs(dy))return;
+      calDrag.locked=true;calDrag.grid.setPointerCapture(e.pointerId);
+    }
+    calDrag.dx=dx;calDrag.grid.style.transform=`translateX(${dx}px)`;
+  });
+  const end=e=>{
+    const d=calDrag;if(!d||e.pointerId!==d.id)return;
+    calDrag=null;
+    if(!d.locked)return;
+    calDragAt=Date.now();
+    const go=e.type==="pointerup"&&Math.abs(d.dx)>60,dir=d.dx<0?1:-1;
+    const still=matchMedia("(prefers-reduced-motion:reduce)").matches;
+    d.grid.style.transition=still?"":"transform .18s ease";
+    d.grid.style.transform=go?`translateX(${-dir*105}%)`:"";
+    if(!go){setTimeout(()=>d.grid.style.transition="",200);return}
+    setTimeout(()=>{
+      calMove(dir);
+      const next=box.querySelector(".cal-month");
+      if(!next||still)return;
+      next.style.transform=`translateX(${dir*105}%)`;
+      next.getBoundingClientRect();
+      next.style.transition="transform .2s ease";next.style.transform="";
+      setTimeout(()=>next.style.transition="",220);
+    },still?0:180);
+  };
+  box.addEventListener("pointerup",end);
+  box.addEventListener("pointercancel",end);
+  // Un arrastre no cuenta como toque en un día.
+  box.addEventListener("click",e=>{
+    if(Date.now()-calDragAt<350){e.stopPropagation();e.preventDefault()}
+  },true);
+})();
 async function calLoadRecipes(){
   calRecipesState="";
   if(!await mrLogged()){calRecipesState="Inicia sesión para ver también tus recetas.";return}
