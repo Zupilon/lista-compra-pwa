@@ -6912,7 +6912,7 @@ async function sbGoogleReturn(idToken){
 }
 async function sbSignOut(){
   if(isSharedMode())sbMirrorActiveToStore();
-  try{await sbFetch("/auth/v1/logout",{method:"POST",body:{}})}catch(e){}
+  try{await sbFetch("/auth/v1/logout?scope=local",{method:"POST",body:{}})}catch(e){}
   sbGen++;sbRemove(SB_SESSION_KEY);
   sbProfileCache=null;sbMyInvitations=null;sbListInvitations=null;sbRemoteLists=null;
   const s=sbState();s.mode="local";s.list=null;s.members=[];s.pendingDeletes=[];saveSbState(s);
