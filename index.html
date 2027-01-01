@@ -595,7 +595,7 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 header .summaryrow{margin-top:0}
 .navrow .navbtn{color:var(--muted);border-radius:14px;margin:0 3px;padding:3px 0;-webkit-tap-highlight-color:transparent}
 .navrow .navbtn.on{color:var(--blue);font-weight:800;background:rgba(0,122,255,.14)}
-.navrow .navbtn .navic{filter:grayscale(1);opacity:.6}
+.navrow .navbtn .navic{font-size:24px;line-height:32px;filter:grayscale(1);opacity:.6}
 .navrow .navbtn.on .navic{filter:none;opacity:1}
 .filters .depticon{padding:5px 10px;font-size:15px;line-height:1;color:var(--muted)}
 .filters .depticon.on{background:rgba(0,122,255,.14);color:var(--blue)}
@@ -757,9 +757,9 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
     <button type="button" class="iconbtn addbtn" title="Añadir" aria-label="Añadir" onpointerdown="event.preventDefault()" onclick="$('search').value.trim()?confirmSearch():togglePanel()">+</button>
   </div>
   <nav class="navrow">
-    <button type="button" class="navbtn on" id="listNav" aria-current="page" onclick="goLists()"><span class="navic">📋</span>Listas</button>
-    <button type="button" class="navbtn" id="recNav" onclick="openMyRecipes()"><span class="navic">📖</span>Recetas</button>
-    <button type="button" class="navbtn" id="calNav" onclick="openCalendar()"><span class="navic">📅</span>Calendario</button>
+    <button type="button" class="navbtn on" id="listNav" aria-label="Listas" title="Listas" aria-current="page" onclick="goLists()"><span class="navic" aria-hidden="true">📋</span></button>
+    <button type="button" class="navbtn" id="recNav" aria-label="Recetas" title="Recetas" onclick="openMyRecipes()"><span class="navic" aria-hidden="true">📖</span></button>
+    <button type="button" class="navbtn" id="calNav" aria-label="Calendario" title="Calendario" onclick="openCalendar()"><span class="navic" aria-hidden="true">📅</span></button>
     <div class="navbtn"><button class="avatar account-avatar" id="accountAvatar" title="Cuenta: iniciar sesión o registrarse" aria-label="Cuenta: iniciar sesión o registrarse" onclick="openAccount()"></button></div>
   </nav>
 </div>
@@ -1056,7 +1056,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v110";
+const APP_VERSION="v111";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
