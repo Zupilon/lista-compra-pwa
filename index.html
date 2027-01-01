@@ -1050,7 +1050,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v107";
+const APP_VERSION="v108";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -6260,6 +6260,9 @@ function sbFriendlyError(err){
   if(err&&err.offline)return "Sin conexión a internet. Los cambios quedan guardados en el teléfono y se subirán cuando vuelva la conexión.";
   const raw=String((err&&err.message)||err||"");
   const low=raw.toLowerCase();
+  // Antes que la regla de «caducado» de las invitaciones, que también lo cazaba.
+  if(/sesión ha caducado|refresh token|session.?not.?found/.test(low))
+    return "Tu sesión ha caducado. Toca para volver a entrar.";
   if(/already registered|already exists|user already/.test(low))
     return "Ese correo ya está registrado. Inicia sesión en vez de crear la cuenta (o entra con Google si te registraste con Google).";
   if(/invalid login credentials|invalid email or password/.test(low))
@@ -6342,6 +6345,8 @@ function sbSaveSession(data){
     user:data.user||(sbSession()||{}).user||null});
   return true;
 }
+// true cuando el servidor rechaza la sesión de forma definitiva (no por falta de red).
+let sbSessionDead=false;
 async function sbRefreshSession(){
   const cfg=sbConfig(),session=sbSession();
   if(!cfg||!session||!session.refresh_token)return false;
@@ -6350,7 +6355,8 @@ async function sbRefreshSession(){
       method:"POST",
       headers:{"apikey":cfg.anonKey,"Content-Type":"application/json"},
       body:JSON.stringify({refresh_token:session.refresh_token})});
-    if(!res.ok)return false;
+    if(!res.ok){sbSessionDead=[400,401,403].includes(res.status);return false}
+    sbSessionDead=false;
     return sbSaveSession(await res.json());
   }catch(e){return false}
 }
@@ -7491,7 +7497,8 @@ function updateSyncBar(){
   bar.classList.toggle("hidden",!problem);
   bar.classList.toggle("long",problem);
   if(!problem){bar.textContent="";return}
-  bar.textContent=isSharedMode()?sbStatusText()
+  bar.textContent=sbSessionDead?"⚠️ Tu sesión ha caducado · toca para volver a entrar"
+    :isSharedMode()?sbStatusText()
     :sbStatus.kind==="offline"?"📴 Sin conexión · toca para reintentar":"⚠️ "+sbStatus.msg+" · toca para reintentar";
   bar.title="Toca para reintentar la sincronización";
 }
@@ -7499,6 +7506,15 @@ function updateSyncBar(){
 // exacto; sin pendientes abre la cuenta (también accesible por el
 // círculo de iniciales de arriba a la derecha).
 async function onSyncBar(){
+  // Sesión rechazada: reintentar no sirve. Se cierra aquí (las listas se
+  // quedan en el teléfono) y se abre la cuenta para volver a entrar.
+  if(sbSessionDead&&sbUser()&&!await sbRefreshSession()&&sbSessionDead){
+    await sbSignOut();
+    sbSessionDead=false;sbStatus={kind:"ok",msg:""};updateSyncBar();
+    openAccount();
+    sbMsg("Tu sesión había caducado. Vuelve a entrar para sincronizar.",false);
+    return;
+  }
   if(sbUser()&&!isSharedMode()){
     await sbSyncAllCloudLists({autoSelect:true});
     if(sbStatus.kind==="error")toast("⚠️ "+sbStatus.msg);
