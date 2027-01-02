@@ -736,7 +736,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 
 <div class="mr-searchrow hidden" id="mrSearchRow">
   <span aria-hidden="true">🔍</span>
-  <input id="mrSearch" type="search" enterkeyhint="search" placeholder="Buscar recetas" aria-label="Buscar recetas por palabras" autocomplete="off" oninput="mrSearchInput()" onkeydown="if(event.key==='Enter')this.blur()" onfocus="document.body.classList.add('mr-typing')" onblur="document.body.classList.remove('mr-typing')">
+  <input id="mrSearch" type="search" enterkeyhint="search" placeholder="Buscar recetas" aria-label="Buscar recetas por palabras" autocomplete="off" oninput="mrSearchInput()" onkeydown="if(event.key==='Enter')this.blur()" onfocus="mrSearchFocus()" onblur="document.body.classList.remove('mr-typing')">
   <button type="button" aria-label="Cerrar búsqueda" title="Cerrar" onclick="mrToggleSearch(false)">✕</button>
 </div>
 
@@ -1081,7 +1081,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v118";
+const APP_VERSION="v119";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -3342,6 +3342,21 @@ document.addEventListener("click",e=>{
     mrFabMenu(false);e.preventDefault();e.stopPropagation();
   }
 },true);
+// Con el buscador en uso, el primer toque fuera solo ilumina las recetas
+// (y cierra el teclado): no abre la que haya debajo.
+let mrSearchActive=false;
+function mrSearchFocus(){
+  mrSearchActive=true;
+  document.body.classList.add("mr-typing");
+  document.body.classList.toggle("mr-dim",!$("mrSearch").value);
+}
+document.addEventListener("click",e=>{
+  if(!mrSearchActive||!e.target.closest("main"))return;
+  mrSearchActive=false;
+  e.preventDefault();e.stopPropagation();
+  document.body.classList.remove("mr-dim");
+  $("mrSearch").blur();
+},true);
 function mrSearchInput(){
   document.body.classList.toggle("mr-dim",!$("mrSearch").value);
   mrRenderList();
@@ -3351,7 +3366,7 @@ function mrToggleSearch(open){
   document.body.classList.toggle("mr-searching",open);
   document.body.classList.toggle("mr-dim",open&&!$("mrSearch").value);
   if(open){document.querySelector("main").scrollTop=0;$("mrSearch").focus();return}
-  $("mrSearch").blur();
+  mrSearchActive=false;$("mrSearch").blur();
   if($("mrSearch").value){$("mrSearch").value="";mrRenderList()}
 }
 function updateRecipesTab(){
