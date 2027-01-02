@@ -711,7 +711,6 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
   <div id="calendarView" class="hidden"></div>
   <input type="file" id="calFile" class="hidden" accept="image/*,application/pdf,text/plain,text/csv,.txt,.csv" onchange="calImportFile(this)">
   <div id="recipesView" class="hidden">
-    <h2>📖 Mis recetas</h2>
     <div class="mr-actions">
       <button class="btn primary" onclick="mrNewRecipe()"><span>✍️</span>Añadir a mano</button>
       <button class="btn" onclick="openRecipe()"><span>🍳</span>Subir receta</button>
@@ -1056,7 +1055,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v112";
+const APP_VERSION="v113";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -5712,8 +5711,7 @@ function calRender(){
     title=calCap(calFmt(calDate,{weekday:"long",day:"numeric",month:"long"}));
     body=`<section class="cal-day big ${key===today?"today":""}">${calMealRows(plan,key)}</section>`;
   }
-  box.innerHTML=`<h2>📅 Calendario</h2>
-    <div class="seg">${[["month","Mes"],["week","Semana"],["day","Día"]].map(([v,l])=>`<button type="button" class="${calView===v?"on":""}" onclick="calSetView('${v}')">${l}</button>`).join("")}</div>
+  box.innerHTML=`<div class="seg">${[["month","Mes"],["week","Semana"],["day","Día"]].map(([v,l])=>`<button type="button" class="${calView===v?"on":""}" onclick="calSetView('${v}')">${l}</button>`).join("")}</div>
     <div class="cal-nav"><button type="button" aria-label="Anterior" onclick="calMove(-1)">‹</button>
       <b>${title}</b><button type="button" aria-label="Siguiente" onclick="calMove(1)">›</button></div>
     <div class="cal-todayrow"><button type="button" onclick="calToday()">Hoy</button></div>
