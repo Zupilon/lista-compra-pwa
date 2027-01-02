@@ -486,6 +486,7 @@ body.recipes-tab .mr-searchrow.hidden{display:none}
 body.mr-searching .mr-fabs{display:none}
 body.mr-typing #bottomBar{display:none}
 body.mr-dim #recipesView{opacity:.45}
+body.recipes-tab.mr-searching main{padding-top:calc(env(safe-area-inset-top) + 78px)}
 .mr-searchrow #mrSearch{flex:1;min-width:0;margin:0;padding:10px 0;border:none;outline:none;background:none;font-size:17px}
 .mr-searchrow #mrSearch::-webkit-search-cancel-button{display:none}
 .mr-searchrow button{flex:none;border:none;background:var(--fill);color:var(--ink);border-radius:50%;width:42px;height:42px;font-size:16px;cursor:pointer}
@@ -1072,7 +1073,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v116";
+const APP_VERSION="v117";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
