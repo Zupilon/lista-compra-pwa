@@ -670,6 +670,18 @@ body.recipes-tab main,body.cal-tab main{padding-top:calc(env(safe-area-inset-top
 .cal-name span{flex:1;min-width:0;overflow-wrap:anywhere}
 .cal-x{flex:none;border:none;background:transparent;color:var(--muted);width:32px;height:32px}
 .cal-add{flex:none;width:32px;height:32px;border:none;border-radius:50%;background:var(--fill);color:var(--blue);font-size:20px;line-height:1}
+/* Semana: solo el icono; el nombre va entre el icono y el +. */
+.cal-day:not(.big) .cal-meal{flex-wrap:nowrap;align-items:center;gap:6px}
+.cal-day:not(.big) .cal-label{flex:none;width:22px;font-size:16px;line-height:32px;text-align:center}
+.cal-day:not(.big) .cal-lname{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.cal-day:not(.big) .cal-items{order:0;flex:1;flex-basis:0}
+.cal-day:not(.big) .cal-item{min-height:40px}
+.cal-day:not(.big) .cal-name{padding:6px 2px 6px 10px;font-size:14px}
+.cal-day:not(.big) .cal-x{width:28px}
+/* Con la ficha desplegada, la receta ocupa todo el ancho. */
+.cal-day:not(.big) .cal-meal:has(.cal-acc.open){flex-wrap:wrap}
+.cal-day:not(.big) .cal-meal:has(.cal-acc.open) .cal-label{flex:1;text-align:left}
+.cal-day:not(.big) .cal-meal:has(.cal-acc.open) .cal-items{order:3;flex-basis:100%}
 .cal-day.big{padding:8px 14px}
 .cal-day.big .cal-meal{flex-wrap:wrap;padding:14px 0;border-top:none}
 .cal-day.big .cal-meal+.cal-meal{border-top:.5px solid var(--line)}
@@ -1098,7 +1110,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v123";
+const APP_VERSION="v124";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -5826,7 +5838,7 @@ function calMealRows(plan,key){
       <button type="button" class="cal-name" data-tag="${tag}" ${recipe?`aria-expanded="${!!card}"`:""} onclick="calOpenEntry('${key}','${m}','${x.id}')"><span>${esc(x.name)}</span>${recipe?'<i class="cal-chev" aria-hidden="true"></i>':""}</button>
       <button type="button" class="cal-x" aria-label="Quitar ${esc(x.name)}" onclick="calRemove('${key}','${m}','${x.id}')">✕</button></div>${card}</div>`;
     }).join("");
-    return `<div class="cal-meal cal-${m}${items?" has":""}"><span class="cal-label">${icon} ${label}</span>
+    return `<div class="cal-meal cal-${m}${items?" has":""}"><span class="cal-label" title="${label}">${icon}<span class="cal-lname"> ${label}</span></span>
       <div class="cal-items">${items}</div>
       <button type="button" class="cal-add" aria-label="Añadir a ${label.toLowerCase()} del ${calFmt(calFromKey(key),{day:"numeric",month:"long"})}" onclick="calPick('${key}','${m}')">+</button></div>`;
   }).join("");
