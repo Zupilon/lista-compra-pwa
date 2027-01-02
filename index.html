@@ -703,7 +703,7 @@ body.cal-tab main{padding-top:0}
 .cal-cell.off{opacity:.4}
 .cal-cell[aria-pressed="true"]{background:rgba(0,122,255,.18)}
 .cal-sum{margin-top:10px;background:var(--card);border-radius:16px;padding:4px 14px 8px;box-shadow:var(--shadow)}
-.cal-sumhdr{display:flex;justify-content:space-between;width:100%;border:none;background:none;color:var(--ink);font:inherit;font-weight:700;padding:10px 0;cursor:pointer}
+.cal-sumhdr{margin:0;padding:10px 0;font-size:16px;font-weight:700}
 .cal-sumrow{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:.5px solid var(--line)}
 .cal-sumrow>div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
 .cal-sum .cal-acc{align-self:stretch;min-width:0}
@@ -1118,7 +1118,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v128";
+const APP_VERSION="v129";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -5780,7 +5780,7 @@ let calSel=null;
 function calSelectDay(key){
   const d=calFromKey(key);
   calSel=calSel===key?null:key;
-  if(calSel&&(d.getMonth()!==calDate.getMonth()||d.getFullYear()!==calDate.getFullYear()))calDate=d;
+  if(calSel)calDate=d;
   calRender();
   const box=calSel&&$("calendarView").querySelector(".cal-sum");
   if(box)box.scrollIntoView({block:"nearest",behavior:"smooth"});
@@ -5789,7 +5789,7 @@ function calSummary(plan){
   if(!calSel)return"";
   const d=calFromKey(calSel);
   if(d.getMonth()!==calDate.getMonth()||d.getFullYear()!==calDate.getFullYear())return"";
-  return `<section class="cal-sum"><button type="button" class="cal-sumhdr" onclick="calOpenDay('${calSel}')">${calCap(calFmt(d,{weekday:"long",day:"numeric",month:"long"}))}<span aria-hidden="true">›</span></button>`+
+  return `<section class="cal-sum"><h3 class="cal-sumhdr">${calCap(calFmt(d,{weekday:"long",day:"numeric",month:"long"}))}</h3>`+
     CAL_MEALS.map(([m,label,icon])=>{
       const items=calEntries(plan,calSel,m).map(x=>{
         const tag=`${calSel}|${m}|${x.id}`,recipe=calHasRecipe(x);
