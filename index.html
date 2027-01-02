@@ -1092,7 +1092,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v121";
+const APP_VERSION="v122";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -5617,7 +5617,7 @@ const calCap=t=>t.charAt(0).toUpperCase()+t.slice(1);
 function calLoad(){try{return JSON.parse(localStorage.getItem("mealPlan"))||{}}catch(e){return{}}}
 function calSave(plan){try{localStorage.setItem("mealPlan",JSON.stringify(plan))}catch(e){toast("No se pudo guardar el calendario en este dispositivo")}}
 const calEntries=(plan,key,meal)=>(plan[key]&&plan[key][meal])||[];
-function openCalendar(){calDate=calDate||new Date();setTab("calendar");calRender();calSyncMenu()}
+function openCalendar(){calDate=new Date();calSel=calKey(calDate);setTab("calendar");calRender();calSyncMenu()}
 // Un plato anotado como texto se enlaza con la receta que se llame igual.
 async function calLink(){
   await calLoadRecipes();
