@@ -477,10 +477,15 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 .mr-picked button{border:none;background:var(--fill);border-radius:50%;width:30px;height:30px;flex:none;cursor:pointer}
 #mrSearch,#mrPickFilter,#calSearch{width:100%;margin-top:4px;padding:11px 14px;border:none;border-radius:12px;background:var(--fill);color:var(--ink);font-family:inherit;-webkit-appearance:none;appearance:none}
 .mr-fabs,.mr-searchrow{display:none}
-body.recipes-tab .mr-fabs{display:flex;gap:12px;position:absolute;right:16px;bottom:calc(100% + 14px)}
+body.recipes-tab .mr-fabs{display:flex;flex-direction:column;align-items:center;gap:12px;position:absolute;right:16px;bottom:calc(100% + 14px)}
 .mr-fab{display:flex;align-items:center;justify-content:center;flex:none;width:56px;height:56px;border:none;border-radius:50%;background:var(--blue);color:#fff;font-family:inherit;font-size:24px;line-height:1;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.25);-webkit-tap-highlight-color:transparent}
 body.recipes-tab .to-myrec{display:none}
-.mr-fab-add{font-size:32px;font-weight:400}
+.mr-fablist{display:none;flex-direction:column;gap:12px}
+.mr-fabs.open .mr-fablist{display:flex;animation:mrfab .18s ease-out}
+@keyframes mrfab{from{opacity:0;transform:translateY(16px)}}
+.mr-fab-main{font-size:32px;font-weight:400;transition:transform .18s}
+.mr-fabs.open .mr-fab-main{transform:rotate(45deg)}
+@media (prefers-reduced-motion:reduce){.mr-fabs.open .mr-fablist{animation:none}.mr-fab-main{transition:none}}
 body.recipes-tab .mr-searchrow{display:flex;align-items:center;gap:10px;position:fixed;z-index:25;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 10px);max-width:720px;margin:0 auto;padding:6px 6px 6px 18px;border-radius:999px;background:var(--card);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.22)}
 body.recipes-tab .mr-searchrow.hidden{display:none}
 body.mr-searching .mr-fabs{display:none}
@@ -766,11 +771,14 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
     <span id="searchAction"></span>
     <button type="button" class="iconbtn addbtn" title="Añadir" aria-label="Añadir" onpointerdown="event.preventDefault()" onclick="$('search').value.trim()?confirmSearch():togglePanel()">+</button>
   </div>
-  <div class="mr-fabs">
-    <button type="button" class="mr-fab mr-fab-add" aria-label="Añadir receta" title="Añadir receta" onclick="openRecipe()">+</button>
-    <button type="button" class="mr-fab" aria-label="Con lo de casa" title="Con lo de casa" onclick="openCook()">👨‍🍳</button>
-    <button type="button" class="mr-fab" aria-label="Por ingredientes" title="Por ingredientes" onclick="mrOpenPick()">🥕</button>
-    <button type="button" class="mr-fab" id="mrFab" aria-label="Buscar recetas" title="Buscar recetas" onclick="mrToggleSearch(true)">🔍</button>
+  <div class="mr-fabs" id="mrFabs">
+    <div class="mr-fablist">
+      <button type="button" class="mr-fab" aria-label="Añadir receta" title="Añadir receta" onclick="mrFabMenu(false);openRecipe()">📝</button>
+      <button type="button" class="mr-fab" aria-label="Con lo de casa" title="Con lo de casa" onclick="mrFabMenu(false);openCook()">👨‍🍳</button>
+      <button type="button" class="mr-fab" aria-label="Por ingredientes" title="Por ingredientes" onclick="mrFabMenu(false);mrOpenPick()">🥕</button>
+      <button type="button" class="mr-fab" id="mrFab" aria-label="Buscar recetas" title="Buscar recetas" onclick="mrFabMenu(false);mrToggleSearch(true)">🔍</button>
+    </div>
+    <button type="button" class="mr-fab mr-fab-main" id="mrFabMain" aria-label="Acciones de recetas" title="Acciones de recetas" aria-expanded="false" onclick="mrFabMenu()">+</button>
   </div>
   <nav class="navrow">
     <button type="button" class="navbtn on" id="listNav" aria-label="Listas" title="Listas" aria-current="page" onclick="goLists()"><span class="navic" aria-hidden="true">📋</span></button>
@@ -1073,7 +1081,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v117";
+const APP_VERSION="v118";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -3321,6 +3329,19 @@ document.addEventListener("click",e=>{
 });
 // En Recetas y Calendario: sin listas ni buscador, y su botón pasa a ser «Listas».
 // El buscador de recetas solo aparece al pulsar el botón flotante.
+// Un solo botón flotante que despliega las acciones de recetas.
+function mrFabMenu(open){
+  const box=$("mrFabs");
+  open=open===undefined?!box.classList.contains("open"):open;
+  box.classList.toggle("open",open);
+  $("mrFabMain").setAttribute("aria-expanded",open);
+}
+// Tocar fuera lo recoge sin activar lo que haya debajo.
+document.addEventListener("click",e=>{
+  if($("mrFabs").classList.contains("open")&&!e.target.closest("#mrFabs")){
+    mrFabMenu(false);e.preventDefault();e.stopPropagation();
+  }
+},true);
 function mrSearchInput(){
   document.body.classList.toggle("mr-dim",!$("mrSearch").value);
   mrRenderList();
@@ -3336,6 +3357,7 @@ function mrToggleSearch(open){
 function updateRecipesTab(){
   const on=tab==="recipes",cal=tab==="calendar";
   if(!on&&document.body.classList.contains("mr-searching"))mrToggleSearch(false);
+  mrFabMenu(false);
   document.body.classList.toggle("recipes-tab",on);
   document.body.classList.toggle("cal-tab",cal);
   $("recipesView").classList.toggle("hidden",!on);
