@@ -384,6 +384,12 @@ body.kb-typing #bottomBar #addPanel{max-height:40vh;overflow-y:auto;-webkit-over
   border-radius:26px 26px 0 0;padding:0;
   box-shadow:0 -8px 40px rgba(0,0,0,.25);transition:transform .22s ease;will-change:transform}
 .sheet.dragging{transition:none}
+/* La receta sube desde abajo. */
+#recipeViewModal.open{animation:recipeFade .42s ease}
+#recipeViewModal.open .sheet{animation:recipeUp .42s cubic-bezier(.22,.75,.25,1)}
+@keyframes recipeUp{from{transform:translateY(100%)}}
+@keyframes recipeFade{from{background:rgba(0,0,0,0)}}
+@media (prefers-reduced-motion:reduce){#recipeViewModal.open,#recipeViewModal.open .sheet{animation:none}}
 .sheet-head{flex:none;position:relative;padding:10px 64px 8px 20px;touch-action:none;
   cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .sheet-head:active{cursor:grabbing}
@@ -1092,7 +1098,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v122";
+const APP_VERSION="v123";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
