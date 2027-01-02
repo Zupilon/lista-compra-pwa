@@ -156,7 +156,7 @@ main{padding:14px 16px}
 .side-hdr{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;
   margin:0;padding:10px 4px 0;font-size:17px;font-weight:700}
 .side-hdr:first-child{padding-top:0}
-.side-hdr button{display:flex;align-items:center;gap:6px;flex:1;border:none;background:none;padding:2px 0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.side-hdr button{display:flex;align-items:baseline;justify-content:space-between;flex:1;border:none;background:none;padding:2px 0;font:inherit;color:inherit;text-align:left;cursor:pointer}
 .side-chev{font-style:normal;color:var(--blue);font-size:15px}
 .side-hdr span{font-size:15px;font-weight:600;color:var(--muted)}
 .tile{background:var(--card);cursor:pointer;position:relative;min-width:0}
@@ -1121,7 +1121,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v131";
+const APP_VERSION="v132";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -2834,7 +2834,7 @@ function render(){
       if(!part.length)return"";
       // Plegada salvo que se esté buscando o tenga la tarjeta abierta.
       const closed=!$("search").value.trim()&&collapsedDepts.has("side:"+side)&&!part.some(e=>e.p.id===expandedId);
-      return `<h2 class="side-hdr"><button type="button" aria-expanded="${!closed}" onclick="toggleDept('side:${side}')">${label}<i class="side-chev" aria-hidden="true">${closed?"▸":"▾"}</i></button><span>${part.length}</span></h2>`+(closed?"":entriesHtml(part));
+      return `<h2 class="side-hdr"><button type="button" aria-expanded="${!closed}" onclick="toggleDept('side:${side}')">${label}<span>${part.length} <i class="side-chev" aria-hidden="true">${closed?"▸":"▾"}</i></span></button></h2>`+(closed?"":entriesHtml(part));
     }).join("");
   }else{
     const q=normName($("search").value);
