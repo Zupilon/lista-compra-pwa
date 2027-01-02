@@ -472,18 +472,18 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 .mr-item b{display:block;font-size:17px;overflow-wrap:anywhere}
 .mr-tags{display:flex;flex-wrap:wrap;gap:6px}
 .mr-tag{background:rgba(0,122,255,.14);color:var(--blue);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600}
-.mr-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px}
-.mr-actions .btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px 2px;font-size:clamp(10px,3vw,12px);line-height:1.2;text-align:center;min-width:0}
-.mr-actions .btn span{font-size:28px;line-height:1.3}
 .mr-hits{color:var(--blue);font-weight:600}
 .mr-picked{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;font-weight:600}
 .mr-picked button{border:none;background:var(--fill);border-radius:50%;width:30px;height:30px;flex:none;cursor:pointer}
 #mrSearch,#mrPickFilter,#calSearch{width:100%;margin-top:4px;padding:11px 14px;border:none;border-radius:12px;background:var(--fill);color:var(--ink);font-family:inherit;-webkit-appearance:none;appearance:none}
-.mr-fab,.mr-searchrow{display:none}
-body.recipes-tab .mr-fab{display:flex;align-items:center;justify-content:center;position:absolute;right:16px;bottom:calc(100% + 14px);width:56px;height:56px;border:none;border-radius:50%;background:var(--blue);font-size:24px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.mr-fabs,.mr-searchrow{display:none}
+body.recipes-tab .mr-fabs{display:flex;gap:12px;position:absolute;right:16px;bottom:calc(100% + 14px)}
+.mr-fab{display:flex;align-items:center;justify-content:center;flex:none;width:56px;height:56px;border:none;border-radius:50%;background:var(--blue);color:#fff;font-family:inherit;font-size:24px;line-height:1;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.25);-webkit-tap-highlight-color:transparent}
+body.recipes-tab .to-myrec{display:none}
+.mr-fab-add{font-size:32px;font-weight:400}
 body.recipes-tab .mr-searchrow{display:flex;align-items:center;gap:10px;position:fixed;z-index:25;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 10px);max-width:720px;margin:0 auto;padding:6px 6px 6px 18px;border-radius:999px;background:var(--card);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.22)}
 body.recipes-tab .mr-searchrow.hidden{display:none}
-body.mr-searching .mr-fab{display:none}
+body.mr-searching .mr-fabs{display:none}
 body.mr-typing #bottomBar{display:none}
 body.mr-dim #recipesView{opacity:.45}
 .mr-searchrow #mrSearch{flex:1;min-width:0;margin:0;padding:10px 0;border:none;outline:none;background:none;font-size:17px}
@@ -722,12 +722,6 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
   <div id="calendarView" class="hidden"></div>
   <input type="file" id="calFile" class="hidden" accept="image/*,application/pdf,text/plain,text/csv,.txt,.csv" onchange="calImportFile(this)">
   <div id="recipesView" class="hidden">
-    <div class="mr-actions">
-      <button class="btn primary" onclick="mrNewRecipe()" aria-label="Añadir a mano" title="Añadir a mano"><span aria-hidden="true">✍️</span></button>
-      <button class="btn" onclick="openRecipe()" aria-label="Subir receta" title="Subir receta"><span aria-hidden="true">🍳</span></button>
-      <button class="btn" onclick="openCook()" aria-label="Con lo de casa" title="Con lo de casa"><span aria-hidden="true">👨‍🍳</span></button>
-      <button class="btn" onclick="mrOpenPick()" aria-label="Por ingredientes" title="Por ingredientes"><span aria-hidden="true">🥕</span></button>
-    </div>
     <div id="mrPicked"></div>
     <div id="myRecipesBody"></div>
   </div>
@@ -771,7 +765,12 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
     <span id="searchAction"></span>
     <button type="button" class="iconbtn addbtn" title="Añadir" aria-label="Añadir" onpointerdown="event.preventDefault()" onclick="$('search').value.trim()?confirmSearch():togglePanel()">+</button>
   </div>
-  <button type="button" class="mr-fab" id="mrFab" aria-label="Buscar recetas" title="Buscar recetas" onclick="mrToggleSearch(true)">🔍</button>
+  <div class="mr-fabs">
+    <button type="button" class="mr-fab mr-fab-add" aria-label="Añadir receta" title="Añadir receta" onclick="openRecipe()">+</button>
+    <button type="button" class="mr-fab" aria-label="Con lo de casa" title="Con lo de casa" onclick="openCook()">👨‍🍳</button>
+    <button type="button" class="mr-fab" aria-label="Por ingredientes" title="Por ingredientes" onclick="mrOpenPick()">🥕</button>
+    <button type="button" class="mr-fab" id="mrFab" aria-label="Buscar recetas" title="Buscar recetas" onclick="mrToggleSearch(true)">🔍</button>
+  </div>
   <nav class="navrow">
     <button type="button" class="navbtn on" id="listNav" aria-label="Listas" title="Listas" aria-current="page" onclick="goLists()"><span class="navic" aria-hidden="true">📋</span></button>
     <button type="button" class="navbtn" id="recNav" aria-label="Recetas" title="Recetas" onclick="openMyRecipes()"><span class="navic" aria-hidden="true">📖</span></button>
@@ -800,8 +799,9 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 </div></div>
 
 <div class="modal" id="recipeModal"><div class="sheet">
-  <h2>🍳 Subir receta</h2>
-  <div class="rowbtns" style="margin-top:0"><button class="btn primary" onclick="openMyRecipes()">📖 Mis recetas guardadas</button></div>
+  <h2>🍳 Añadir receta</h2>
+  <div class="rowbtns" style="margin-top:0"><button class="btn primary" onclick="closeModal('recipeModal');mrNewRecipe()">✍️ Escribir a mano</button></div>
+  <div class="rowbtns to-myrec"><button class="btn" onclick="openMyRecipes()">📖 Mis recetas guardadas</button></div>
   <p class="muted" id="recipeNote"></p>
   <div id="recipeAiRow"></div>
   <div class="rowbtns">
@@ -1072,7 +1072,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v115";
+const APP_VERSION="v116";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
