@@ -689,6 +689,11 @@ body.recipes-tab main,body.cal-tab main{padding-top:calc(env(safe-area-inset-top
 .cal-day.big .cal-items{order:3;flex-basis:100%}
 main.cal-fixed{overflow:hidden;overscroll-behavior:none}
 #calendarView{overflow-x:clip}
+/* Mes/Semana/Día, fecha y «Hoy» quedan fijos arriba; lo demás se desplaza. */
+body.cal-tab main{padding-top:0}
+.cal-top{position:sticky;top:0;z-index:4;background:var(--bg);padding:calc(env(safe-area-inset-top) + 14px) 0 4px}
+#calendarView .cal-day,#calendarView .cal-sum,#calendarView .cal-acc{scroll-margin-top:var(--cal-top,0px)}
+#calendarView .cal-acc.open>.cal-item{top:var(--cal-top,0px)}
 .calpage{position:fixed;z-index:5;overflow:hidden;background:var(--bg);pointer-events:none}
 .cal-track{position:relative;touch-action:pan-y}
 .cal-pane.prev,.cal-pane.next{position:absolute;top:0;width:100%}
@@ -1110,7 +1115,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v125";
+const APP_VERSION="v126";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -5721,7 +5726,7 @@ function calViewPage(view){
   const now=view==="week"&&page.querySelector(".cal-day.today");
   if(now){
     const gap=document.createElement("div");gap.style.height=page.clientHeight+"px";page.appendChild(gap);
-    page.scrollTop=now.getBoundingClientRect().top-page.getBoundingClientRect().top;
+    page.scrollTop=now.getBoundingClientRect().top-page.getBoundingClientRect().top-page.querySelector(".cal-top").offsetHeight;
   }
   return page;
 }
@@ -5885,22 +5890,23 @@ function calRender(into){
     title=calCap(calFmt(calDate,{weekday:"long",day:"numeric",month:"long"}));
     body=`<section class="cal-day big ${key===today?"today":""}">${calMealRows(plan,key)}</section>`;
   }
-  box.innerHTML=`<div class="seg">${[["month","Mes"],["week","Semana"],["day","Día"]].map(([v,l])=>`<button type="button" class="${calView===v?"on":""}" onclick="calSetView('${v}')">${l}</button>`).join("")}</div>
+  box.innerHTML=`<div class="cal-top"><div class="seg">${[["month","Mes"],["week","Semana"],["day","Día"]].map(([v,l])=>`<button type="button" class="${calView===v?"on":""}" onclick="calSetView('${v}')">${l}</button>`).join("")}</div>
     <div class="cal-nav"><button type="button" aria-label="Anterior" onclick="calMove(-1)">‹</button>
       <b>${title}</b><button type="button" aria-label="Siguiente" onclick="calMove(1)">›</button></div>
-    <div class="cal-todayrow"><button type="button" onclick="calToday()">Hoy</button></div>${body}`;
+    <div class="cal-todayrow"><button type="button" onclick="calToday()">Hoy</button></div></div>${body}`;
   if(into){mrFillPhotos(box);return} // copia para la animación
   calJustOpened=false;mrFillPhotos(box);
   // Altura del mes más largo, para que el vecino no pise la leyenda.
   const track=box.querySelector(".cal-track");
   if(track)track.style.minHeight=Math.max(...[...track.children].map(x=>x.offsetHeight))+"px";
+  box.style.setProperty("--cal-top",box.querySelector(".cal-top").offsetHeight+"px");
   calFixMonth();
   calRoomForToday();
 }
 // Semana: sitio suficiente debajo para que hoy pueda quedar arriba, aunque sea domingo.
 function calTodayOffset(){
   const main=document.querySelector("main"),card=calView==="week"&&$("calendarView").querySelector(".cal-day.today");
-  return card?card.getBoundingClientRect().top-main.getBoundingClientRect().top+main.scrollTop-parseFloat(getComputedStyle(main).paddingTop):null;
+  return card?card.getBoundingClientRect().top-main.getBoundingClientRect().top+main.scrollTop-$("calendarView").querySelector(".cal-top").offsetHeight:null;
 }
 function calRoomForToday(){
   const box=$("calendarView"),main=document.querySelector("main");
