@@ -1110,7 +1110,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v124";
+const APP_VERSION="v125";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -5635,7 +5635,7 @@ const calCap=t=>t.charAt(0).toUpperCase()+t.slice(1);
 function calLoad(){try{return JSON.parse(localStorage.getItem("mealPlan"))||{}}catch(e){return{}}}
 function calSave(plan){try{localStorage.setItem("mealPlan",JSON.stringify(plan))}catch(e){toast("No se pudo guardar el calendario en este dispositivo")}}
 const calEntries=(plan,key,meal)=>(plan[key]&&plan[key][meal])||[];
-function openCalendar(){calDate=new Date();calSel=calKey(calDate);setTab("calendar");calRender();calSyncMenu()}
+function openCalendar(){calDate=new Date();calSel=calKey(calDate);setTab("calendar");calRender();calShowToday();calSyncMenu()}
 // Un plato anotado como texto se enlaza con la receta que se llame igual.
 async function calLink(){
   await calLoadRecipes();
@@ -5718,6 +5718,11 @@ function calViewPage(view){
   document.body.appendChild(page);
   const track=page.querySelector(".cal-track");
   if(track)track.style.minHeight=Math.max(...[...track.children].map(x=>x.offsetHeight))+"px";
+  const now=view==="week"&&page.querySelector(".cal-day.today");
+  if(now){
+    const gap=document.createElement("div");gap.style.height=page.clientHeight+"px";page.appendChild(gap);
+    page.scrollTop=now.getBoundingClientRect().top-page.getBoundingClientRect().top;
+  }
   return page;
 }
 function calDragView(st){
@@ -5754,13 +5759,13 @@ async function calEndView(st,cancelled){
     slidingView=false;
   }
 }
-function calSetView(v){calView=v;try{localStorage.setItem("calView",v)}catch(e){}calRender()}
+function calSetView(v){calView=v;try{localStorage.setItem("calView",v)}catch(e){}calRender();calShowToday()}
 function calMove(n){
   if(calView==="month")calDate=new Date(calDate.getFullYear(),calDate.getMonth()+n,1);
   else calDate=calAddDays(calDate,n*(calView==="week"?7:1));
   calRender();
 }
-function calToday(){calDate=new Date();calRender()}
+function calToday(){calDate=new Date();calSel=calKey(calDate);calRender();calShowToday()}
 function calOpenDay(key){calDate=calFromKey(key);calSetView("day")}
 // Vista de mes: el día tocado se resume debajo, una línea por comida.
 let calSel=null;
@@ -5890,6 +5895,24 @@ function calRender(into){
   const track=box.querySelector(".cal-track");
   if(track)track.style.minHeight=Math.max(...[...track.children].map(x=>x.offsetHeight))+"px";
   calFixMonth();
+  calRoomForToday();
+}
+// Semana: sitio suficiente debajo para que hoy pueda quedar arriba, aunque sea domingo.
+function calTodayOffset(){
+  const main=document.querySelector("main"),card=calView==="week"&&$("calendarView").querySelector(".cal-day.today");
+  return card?card.getBoundingClientRect().top-main.getBoundingClientRect().top+main.scrollTop-parseFloat(getComputedStyle(main).paddingTop):null;
+}
+function calRoomForToday(){
+  const box=$("calendarView"),main=document.querySelector("main");
+  box.style.paddingBottom="";
+  const at=calTodayOffset();
+  if(at===null)return;
+  const missing=at-(main.scrollHeight-main.clientHeight);
+  if(missing>0)box.style.paddingBottom=Math.ceil(missing)+"px";
+}
+function calShowToday(){
+  const at=calTodayOffset();
+  document.querySelector("main").scrollTop=at||0;
 }
 // Vista de mes: fija (sin desplazamiento si cabe entera) y se cambia de mes arrastrando.
 function calFixMonth(){
