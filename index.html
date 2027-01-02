@@ -480,6 +480,9 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 body.recipes-tab .mr-fabs{display:flex;flex-direction:column;align-items:center;gap:12px;position:absolute;right:16px;bottom:calc(100% + 14px)}
 .mr-fab{display:flex;align-items:center;justify-content:center;flex:none;width:56px;height:56px;border:none;border-radius:50%;background:var(--blue);color:#fff;font-family:inherit;font-size:24px;line-height:1;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.25);-webkit-tap-highlight-color:transparent}
 body.recipes-tab .to-myrec{display:none}
+.cal-fab{display:none}
+body.cal-tab .cal-fab{display:flex;position:absolute;right:16px;bottom:calc(100% + 14px)}
+body.cal-tab main{padding-bottom:84px}
 .mr-fablist{display:none;flex-direction:column;gap:12px}
 .mr-fabs.open .mr-fablist{display:flex;animation:mrfab .18s ease-out}
 @keyframes mrfab{from{opacity:0;transform:translateY(16px)}}
@@ -748,6 +751,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 </div>
 
 <div class="bottombar" id="bottomBar">
+  <button type="button" class="mr-fab cal-fab" aria-label="Rellenar con foto o archivo" title="Rellenar con foto o archivo" onclick="document.getElementById('calFile').click()">📷</button>
   <div class="panel hidden" id="addPanel">
     <button class="sheet-close panel-close" type="button" aria-label="Cerrar ajustes" title="Cerrar ajustes" onclick="togglePanel()">✕</button>
     <div class="seg">
@@ -1088,7 +1092,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v120";
+const APP_VERSION="v121";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -5861,8 +5865,7 @@ function calRender(into){
   box.innerHTML=`<div class="seg">${[["month","Mes"],["week","Semana"],["day","Día"]].map(([v,l])=>`<button type="button" class="${calView===v?"on":""}" onclick="calSetView('${v}')">${l}</button>`).join("")}</div>
     <div class="cal-nav"><button type="button" aria-label="Anterior" onclick="calMove(-1)">‹</button>
       <b>${title}</b><button type="button" aria-label="Siguiente" onclick="calMove(1)">›</button></div>
-    <div class="cal-todayrow"><button type="button" onclick="calToday()">Hoy</button></div>
-    <button type="button" class="btn cal-import" onclick="document.getElementById('calFile').click()">📷 Rellenar con foto o archivo</button>${body}`;
+    <div class="cal-todayrow"><button type="button" onclick="calToday()">Hoy</button></div>${body}`;
   if(into){mrFillPhotos(box);return} // copia para la animación
   calJustOpened=false;mrFillPhotos(box);
   // Altura del mes más largo, para que el vecino no pise la leyenda.
