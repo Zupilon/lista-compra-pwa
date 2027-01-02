@@ -481,13 +481,14 @@ textarea:focus{outline:2px solid var(--blue);outline-offset:-2px}
 #mrSearch,#mrPickFilter,#calSearch{width:100%;margin-top:4px;padding:11px 14px;border:none;border-radius:12px;background:var(--fill);color:var(--ink);font-family:inherit;-webkit-appearance:none;appearance:none}
 .mr-fab,.mr-searchrow{display:none}
 body.recipes-tab .mr-fab{display:flex;align-items:center;justify-content:center;position:absolute;right:16px;bottom:calc(100% + 14px);width:56px;height:56px;border:none;border-radius:50%;background:var(--blue);font-size:24px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.25)}
-body.recipes-tab .mr-searchrow{display:flex;align-items:center;gap:8px;max-width:720px;margin:0 auto}
+body.recipes-tab .mr-searchrow{display:flex;align-items:center;gap:10px;position:fixed;z-index:25;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 10px);max-width:720px;margin:0 auto;padding:6px 6px 6px 18px;border-radius:999px;background:var(--card);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.22)}
 body.recipes-tab .mr-searchrow.hidden{display:none}
-body.recipes-tab .mr-searchrow:not(.hidden)~*{margin-top:8px}
-#bottomBar:has(.mr-searchrow:not(.hidden)) .mr-fab{display:none}
-.mr-searchrow #mrSearch{flex:1;min-width:0;margin:0;font-size:16px}
+body.mr-searching .mr-fab{display:none}
+body.mr-typing #bottomBar{display:none}
+body.mr-dim #recipesView{opacity:.45}
+.mr-searchrow #mrSearch{flex:1;min-width:0;margin:0;padding:10px 0;border:none;outline:none;background:none;font-size:17px}
 .mr-searchrow #mrSearch::-webkit-search-cancel-button{display:none}
-.mr-searchrow button{flex:none;border:none;background:var(--fill);color:var(--ink);border-radius:50%;width:40px;height:40px;cursor:pointer}
+.mr-searchrow button{flex:none;border:none;background:var(--fill);color:var(--ink);border-radius:50%;width:42px;height:42px;font-size:16px;cursor:pointer}
 body.recipes-tab main{padding-bottom:84px}
 .mr-photo{display:block;width:100%;max-height:260px;object-fit:cover;border-radius:14px}
 .mr-pick-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-right:44px}
@@ -661,6 +662,7 @@ body.recipes-tab main,body.cal-tab main{padding-top:calc(env(safe-area-inset-top
 .cal-day.big .cal-items{order:3;flex-basis:100%}
 main.cal-fixed{overflow:hidden;overscroll-behavior:none}
 #calendarView{overflow-x:clip}
+.calpage{position:fixed;z-index:5;overflow:hidden;background:var(--bg);pointer-events:none}
 .cal-track{position:relative;touch-action:pan-y}
 .cal-pane.prev,.cal-pane.next{position:absolute;top:0;width:100%}
 .cal-pane.prev{right:calc(100% + 16px)}
@@ -732,6 +734,12 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
   <p id="emptyMsg" class="muted hidden" style="text-align:center;padding:24px">No hay artículos aquí. Añade el primero desde la barra de abajo.</p>
 </main>
 
+<div class="mr-searchrow hidden" id="mrSearchRow">
+  <span aria-hidden="true">🔍</span>
+  <input id="mrSearch" type="search" enterkeyhint="search" placeholder="Buscar recetas" aria-label="Buscar recetas por palabras" autocomplete="off" oninput="mrSearchInput()" onkeydown="if(event.key==='Enter')this.blur()" onfocus="document.body.classList.add('mr-typing')" onblur="document.body.classList.remove('mr-typing')">
+  <button type="button" aria-label="Cerrar búsqueda" title="Cerrar" onclick="mrToggleSearch(false)">✕</button>
+</div>
+
 <div class="bottombar" id="bottomBar">
   <div class="panel hidden" id="addPanel">
     <button class="sheet-close panel-close" type="button" aria-label="Cerrar ajustes" title="Cerrar ajustes" onclick="togglePanel()">✕</button>
@@ -764,10 +772,6 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
     <button type="button" class="iconbtn addbtn" title="Añadir" aria-label="Añadir" onpointerdown="event.preventDefault()" onclick="$('search').value.trim()?confirmSearch():togglePanel()">+</button>
   </div>
   <button type="button" class="mr-fab" id="mrFab" aria-label="Buscar recetas" title="Buscar recetas" onclick="mrToggleSearch(true)">🔍</button>
-  <div class="mr-searchrow hidden" id="mrSearchRow">
-    <input id="mrSearch" type="search" placeholder="Buscar recetas por palabras…" aria-label="Buscar recetas por palabras" autocomplete="off" oninput="mrRenderList()">
-    <button type="button" aria-label="Cerrar búsqueda" title="Cerrar" onclick="mrToggleSearch(false)">✕</button>
-  </div>
   <nav class="navrow">
     <button type="button" class="navbtn on" id="listNav" aria-label="Listas" title="Listas" aria-current="page" onclick="goLists()"><span class="navic" aria-hidden="true">📋</span></button>
     <button type="button" class="navbtn" id="recNav" aria-label="Recetas" title="Recetas" onclick="openMyRecipes()"><span class="navic" aria-hidden="true">📖</span></button>
@@ -1068,7 +1072,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v114";
+const APP_VERSION="v115";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -3316,14 +3320,21 @@ document.addEventListener("click",e=>{
 });
 // En Recetas y Calendario: sin listas ni buscador, y su botón pasa a ser «Listas».
 // El buscador de recetas solo aparece al pulsar el botón flotante.
+function mrSearchInput(){
+  document.body.classList.toggle("mr-dim",!$("mrSearch").value);
+  mrRenderList();
+}
 function mrToggleSearch(open){
   $("mrSearchRow").classList.toggle("hidden",!open);
-  if(open){$("mrSearch").focus();return}
+  document.body.classList.toggle("mr-searching",open);
+  document.body.classList.toggle("mr-dim",open&&!$("mrSearch").value);
+  if(open){document.querySelector("main").scrollTop=0;$("mrSearch").focus();return}
   $("mrSearch").blur();
   if($("mrSearch").value){$("mrSearch").value="";mrRenderList()}
 }
 function updateRecipesTab(){
   const on=tab==="recipes",cal=tab==="calendar";
+  if(!on&&document.body.classList.contains("mr-searching"))mrToggleSearch(false);
   document.body.classList.toggle("recipes-tab",on);
   document.body.classList.toggle("cal-tab",cal);
   $("recipesView").classList.toggle("hidden",!on);
@@ -5627,13 +5638,54 @@ async function calSyncMenu(){
     try{await calLink()}catch(_){}
   }finally{calMenuSyncing=false}
 }
-// Mes ↔ Semana ↔ Día; en los extremos no hace nada.
-function calStepView(dir){
-  const views=["month","week","day"],next=views[views.indexOf(calView)+dir];
-  if(!next)return;
-  calSetView(next);
-  if(!matchMedia("(prefers-reduced-motion:reduce)").matches)
-    $("calendarView").animate([{transform:`translateX(${dir*60}px)`,opacity:.3},{transform:"none",opacity:1}],{duration:220,easing:"ease-out"});
+// Mes ↔ Semana ↔ Día con el borde: la vista vecina entra siguiendo al dedo,
+// igual que las listas. En los extremos solo cede un poco y vuelve.
+let slidingView=false;
+function calViewPage(view){
+  const page=document.createElement("div"),keep=calView;
+  page.className="calpage";page.setAttribute("aria-hidden","true");
+  calView=view;calRender(page);calView=keep;
+  const main=document.querySelector("main"),m=main.getBoundingClientRect(),r=$("calendarView").getBoundingClientRect();
+  const top=m.top+parseFloat(getComputedStyle(main).paddingTop);
+  Object.assign(page.style,{left:r.left+"px",top:top+"px",width:r.width+"px",height:Math.max(0,m.bottom-top)+"px",transform:"translateX(200vw)"});
+  document.body.appendChild(page);
+  const track=page.querySelector(".cal-track");
+  if(track)track.style.minHeight=Math.max(...[...track.children].map(x=>x.offsetHeight))+"px";
+  return page;
+}
+function calDragView(st){
+  const dir=st.side==="left"?-1:1,views=["month","week","day"];
+  if(st.view===undefined){
+    st.view=views[views.indexOf(calView)+dir]||null;
+    if(st.view){document.querySelector("main").scrollTop=0;st.page=calViewPage(st.view)}
+  }
+  // Volver hacia el borde no pasa del punto de partida.
+  st.offset=dir>0?Math.min(0,st.dx):Math.max(0,st.dx);
+  if(!st.view)st.offset/=4;
+  $("calendarView").style.transform=`translateX(${st.offset}px)`;
+  if(st.page)st.page.style.transform=`translateX(${dir*innerWidth+st.offset}px)`;
+}
+async function calEndView(st,cancelled){
+  const box=$("calendarView"),w=innerWidth,dir=st.side==="left"?-1:1,from=st.offset||0;
+  const go=!cancelled&&!!st.view&&Math.abs(from)>=EDGE_SWIPE_MIN;
+  slidingView=true;
+  let out;
+  try{
+    if(!matchMedia("(prefers-reduced-motion:reduce)").matches){
+      const left=Math.max(0,1-Math.abs(from)/w);
+      const opts={duration:go?Math.round(320+260*left):220,easing:"cubic-bezier(.25,.6,.3,1)",fill:"forwards"};
+      const move=(el,a,b)=>el.animate([{transform:`translateX(${a}px)`},{transform:`translateX(${b}px)`}],opts);
+      out=move(box,from,go?-dir*w:0);
+      if(st.page)await move(st.page,dir*w+from,go?0:dir*w).finished;
+      else await out.finished;
+    }
+    box.style.transform="";
+    if(go)calSetView(st.view);
+  }finally{
+    if(out)out.cancel();
+    if(st.page)st.page.remove();
+    slidingView=false;
+  }
 }
 function calSetView(v){calView=v;try{localStorage.setItem("calView",v)}catch(e){}calRender()}
 function calMove(n){
@@ -5707,8 +5759,8 @@ function calMonthGrid(plan,month,today){
   }
   return `<div class="cal-month"><span class="cal-wd">Sem</span>${["L","M","X","J","V","S","D"].map(x=>`<span class="cal-wd">${x}</span>`).join("")}${cells.join("")}</div>`;
 }
-function calRender(){
-  const box=$("calendarView");if(!box||tab!=="calendar")return;
+function calRender(into){
+  const box=into||$("calendarView");if(!box||tab!=="calendar")return;
   const plan=calLoad(),today=calKey(new Date());
   let title,body;
   if(calView==="month"){
@@ -5736,6 +5788,7 @@ function calRender(){
       <b>${title}</b><button type="button" aria-label="Siguiente" onclick="calMove(1)">›</button></div>
     <div class="cal-todayrow"><button type="button" onclick="calToday()">Hoy</button></div>
     <button type="button" class="btn cal-import" onclick="document.getElementById('calFile').click()">📷 Rellenar con foto o archivo</button>${body}`;
+  if(into){mrFillPhotos(box);return} // copia para la animación
   calJustOpened=false;mrFillPhotos(box);
   // Altura del mes más largo, para que el vecino no pise la leyenda.
   const track=box.querySelector(".cal-track");
@@ -8180,7 +8233,7 @@ function canStartEdgeSwipe(x,target){
   const w=window.innerWidth||document.documentElement.clientWidth||0;
   if(x>EDGE_SWIPE_ZONE&&x<w-EDGE_SWIPE_ZONE)return false;
   // En el calendario el borde cambia de vista, no de lista.
-  if(tab==="calendar")return true;
+  if(tab==="calendar")return !slidingView;
   const{items}=getOrderedListNav();
   return items.length>=2;
 }
@@ -8200,6 +8253,7 @@ function moveEdgeSwipe(x,y){
     document.documentElement.classList.add("edge-swiping");
   }
   edgeSwipe.dx=dx;
+  if(tab==="calendar")calDragView(edgeSwipe);
 }
 function finishEdgeSwipe(cancelled){
   const st=edgeSwipe;edgeSwipe=null;
@@ -8207,7 +8261,7 @@ function finishEdgeSwipe(cancelled){
   if(!st||!st.locked)return;
   if(tab==="calendar"){
     edgeSwipeSuppressClickUntil=Date.now()+350;
-    if(!cancelled&&Math.abs(st.dx)>=EDGE_SWIPE_MIN)calStepView(st.dx<0?1:-1);
+    calEndView(st,cancelled);
     return;
   }
   const{items,idx}=getOrderedListNav();
@@ -8878,7 +8932,7 @@ function updateBottomBarForKeyboard(){
     bar.style.bottom=open?kb+"px":"";
   }
   bar.classList.toggle("kb-open",open);
-  bar.classList.toggle("kb-ios-pad",!activeTyping&&open&&(focused||document.activeElement===$("mrSearch"))&&IS_IOS_KB);
+  bar.classList.toggle("kb-ios-pad",!activeTyping&&open&&focused&&IS_IOS_KB);
   const freq=bar.querySelector(".freqwrap");
   if(freq)freq.classList.toggle("kb-hide",activeTyping||(open&&focused));
   const t=$("toast");
