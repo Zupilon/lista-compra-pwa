@@ -1056,7 +1056,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v111";
+const APP_VERSION="v112";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -5608,6 +5608,14 @@ async function calSyncMenu(){
     try{await calLink()}catch(_){}
   }finally{calMenuSyncing=false}
 }
+// Mes ↔ Semana ↔ Día; en los extremos no hace nada.
+function calStepView(dir){
+  const views=["month","week","day"],next=views[views.indexOf(calView)+dir];
+  if(!next)return;
+  calSetView(next);
+  if(!matchMedia("(prefers-reduced-motion:reduce)").matches)
+    $("calendarView").animate([{transform:`translateX(${dir*60}px)`,opacity:.3},{transform:"none",opacity:1}],{duration:220,easing:"ease-out"});
+}
 function calSetView(v){calView=v;try{localStorage.setItem("calView",v)}catch(e){}calRender()}
 function calMove(n){
   if(calView==="month")calDate=new Date(calDate.getFullYear(),calDate.getMonth()+n,1);
@@ -5728,6 +5736,7 @@ let calDrag=null,calDragAt=0,calSliding=false;
   box.addEventListener("pointerdown",e=>{
     const track=e.target.closest(".cal-track");
     if(!track||!e.isPrimary||calSliding)return;
+    if(e.clientX<=EDGE_SWIPE_ZONE||e.clientX>=innerWidth-EDGE_SWIPE_ZONE)return;
     calDrag={track,x:e.clientX,y:e.clientY,dx:0,locked:false,id:e.pointerId};
   });
   box.addEventListener("pointermove",e=>{
@@ -8152,6 +8161,8 @@ function canStartEdgeSwipe(x,target){
   if(target&&target.closest&&target.closest("input,textarea,select,.listtabs,.filters,.freq"))return false;
   const w=window.innerWidth||document.documentElement.clientWidth||0;
   if(x>EDGE_SWIPE_ZONE&&x<w-EDGE_SWIPE_ZONE)return false;
+  // En el calendario el borde cambia de vista, no de lista.
+  if(tab==="calendar")return true;
   const{items}=getOrderedListNav();
   return items.length>=2;
 }
@@ -8176,6 +8187,11 @@ function finishEdgeSwipe(cancelled){
   const st=edgeSwipe;edgeSwipe=null;
   document.documentElement.classList.remove("edge-swiping");
   if(!st||!st.locked)return;
+  if(tab==="calendar"){
+    edgeSwipeSuppressClickUntil=Date.now()+350;
+    if(!cancelled&&Math.abs(st.dx)>=EDGE_SWIPE_MIN)calStepView(st.dx<0?1:-1);
+    return;
+  }
   const{items,idx}=getOrderedListNav();
   const dx=st.dx;
   const target=!cancelled&&Math.abs(dx)>=EDGE_SWIPE_MIN
