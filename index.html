@@ -707,10 +707,16 @@ body.cal-tab main{padding-top:0}
 .cal-cell[aria-pressed="true"]{background:rgba(0,122,255,.18)}
 .cal-sum{margin-top:10px;background:var(--card);border-radius:16px;padding:4px 14px 8px;box-shadow:var(--shadow)}
 .cal-sumhdr{display:flex;justify-content:space-between;width:100%;border:none;background:none;color:var(--ink);font:inherit;font-weight:700;padding:10px 0;cursor:pointer}
-.cal-sumrow{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-top:.5px solid var(--line)}
+.cal-sumrow{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:.5px solid var(--line)}
 .cal-sumrow>div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
-.cal-sumitem{border:none;background:none;padding:0;font:inherit;color:var(--ink);text-align:left;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
-.cal-sumitem.link{color:var(--blue);font-weight:600}
+.cal-sum .cal-acc{align-self:stretch;min-width:0}
+.cal-sum .cal-item{min-height:38px}
+.cal-sum .cal-name{padding:6px 10px;font-size:14px}
+.cal-sum .cal-name span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal-sum .cal-acc.open .cal-name span{white-space:normal}
+/* Con la ficha desplegada, la receta ocupa todo el ancho. */
+.cal-sumrow:has(.cal-acc.open){flex-wrap:wrap}
+.cal-sumrow:has(.cal-acc.open)>div{flex-basis:100%}
 .cal-cell.today{outline:2px solid var(--blue);outline-offset:-2px}
 .cal-dots{display:flex;gap:3px;height:7px}
 .cal-dots i,.cal-legend i{width:7px;height:7px;border-radius:50%;display:inline-block}
@@ -1115,7 +1121,7 @@ i.cal-b{background:#ff9500}i.cal-l{background:#34c759}i.cal-d{background:#5856d6
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const APP_VERSION="v126";
+const APP_VERSION="v127";
 if($("appVersion"))$("appVersion").textContent=APP_VERSION;
 if($("infoVersion"))$("infoVersion").textContent="Versión "+APP_VERSION;
 const UNITS=[["ud","ud · unidades"],["kg","kg · kilos"],["g","g · gramos"],["L","L · litros"],["ml","ml · mililitros"],["paquete","paquete"],["botella","botella"],["lata","lata"],["bote","bote"],["caja","caja"],["docena","docena"],["bolsa","bolsa"],["bandeja","bandeja"]];
@@ -5788,19 +5794,13 @@ function calSummary(plan){
   if(d.getMonth()!==calDate.getMonth()||d.getFullYear()!==calDate.getFullYear())return"";
   return `<section class="cal-sum"><button type="button" class="cal-sumhdr" onclick="calOpenDay('${calSel}')">${calCap(calFmt(d,{weekday:"long",day:"numeric",month:"long"}))}<span aria-hidden="true">›</span></button>`+
     CAL_MEALS.map(([m,label,icon])=>{
-      const items=calEntries(plan,calSel,m).map(x=>`<button type="button" class="cal-sumitem${calHasRecipe(x)?" link":""}" onclick="calGoRecipe('${calSel}','${m}','${x.id}')">${esc(x.name)}</button>`).join("");
+      const items=calEntries(plan,calSel,m).map(x=>{
+        const tag=`${calSel}|${m}|${x.id}`,recipe=calHasRecipe(x);
+        const card=tag===calOpenCard?calCardHtml(mrList.find(r=>r.id===x.recipeId)):"";
+        return `<div class="cal-acc${card?" open":""}"><div class="cal-item"><button type="button" class="cal-name" data-tag="${tag}" ${recipe?`aria-expanded="${!!card}"`:""} onclick="calOpenEntry('${calSel}','${m}','${x.id}')"><span>${esc(x.name)}</span>${recipe?'<i class="cal-chev" aria-hidden="true"></i>':""}</button></div>${card}</div>`;
+      }).join("");
       return `<div class="cal-sumrow"><span aria-label="${label}" title="${label}">${icon}</span><div>${items||'<span class="muted">—</span>'}</div></div>`;
     }).join("")+"</section>";
-}
-async function calGoRecipe(key,meal,id){
-  await calLink();
-  const x=calEntries(calLoad(),key,meal).find(e=>e.id===id);if(!x)return;
-  if(!calHasRecipe(x)){toast(await mrLogged()?"No hay ninguna receta con ese nombre":"Inicia sesión para ver la receta");return}
-  if(!mrList.some(r=>r.id===x.recipeId))await calLoadRecipes();
-  if(!mrList.some(r=>r.id===x.recipeId)){
-    toast(await mrLogged()?"Esa receta ya no está disponible":"Inicia sesión para ver la receta");return;
-  }
-  openRecipeView(x.recipeId);
 }
 function calOpenWeek(key){
   calDate=calFromKey(key);calSetView("week");
